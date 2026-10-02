@@ -61,3 +61,7 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Personal local overrides for the root docker-compose.yml (e.g. port remaps),
+# see tests/e2e/README.md
+docker-compose.override.yml
