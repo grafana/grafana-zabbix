@@ -75,6 +75,7 @@ export default class AlertList extends PureComponent<AlertListProps, AlertListSt
                 problem={problem}
                 panelOptions={panelOptions}
                 timeZone={this.props.timeZone}
+                panelProblems={problems}
                 onTagClick={this.handleTagClick}
                 onProblemAck={this.handleProblemAck}
               />
