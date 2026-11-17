@@ -1,6 +1,11 @@
 import _ from 'lodash';
 import * as utils from '../utils';
-import { replaceTemplateVars, zabbixTemplateFormat, mapValueWithZabbixMapping } from '../utils';
+import {
+  replaceTemplateVars,
+  replaceTextFilterVars,
+  zabbixTemplateFormat,
+  mapValueWithZabbixMapping,
+} from '../utils';
 
 describe('Utils', () => {
   describe('expandItemName()', () => {
@@ -278,6 +283,45 @@ describe('Utils', () => {
 
     it('should keep a null value as null', () => {
       expect(mapValueWithZabbixMapping({ valuemapid: '7' }, mappings, null)).toBeNull();
+    });
+  });
+
+  describe('replaceTextFilterVars()', () => {
+    // Minimal stand-in for Grafana's templateSrv.replace(): substitutes $client through the given format.
+    function buildTemplateSrv(value: string | string[]) {
+      return {
+        replace: jest.fn((target: string, _scoped: any, format?: (v: any) => string) =>
+          target.replace(/\$client/g, () => (format ? format(value) : String(value)))
+        ),
+      } as any;
+    }
+
+    it('should not wrap the interpolated filter in /^...$/', () => {
+      const result = replaceTextFilterVars(buildTemplateSrv('E5:D9:EA:D7:D5:EA'), '.*$client.*', {});
+      expect(result).toBe('.*E5:D9:EA:D7:D5:EA.*');
+    });
+
+    it('should produce a pattern that matches the item value', () => {
+      const line = 'UP E5:D9:EA:D7:D5:EA ssid=ThisNetworkHasNoWires ch=116 rssi=0 if=phy1-ap0';
+      const bare = replaceTextFilterVars(buildTemplateSrv('E5:D9:EA:D7:D5:EA'), '$client', {});
+      const captured = replaceTextFilterVars(buildTemplateSrv('E5:D9:EA:D7:D5:EA'), '(.*$client.*)', {});
+      expect(new RegExp(bare).exec(line)?.[0]).toBe('E5:D9:EA:D7:D5:EA');
+      expect(new RegExp(captured).exec(line)?.[1]).toBe(line);
+    });
+
+    it('should escape regex characters in the variable value', () => {
+      const result = replaceTextFilterVars(buildTemplateSrv('a.b'), 'x $client', {});
+      expect(result).toBe('x a\\.b');
+    });
+
+    it('should join multiple values into an alternation group', () => {
+      const result = replaceTextFilterVars(buildTemplateSrv(['a', 'b']), 'x $client', {});
+      expect(result).toBe('x (a|b)');
+    });
+
+    it('should leave a filter without variables unchanged', () => {
+      const result = replaceTextFilterVars(buildTemplateSrv('a'), 'Linux (.*)', {});
+      expect(result).toBe('Linux (.*)');
     });
   });
 
