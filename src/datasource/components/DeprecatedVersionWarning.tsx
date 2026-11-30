@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { getBackendSrv } from '@grafana/runtime';
+import { getDataSourceInstance } from '@grafana/plugin-compat/datasources';
+import { DataSourceWithBackend } from '@grafana/runtime';
 import { Alert } from '@grafana/ui';
 import { coerce, lt } from 'semver';
 
@@ -8,8 +9,12 @@ interface Props {
 }
 
 const fetchZabbixVersion = async (datasourceUid: string): Promise<string | undefined> => {
-  const { result } = await getBackendSrv().post<{ result?: unknown }>(
-    `/api/datasources/uid/${datasourceUid}/resources/zabbix-api`,
+  const datasource = await getDataSourceInstance(datasourceUid);
+  if (!(datasource instanceof DataSourceWithBackend)) {
+    return undefined;
+  }
+  const { result } = await datasource.postResource<{ result?: unknown }>(
+    'zabbix-api',
     { method: 'apiinfo.version', params: {} },
     { showErrorAlert: false }
   );
