@@ -23,6 +23,7 @@ describe('Zabbix API connector', () => {
         { itemid: '9000291', name: 'CPU utilization', key_: 'system.cpu.util', hosts: [{ name: 'router-a' }] },
         { itemid: '1000', name: 'Memory', key_: 'vm.memory.size[used]', hosts: [{ name: 'router-a' }] },
         { itemid: '999', name: 'Memory', key_: 'vm.memory.size[free]', hosts: [{ name: 'router-a' }] },
+        { itemid: '998', name: 'Memory', key_: 'vm.memory.size[available]', hosts: [{ name: 'router-a' }] },
         { itemid: '5', name: 'memory', key_: 'vm.memory.size', hosts: [{ name: 'router-a' }] },
         { itemid: '4', name: 'Uptime', key_: 'system.uptime', hosts: [{ name: 'vm-c' }] },
       ]);
@@ -34,6 +35,7 @@ describe('Zabbix API connector', () => {
         'router-a:9000291',
         'router-b:9000271',
         'vm-c:9000281',
+        'router-a:998',
         'router-a:999',
         'router-a:1000',
         'router-a:5',
