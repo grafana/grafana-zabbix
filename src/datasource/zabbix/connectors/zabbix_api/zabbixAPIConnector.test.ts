@@ -20,7 +20,7 @@ describe('Zabbix API connector', () => {
       zabbixAPIConnector.request = jest.fn().mockResolvedValue([
         { itemid: '9000271', name: 'CPU utilization', key_: 'system.cpu.util', hosts: [{ name: 'router-b' }] },
         { itemid: '9000281', name: 'CPU utilization', key_: 'system.cpu.util', hosts: [{ name: 'vm-c' }] },
-        { itemid: '9000261', name: 'CPU utilization', key_: 'system.cpu.util', hosts: [{ name: 'router-a' }] },
+        { itemid: '9000291', name: 'CPU utilization', key_: 'system.cpu.util', hosts: [{ name: 'router-a' }] },
         { itemid: '1000', name: 'Memory', key_: 'vm.memory.size[used]', hosts: [{ name: 'router-a' }] },
         { itemid: '999', name: 'Memory', key_: 'vm.memory.size[free]', hosts: [{ name: 'router-a' }] },
         { itemid: '5', name: 'memory', key_: 'vm.memory.size', hosts: [{ name: 'router-a' }] },
@@ -31,7 +31,7 @@ describe('Zabbix API connector', () => {
 
       // The order of different names is kept as returned by the API ("memory" stays before "Uptime").
       expect(hostsAndIDs(items)).toEqual([
-        'router-a:9000261',
+        'router-a:9000291',
         'router-b:9000271',
         'vm-c:9000281',
         'router-a:999',
@@ -39,20 +39,6 @@ describe('Zabbix API connector', () => {
         'router-a:5',
         'vm-c:4',
       ]);
-    });
-
-    it('should order items by numeric itemid in getItemsByIDs', async () => {
-      const zabbixAPIConnector = new ZabbixAPIConnector('admin', true, resourceClient);
-      zabbixAPIConnector.version = '8.0.0';
-      zabbixAPIConnector.request = jest.fn().mockResolvedValue([
-        { itemid: '9000271', name: 'CPU utilization', key_: 'system.cpu.util', hosts: [{ name: 'router-b' }] },
-        { itemid: '10000000', name: 'CPU utilization', key_: 'system.cpu.util', hosts: [{ name: 'vm-c' }] },
-        { itemid: '9000261', name: 'CPU utilization', key_: 'system.cpu.util', hosts: [{ name: 'router-a' }] },
-      ]);
-
-      const items = await zabbixAPIConnector.getItemsByIDs(['10000000', '9000271', '9000261']);
-
-      expect(hostsAndIDs(items)).toEqual(['router-a:9000261', 'router-b:9000271', 'vm-c:10000000']);
     });
   });
   describe('getProxies function', () => {

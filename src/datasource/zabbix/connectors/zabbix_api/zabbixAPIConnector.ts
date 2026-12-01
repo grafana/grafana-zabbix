@@ -382,7 +382,7 @@ export class ZabbixAPIConnector {
       params.selectTags = 'extend';
     }
 
-    return this.request('item.get', params).then((items) => utils.expandItems(sortItemsByID(items)));
+    return this.request('item.get', params).then((items) => utils.expandItems(items));
   }
 
   getMacros(hostids) {
@@ -1276,26 +1276,15 @@ export function sortItemsByNameTieBreak<T extends { itemid: string; name: string
     }
     return compareIDs(a.itemid, b.itemid);
   };
-  for (let start = 0; start < items.length;) {
-    let end = start + 1;
-    while (end < items.length && items[end].name === items[start].name) {
-      end++;
-    }
-    if (end - start > 1) {
-      items.splice(start, end - start, ...items.slice(start, end).sort(compare));
-    }
-    start = end;
-  }
-  return items;
-}
-
-/**
- * Sorts items by itemid. item.get without sortfield returned items in itemid order before Zabbix 8.0,
- * but the order is arbitrary in Zabbix 8.0.
- */
-export function sortItemsByID<T extends { itemid: string }>(items: T[]): T[] {
-  if (!Array.isArray(items)) {
-    return items;
-  }
-  return items.sort((a, b) => compareIDs(a.itemid, b.itemid));
+  return items
+    .reduce<T[][]>((runs, item) => {
+      const run = runs.at(-1);
+      if (run?.[0].name === item.name) {
+        run.push(item);
+      } else {
+        runs.push([item]);
+      }
+      return runs;
+    }, [])
+    .flatMap((run) => run.sort(compare));
 }
