@@ -253,9 +253,7 @@ describe('Utils', () => {
 
       expect(interpolated).toBe('/^zone:core[7] alpha,beta_node$/');
 
-      expect(
-        utils.problemTagsToQueryParam([{ tag: interpolated, value: '', operator: '1' as any }])
-      ).toEqual([
+      expect(utils.problemTagsToQueryParam([{ tag: interpolated, value: '', operator: '1' as any }])).toEqual([
         { tag: 'zone', value: 'core[7] alpha', operator: 1 },
         { tag: 'beta_node', value: '', operator: 1 },
       ]);
@@ -271,21 +269,14 @@ describe('Utils', () => {
 
       expect(interpolated).toBe('/^area:North.East region,area:South.West wing$/');
 
-      expect(
-        utils.problemTagsToQueryParam([{ tag: interpolated, value: '', operator: '1' as any }])
-      ).toEqual([
+      expect(utils.problemTagsToQueryParam([{ tag: interpolated, value: '', operator: '1' as any }])).toEqual([
         { tag: 'area', value: 'North.East region', operator: 1 },
         { tag: 'area', value: 'South.West wing', operator: 1 },
       ]);
     });
 
     it('default zabbixTemplateFormat escapes the same metacharacters (regression guard)', () => {
-      const escaped = replaceTemplateVars(
-        makeTemplateSrv('zone:core[7] alpha'),
-        '$tag1',
-        {},
-        zabbixTemplateFormat
-      );
+      const escaped = replaceTemplateVars(makeTemplateSrv('zone:core[7] alpha'), '$tag1', {}, zabbixTemplateFormat);
 
       expect(escaped).toBe('/^zone:core\\[7\\] alpha$/');
     });
