@@ -184,7 +184,14 @@ export class ZabbixAPIConnector {
   // Zabbix API method wrappers //
   ////////////////////////////////
 
-  acknowledgeEvent(eventid: string, message: string, action?: number, severity?: number, suppress_until?: number) {
+  acknowledgeEvent(
+    eventid: string,
+    message: string,
+    action?: number,
+    severity?: number,
+    suppress_until?: number,
+    cause_eventid?: string
+  ) {
     if (!action) {
       action = semver.gte(this.version, '4.0.0') ? ZBX_ACK_ACTION_ADD_MESSAGE : ZBX_ACK_ACTION_NONE;
     }
@@ -202,6 +209,11 @@ export class ZabbixAPIConnector {
     // Required when action contains the "suppress event" flag; 0 means suppress indefinitely
     if (suppress_until !== undefined) {
       params.suppress_until = suppress_until;
+    }
+
+    // Required when action contains the "change event rank to symptom" flag
+    if (cause_eventid !== undefined) {
+      params.cause_eventid = cause_eventid;
     }
 
     return this.request('event.acknowledge', params);
