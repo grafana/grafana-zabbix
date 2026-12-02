@@ -41,7 +41,7 @@ export interface Props {
 }
 
 export const ProblemsQueryEditor = ({ query, datasource, onChange, data }: Props) => {
-  const interpolatedQuery = useInterpolatedQuery(datasource, query);
+  const interpolatedQuery = useInterpolatedQuery(datasource, query, data?.request?.scopedVars);
 
   const loadGroupOptions = async () => {
     const groups = await datasource.zabbix.getAllGroups();
