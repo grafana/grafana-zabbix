@@ -230,8 +230,15 @@ describe('ZabbixDatasource', () => {
         const result = (await ctx.ds.frontendQuery(ctx.options)) as DataQueryResponse;
         const valueField = result.data[0].fields.find((f) => f.name !== 'Time');
         expect(valueField?.config.mappings).toEqual([
-          { type: 'value', options: { value: 'Linux last', text: 'Mapped last' } },
+          { type: 'value', options: { 'Linux last': { text: 'Mapped last' } } },
         ]);
+      });
+
+      it('should fall back to raw values when valuemap.get fails', async () => {
+        ctx.ds.zabbix.getValueMappings = jest.fn().mockRejectedValue(new Error('boom'));
+        const result = (await ctx.ds.frontendQuery(ctx.options)) as DataQueryResponse;
+        const lastValue = result.data[0].fields.find((f) => f.name === 'Last value');
+        expect(lastValue?.values[0]).toEqual('Linux last');
       });
 
       it('should not fetch or apply mappings when the option is off', async () => {

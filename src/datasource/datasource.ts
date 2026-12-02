@@ -390,8 +390,12 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     const options = {
       itemtype: 'text',
     };
+    // valuemap.get doesn't depend on items, so start it first; a failure must not fail the query
+    const valueMappingsPromise: Promise<any[]> = target.options?.useZabbixValueMapping
+      ? Promise.resolve(this.zabbix.getValueMappings()).catch(() => [])
+      : Promise.resolve([]);
     return this.zabbix.getItemsFromTarget(target, options).then(async (items) => {
-      const valueMappings = target.options?.useZabbixValueMapping ? await this.zabbix.getValueMappings() : [];
+      const valueMappings = await valueMappingsPromise;
       const result = await this.zabbix.getHistoryText(items, timeRange, target, valueMappings);
       if (target.resultFormat === 'table') {
         return [result];

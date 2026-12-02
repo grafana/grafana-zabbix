@@ -230,6 +230,28 @@ describe('Utils', () => {
     });
   });
 
+  describe('getValueMapping()', () => {
+    it('should key the options by the raw value', () => {
+      const valueMappings = [
+        {
+          valuemapid: '7',
+          mappings: [
+            { type: '0', value: '1', newvalue: 'Up' },
+            { type: '0', value: '0', newvalue: 'Down' },
+          ],
+        },
+      ];
+      expect(utils.getValueMapping({ valuemapid: '7' }, valueMappings)).toEqual([
+        { type: 'value', options: { '1': { text: 'Up' } } },
+        { type: 'value', options: { '0': { text: 'Down' } } },
+      ]);
+    });
+
+    it('should return null when the item has no mapping', () => {
+      expect(utils.getValueMapping({ valuemapid: '9' }, [])).toBeNull();
+    });
+  });
+
   describe('mapValueWithZabbixMapping()', () => {
     const mappings = [
       {
