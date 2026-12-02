@@ -66,7 +66,7 @@ npx playwright test tests/e2e/problemsHistoryBounded.spec.ts
 ZABBIX_VERSION=8.0 docker compose up -d --wait && npm run e2e
 ```
 
-The Zabbix version is fixed when the database is first initialised. To switch an
+The Zabbix version is fixed when the database is first initialized. To switch an
 existing stack to another version, drop its volumes first with `docker compose down -v`.
 
 ## CI
@@ -85,7 +85,7 @@ and runs `npm run e2e`. To cover another Zabbix version, add it to that workflow
 `matrix.version`.
 
 Fixtures and specs must therefore pass on both versions. The 8.0 schema differs from
-7.0 (for example, trigger state lives in `trigger_rtdata` instead of `triggers`), so
+7.0 (for example, trigger state moved out of the `triggers` table), so
 check a new `tests/fixtures/*.sql` file against both before opening a PR.
 
 The Go integration workflow ([`.github/workflows/integration.yml`](../../.github/workflows/integration.yml))
