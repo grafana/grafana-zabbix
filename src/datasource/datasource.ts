@@ -1209,11 +1209,15 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
           ...query.tableConfig,
           entityPattern: {
             ...query.tableConfig.entityPattern,
-            pattern: utils.replaceTemplateVars(this.templateSrv, query.tableConfig.entityPattern?.pattern, scopedVars),
+            pattern: utils.replaceTemplateVarsInPattern(
+              this.templateSrv,
+              query.tableConfig.entityPattern?.pattern,
+              scopedVars
+            ),
           },
           metrics: query.tableConfig.metrics?.map((metric) => ({
             ...metric,
-            pattern: utils.replaceTemplateVars(this.templateSrv, metric.pattern, scopedVars),
+            pattern: utils.replaceTemplateVarsInPattern(this.templateSrv, metric.pattern, scopedVars),
           })),
         },
       };

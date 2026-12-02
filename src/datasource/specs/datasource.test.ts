@@ -236,6 +236,7 @@ describe('ZabbixDatasource', () => {
         },
         metrics: [
           { columnName: 'In', searchType: 'itemName', pattern: 'Interface $iface: Bits received', aggregation: 'last' },
+          { columnName: 'Out', searchType: 'itemKey', pattern: 'net.if.out[$iface]', aggregation: 'last' },
         ],
       },
     } as any;
@@ -245,6 +246,7 @@ describe('ZabbixDatasource', () => {
     expect(interpolated.tableConfig!.entityPattern.pattern).toBe('/^Interface eth0:/');
     expect(interpolated.tableConfig!.entityPattern.extractPattern).toBe('Interface (.*): .*');
     expect(interpolated.tableConfig!.metrics[0].pattern).toBe('/^Interface eth0: Bits received$/');
+    expect(interpolated.tableConfig!.metrics[1].pattern).toBe('/^net\\.if\\.out\\[eth0\\]$/');
     expect(target.tableConfig.metrics[0].pattern).toBe('Interface $iface: Bits received');
   });
 

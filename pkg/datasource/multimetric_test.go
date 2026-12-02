@@ -64,6 +64,15 @@ func TestFilterItemsByPattern(t *testing.T) {
 		assert.Equal(t, "3", filtered[1].ID)
 	})
 
+	// The frontend interpolates a plain key with a variable, such as proc.cpu.util[$proc], into this
+	// escaped form (replaceTemplateVarsInPattern), which must match the key literally.
+	t.Run("escaped key from an interpolated variable matches the key literally", func(t *testing.T) {
+		filtered, err := ds.filterItemsByPattern(items, `/^proc\.cpu\.util\[X\]$/`, "itemKey")
+		require.NoError(t, err)
+		require.Len(t, filtered, 1)
+		assert.Equal(t, "2", filtered[0].ID)
+	})
+
 	t.Run("invalid regex returns an error", func(t *testing.T) {
 		for _, pattern := range []string{"/([/", "/*cpu/i"} {
 			filtered, err := ds.filterItemsByPattern(items, pattern, "itemName")

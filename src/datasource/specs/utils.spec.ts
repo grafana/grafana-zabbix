@@ -230,6 +230,73 @@ describe('Utils', () => {
     });
   });
 
+  describe('replaceTemplateVarsInPattern()', () => {
+    const templateSrvWith = (varValue: string | string[]): any => ({
+      replace: jest.fn((target: string, _scopedVars: unknown, format: (value: string | string[]) => string) =>
+        target.replace(/\$iface/g, () => format(varValue))
+      ),
+    });
+
+    it('escapes the literal text of a plain key so it still matches the key exactly', () => {
+      const result = utils.replaceTemplateVarsInPattern(templateSrvWith('eth0'), 'net.if.in[$iface]', {});
+
+      expect(result).toBe('/^net\\.if\\.in\\[eth0\\]$/');
+      const re = new RegExp(result.slice(1, -1));
+      expect(re.test('net.if.in[eth0]')).toBe(true);
+      expect(re.test('net.if.ine')).toBe(false);
+    });
+
+    it('turns a multi-value variable into an alternation of escaped values', () => {
+      const result = utils.replaceTemplateVarsInPattern(templateSrvWith(['eth0', 'eth0.100']), 'net.if.in[$iface]', {});
+
+      expect(result).toBe('/^net\\.if\\.in\\[(eth0|eth0\\.100)\\]$/');
+    });
+
+    it('keeps a pattern without variables as an exact match', () => {
+      expect(utils.replaceTemplateVarsInPattern(templateSrvWith('eth0'), 'net.if.in[eth0]', {})).toBe(
+        'net.if.in[eth0]'
+      );
+    });
+
+    it('leaves the text of a regex pattern as written', () => {
+      const result = utils.replaceTemplateVarsInPattern(templateSrvWith('eth0'), '/^Interface $iface: .*/', {});
+
+      expect(result).toBe('/^Interface eth0: .*/');
+    });
+
+    it('keeps a custom All value as a regex, since Grafana inserts it without formatting', () => {
+      const templateSrv: any = {
+        replace: jest.fn((target: string) => target.replace(/\$iface/g, '.*')),
+      };
+
+      const result = utils.replaceTemplateVarsInPattern(templateSrv, 'net.if.in[$iface]', {});
+
+      expect(result).toBe('/^net\\.if\\.in\\[.*\\]$/');
+      expect(new RegExp(result.slice(1, -1)).test('net.if.in[eth9]')).toBe(true);
+    });
+
+    it('supports the ${var} syntax', () => {
+      const templateSrv: any = {
+        replace: jest.fn((target: string, _scopedVars: unknown, format: (value: string) => string) =>
+          target.replace('${iface}', () => format('eth0'))
+        ),
+      };
+
+      expect(utils.replaceTemplateVarsInPattern(templateSrv, 'net.if.in[${iface}]', {})).toBe(
+        '/^net\\.if\\.in\\[eth0\\]$/'
+      );
+    });
+
+    it('keeps a reference to an unknown variable as literal text', () => {
+      expect(utils.replaceTemplateVarsInPattern(templateSrvWith('eth0'), 'net.if.in[$other]', {})).toBe(
+        'net.if.in[$other]'
+      );
+      expect(utils.replaceTemplateVarsInPattern(templateSrvWith('eth0'), 'net.if.$other[$iface]', {})).toBe(
+        '/^net\\.if\\.\\$other\\[eth0\\]$/'
+      );
+    });
+  });
+
   describe('expandMultiValueTemplateVar()', () => {
     const makeTemplateSrv = (values: Record<string, string | string[]>) =>
       ({
