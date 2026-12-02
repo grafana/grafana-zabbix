@@ -3,6 +3,7 @@ package datasource
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/alexanderzobnin/grafana-zabbix/pkg/zabbix"
 
@@ -484,6 +485,66 @@ func TestQueryMultiMetricTable_RowCollisionKeepsFirstValue(t *testing.T) {
 	require.Len(t, frame.Meta.Notices, 1)
 	assert.Equal(t, data.NoticeSeverityWarning, frame.Meta.Notices[0].Severity)
 	assert.Contains(t, frame.Meta.Notices[0].Text, `"CPU" matches more than one item in 1 row(s)`)
+}
+
+// A sparkline column whose pattern matches several items in one row returns one series for that
+// row (the first item with history), not several series with the same labels, and warns too.
+func TestQueryMultiMetricTable_SparklineRowCollision(t *testing.T) {
+	ds := MockZabbixDataSource("", 200)
+	ds.zabbix = zabbix.NewZabbixClientWithHandler(t, func(payload zabbix.ApiRequestPayload) string {
+		switch payload.Method {
+		case "apiinfo.version":
+			return `{"result":"7.0.0"}`
+		case "hostgroup.get":
+			return `{"result":[{"groupid":"1","name":"Linux servers"}]}`
+		case "host.get":
+			return `{"result":[{"hostid":"10","name":"web01"}]}`
+		case "item.get":
+			return `{"result":[
+				{"itemid":"1","name":"CPU #0 utilization","key_":"cpu.util[0]","value_type":"0","hostid":"10","delay":"60s","hosts":[{"hostid":"10","name":"web01"}]},
+				{"itemid":"2","name":"CPU #1 utilization","key_":"cpu.util[1]","value_type":"0","hostid":"10","delay":"60s","hosts":[{"hostid":"10","name":"web01"}]},
+				{"itemid":"3","name":"CPU #2 utilization","key_":"cpu.util[2]","value_type":"0","hostid":"10","delay":"60s","hosts":[{"hostid":"10","name":"web01"}]}
+			]}`
+		case "history.get":
+			return `{"result":[
+				{"itemid":"2","clock":"1700000000","value":"10","ns":"0"},
+				{"itemid":"2","clock":"1700000060","value":"11","ns":"0"},
+				{"itemid":"3","clock":"1700000000","value":"90","ns":"0"},
+				{"itemid":"3","clock":"1700000060","value":"91","ns":"0"}
+			]}`
+		}
+		return `{"result":null}`
+	})
+
+	query := &QueryModel{
+		RefID:     "A",
+		QueryType: MODE_MULTIMETRIC_TABLE,
+		Group:     QueryFilter{Filter: "Linux servers"},
+		Host:      QueryFilter{Filter: "/.*/"},
+		TimeRange: backend.TimeRange{From: time.Unix(1699999000, 0), To: time.Unix(1700001000, 0)},
+		TableConfig: &MultiMetricTableConfig{
+			RowSource: "host",
+			Metrics: []MetricColumnConfig{
+				{ColumnName: "CPU", SearchType: "itemName", Pattern: "/CPU #\\d utilization/", ShowSparkline: true},
+			},
+		},
+	}
+
+	frames, err := ds.queryMultiMetricTable(context.Background(), query)
+	require.NoError(t, err)
+	require.Len(t, frames, 2, "the table frame and one sparkline series for the single row")
+
+	table := frames[0]
+	require.NotNil(t, table.Meta)
+	require.Len(t, table.Meta.Notices, 1)
+	assert.Contains(t, table.Meta.Notices[0].Text, `"CPU" matches more than one item in 1 row(s)`)
+
+	series := frames[1]
+	require.Equal(t, 2, len(series.Fields))
+	first, ok := series.Fields[1].At(0).(*float64)
+	require.True(t, ok)
+	require.NotNil(t, first)
+	assert.Equal(t, 10.0, *first, "item 1 has no history; item 2 is the first with values")
 }
 
 func TestAggregateHistoryByKey_FirstItemWithHistoryWins(t *testing.T) {

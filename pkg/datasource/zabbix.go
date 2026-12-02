@@ -533,22 +533,9 @@ func (ds *ZabbixDatasourceInstance) queryMultiMetricTable(ctx context.Context, q
 	for metricIndex, metric := range query.TableConfig.Metrics {
 		metricItems := metricItemsPerColumn[metricIndex]
 
-		// Sparkline columns deliver the full history as separate time-series frames and skip the
-		// scalar aggregation entirely (aggregation is disabled for them in the query editor).
-		// Text columns never render sparklines.
-		if metric.ShowSparkline && !metric.IsText() {
-			history, err := ds.zabbix.GetHistory(ctx, metricItems, query.TimeRange)
-			if err != nil {
-				ds.logger.Error("Error fetching sparkline history", "error", err, "column", metric.ColumnName)
-				return nil, fmt.Errorf("metric column %q: %w", metric.ColumnName, err)
-			}
-			sparklineFrames = append(sparklineFrames, ds.buildSparklineFrames(metric, metricItems, history, entityPattern, rowsFromHost)...)
-			continue
-		}
-
 		// Several items mapping to one row (for example a host-rows pattern matching every CPU core)
-		// would make the cell depend on item order. Each cell keeps the first item that has a value,
-		// and the panel shows a warning so the pattern can be made exact.
+		// would make the cell depend on item order. Each cell, or sparkline, keeps the first item that
+		// has a value, and the panel shows a warning so the pattern can be made exact.
 		itemsPerRow := make(map[string]int)
 		for _, item := range metricItems {
 			itemsPerRow[rowKey(item)]++
@@ -564,6 +551,34 @@ func (ds *ZabbixDatasourceInstance) queryMultiMetricTable(ctx context.Context, q
 				Severity: data.NoticeSeverityWarning,
 				Text:     fmt.Sprintf("Metric column %q matches more than one item in %d row(s); each cell shows the first matching item that has a value. Use a pattern that matches one item per row.", metric.ColumnName, collidingRows),
 			})
+		}
+
+		// Sparkline columns deliver the full history as separate time-series frames and skip the
+		// scalar aggregation entirely (aggregation is disabled for them in the query editor).
+		// Text columns never render sparklines.
+		if metric.ShowSparkline && !metric.IsText() {
+			history, err := ds.zabbix.GetHistory(ctx, metricItems, query.TimeRange)
+			if err != nil {
+				ds.logger.Error("Error fetching sparkline history", "error", err, "column", metric.ColumnName)
+				return nil, fmt.Errorf("metric column %q: %w", metric.ColumnName, err)
+			}
+			// One series per row: two series with the same labels can't be told apart after the join.
+			itemsWithHistory := make(map[string]bool)
+			for _, p := range history {
+				itemsWithHistory[p.ItemID] = true
+			}
+			rowsWithSeries := make(map[string]bool)
+			sparklineItems := []*zabbix.Item{}
+			for _, item := range metricItems {
+				key := rowKey(item)
+				if !itemsWithHistory[item.ID] || rowsWithSeries[key] {
+					continue
+				}
+				rowsWithSeries[key] = true
+				sparklineItems = append(sparklineItems, item)
+			}
+			sparklineFrames = append(sparklineFrames, ds.buildSparklineFrames(metric, sparklineItems, history, entityPattern, rowsFromHost)...)
+			continue
 		}
 
 		var columnValues []*string
