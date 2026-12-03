@@ -24,6 +24,18 @@ INSERT INTO hosts_groups (hostgroupid, hostid, groupid) VALUES
   (9000202, 9000202, 9000201)
 ON CONFLICT DO NOTHING;
 
+-- Zabbix 8.0 evaluates host.get inheritedTags through host_template_cache, where host.create adds a
+-- (hostid, hostid) row for every host. Without it, tag filters give wrong results for these hosts there.
+DO $$
+BEGIN
+  IF to_regclass('host_template_cache') IS NOT NULL THEN
+    INSERT INTO host_template_cache (hostid, link_hostid) VALUES
+      (9000201, 9000201),
+      (9000202, 9000202)
+    ON CONFLICT DO NOTHING;
+  END IF;
+END $$;
+
 -- tag only on host 9000201
 INSERT INTO host_tag (hosttagid, hostid, tag, value) VALUES
   (9000201, 9000201, 'environment', 'production')
