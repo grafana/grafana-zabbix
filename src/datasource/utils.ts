@@ -990,7 +990,10 @@ export function replaceTemplateVarsInPattern(templateSrv: TemplateSrv, target: s
   if (!replaced) {
     return target;
   }
-  return '/^' + result + escapeRegex(target.slice(literalStart)) + '$/';
+  result += escapeRegex(target.slice(literalStart));
+  // As in replaceTemplateVars: a pattern that is only a variable whose value is already a regex,
+  // such as a custom All value of `/.*/` or a `${var:raw}` regex, is used as it is.
+  return isRegex(result) ? result : '/^' + result + '$/';
 }
 
 /**

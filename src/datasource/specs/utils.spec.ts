@@ -295,6 +295,18 @@ describe('Utils', () => {
         '/^net\\.if\\.\\$other\\[eth0\\]$/'
       );
     });
+
+    it('keeps a pattern that is only a variable with a regex value as that regex', () => {
+      // A custom All value of /.*/ (the match-all value in the docs) and a ${var:raw} regex value are
+      // inserted without formatting; wrapping them again would only match names in slashes.
+      const customAll: any = { replace: jest.fn((target: string) => target.replace('$iface', '/.*/')) };
+      const rawRegex: any = {
+        replace: jest.fn((target: string) => target.replace('${iface:raw}', '/^net\\.if\\.in\\[eth[01]\\]$/')),
+      };
+
+      expect(utils.replaceTemplateVarsInPattern(customAll, '$iface', {})).toBe('/.*/');
+      expect(utils.replaceTemplateVarsInPattern(rawRegex, '${iface:raw}', {})).toBe('/^net\\.if\\.in\\[eth[01]\\]$/');
+    });
   });
 
   describe('getValueMapping()', () => {

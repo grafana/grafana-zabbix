@@ -230,24 +230,26 @@ describe('ZabbixDatasource', () => {
       queryType: c.MODE_MULTIMETRIC_TABLE,
       tableConfig: {
         entityPattern: {
-          searchType: 'itemName',
-          pattern: '/^Interface $iface:/',
-          extractPattern: 'Interface (.*): .*',
+          searchType: 'itemKey',
+          pattern: 'net.if.in[$iface]',
+          extractPattern: 'net\\.if\\.in\\[(.*)\\]',
         },
         metrics: [
           { columnName: 'In', searchType: 'itemName', pattern: 'Interface $iface: Bits received', aggregation: 'last' },
           { columnName: 'Out', searchType: 'itemKey', pattern: 'net.if.out[$iface]', aggregation: 'last' },
+          { columnName: 'Speed', searchType: 'itemName', pattern: '/^Interface $iface:/', aggregation: 'last' },
         ],
       },
     } as any;
 
     const [interpolated] = ds.interpolateVariablesInQueries([target], {});
 
-    expect(interpolated.tableConfig!.entityPattern.pattern).toBe('/^Interface eth0:/');
-    expect(interpolated.tableConfig!.entityPattern.extractPattern).toBe('Interface (.*): .*');
+    expect(interpolated.tableConfig!.entityPattern.pattern).toBe('/^net\\.if\\.in\\[eth0\\]$/');
+    expect(interpolated.tableConfig!.entityPattern.extractPattern).toBe('net\\.if\\.in\\[(.*)\\]');
     expect(interpolated.tableConfig!.metrics[0].pattern).toBe('/^Interface eth0: Bits received$/');
     expect(interpolated.tableConfig!.metrics[1].pattern).toBe('/^net\\.if\\.out\\[eth0\\]$/');
-    expect(target.tableConfig.metrics[0].pattern).toBe('Interface $iface: Bits received');
+    expect(interpolated.tableConfig!.metrics[2].pattern).toBe('/^Interface eth0:/');
+    expect(target.tableConfig.entityPattern.pattern).toBe('net.if.in[$iface]');
   });
 
   it('mergeQueries combines data without mutating the original response', () => {
