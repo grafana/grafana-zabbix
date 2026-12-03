@@ -1,0 +1,161 @@
+{
+  "apiVersion": "dashboard.grafana.app/v2",
+  "kind": "Dashboard",
+  "metadata": {
+    "name": "e2e-query-editor-tab-variable"
+  },
+  "spec": {
+    "title": "E2E Query editor tab variable",
+    "description": "Panel inside a tab whose Group filter uses a variable defined on that tab (issue #2678).",
+    "cursorSync": "Off",
+    "editable": true,
+    "liveNow": false,
+    "preload": false,
+    "tags": ["e2e"],
+    "links": [],
+    "annotations": [],
+    "elements": {
+      "panel-1": {
+        "kind": "Panel",
+        "spec": {
+          "id": 1,
+          "title": "Tab variable in Group filter",
+          "description": "",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "alexanderzobnin-zabbix-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "zabbix-e2e"
+                      },
+                      "spec": {
+                        "refId": "A",
+                        "schema": 13,
+                        "queryType": "0",
+                        "group": {
+                          "filter": "E2E ${suffix}"
+                        },
+                        "host": {
+                          "filter": ""
+                        },
+                        "application": {
+                          "filter": ""
+                        },
+                        "itemTag": {
+                          "filter": ""
+                        },
+                        "item": {
+                          "filter": ""
+                        },
+                        "functions": [],
+                        "options": {
+                          "showDisabledItems": false
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {},
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "variables": [],
+    "timeSettings": {
+      "from": "now-6h",
+      "to": "now",
+      "autoRefresh": "",
+      "autoRefreshIntervals": ["5s", "1m"],
+      "fiscalYearStartMonth": 0,
+      "timezone": "browser"
+    },
+    "layout": {
+      "kind": "TabsLayout",
+      "spec": {
+        "tabs": [
+          {
+            "kind": "TabsLayoutTab",
+            "spec": {
+              "title": "Tab with variable",
+              "variables": [
+                {
+                  "kind": "CustomVariable",
+                  "spec": {
+                    "name": "suffix",
+                    "label": "Suffix",
+                    "query": "Host Tags,Macros",
+                    "current": {
+                      "text": "Host Tags",
+                      "value": "Host Tags"
+                    },
+                    "options": [
+                      {
+                        "text": "Host Tags",
+                        "value": "Host Tags",
+                        "selected": true
+                      },
+                      {
+                        "text": "Macros",
+                        "value": "Macros",
+                        "selected": false
+                      }
+                    ],
+                    "multi": false,
+                    "includeAll": false,
+                    "skipUrlSync": false,
+                    "allowCustomValue": true
+                  }
+                }
+              ],
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 24,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-1"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

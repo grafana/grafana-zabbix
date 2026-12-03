@@ -1,4 +1,5 @@
 import { test, expect } from '@grafana/plugin-e2e';
+import * as semver from 'semver';
 
 const DS_NAME = 'Zabbix E2E';
 const DS_UID = 'zabbix-e2e';
@@ -99,5 +100,30 @@ test.describe('Query editor with fixture data', () => {
     const resultStr = JSON.stringify(body.results?.A);
     expect(resultStr).toContain('e2e-tagged-host');
     expect(resultStr).not.toContain('e2e-untagged-host');
+  });
+});
+
+// Grafana 13.2+ supports variables defined on a dashboard tab or row without a feature toggle. The editor
+// can only resolve them through the panel's scene object in data.request.scopedVars (#2678).
+test.describe('Query editor with a tab-level variable', () => {
+  test('suggests the hosts of a group whose filter uses a tab variable', async ({
+    grafanaVersion,
+    gotoPanelEditPage,
+    readProvisionedDashboard,
+    page,
+  }) => {
+    test.skip(semver.lt(grafanaVersion, '13.2.0'), 'Tab-level variables need Grafana 13.2 or later');
+
+    // v2 dashboards keep the uid in metadata.name.
+    const dashboard = (await readProvisionedDashboard({ fileName: 'query-editor-tab-variable.json' })) as unknown as {
+      metadata: { name: string };
+    };
+    const panelEditPage = await gotoPanelEditPage({ dashboard: { uid: dashboard.metadata.name }, id: '1' });
+
+    await panelEditPage.getQueryEditorRow('A').getByPlaceholder('Host name').click();
+
+    const listbox = page.getByRole('listbox');
+    await expect(listbox.getByRole('option', { name: 'e2e-tagged-host' })).toBeVisible({ timeout: 20000 });
+    await expect(listbox.getByRole('option', { name: 'e2e-untagged-host' })).toBeVisible();
   });
 });
