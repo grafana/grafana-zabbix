@@ -170,6 +170,7 @@ export const QueryEditor = ({
           datasource={datasource}
           onChange={onChangeInternal}
           onItemCountChange={setItemCount}
+          scopedVars={data?.request?.scopedVars}
         />
         <QueryFunctionsEditor query={query} onChange={onChangeInternal} />
       </>
@@ -188,7 +189,12 @@ export const QueryEditor = ({
   const renderTextMetricsEditor = () => {
     return (
       <>
-        <TextMetricsQueryEditor query={query} datasource={datasource} onChange={onChangeInternal} />
+        <TextMetricsQueryEditor
+          query={query}
+          datasource={datasource}
+          onChange={onChangeInternal}
+          scopedVars={data?.request?.scopedVars}
+        />
       </>
     );
   };
@@ -207,11 +213,25 @@ export const QueryEditor = ({
   };
 
   const renderTriggersEditor = () => {
-    return <TriggersQueryEditor query={query} datasource={datasource} onChange={onChangeInternal} />;
+    return (
+      <TriggersQueryEditor
+        query={query}
+        datasource={datasource}
+        onChange={onChangeInternal}
+        scopedVars={data?.request?.scopedVars}
+      />
+    );
   };
 
   const renderUserMacrosEditor = () => {
-    return <UserMacrosQueryEditor query={query} datasource={datasource} onChange={onChangeInternal} />;
+    return (
+      <UserMacrosQueryEditor
+        query={query}
+        datasource={datasource}
+        onChange={onChangeInternal}
+        scopedVars={data?.request?.scopedVars}
+      />
+    );
   };
 
   return (
