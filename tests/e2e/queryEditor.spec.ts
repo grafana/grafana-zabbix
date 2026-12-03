@@ -103,8 +103,8 @@ test.describe('Query editor with fixture data', () => {
   });
 });
 
-// Grafana 13.2+ supports variables defined on a dashboard tab or row without a feature toggle. The editor
-// can only resolve them through the panel's scene object in data.request.scopedVars (#2678).
+// From Grafana 13.1, variables defined on a dashboard tab or row are on by default. The editor can only
+// resolve them through the panel's scene object in data.request.scopedVars (#2678).
 test.describe('Query editor with a tab-level variable', () => {
   test('suggests the hosts of a group whose filter uses a tab variable', async ({
     grafanaVersion,
@@ -112,7 +112,7 @@ test.describe('Query editor with a tab-level variable', () => {
     readProvisionedDashboard,
     page,
   }) => {
-    test.skip(semver.lt(grafanaVersion, '13.2.0'), 'Tab-level variables need Grafana 13.2 or later');
+    test.skip(semver.lt(grafanaVersion, '13.1.0'), 'Tab-level variables need Grafana 13.1 or later');
 
     // v2 dashboards keep the uid in metadata.name.
     const dashboard = (await readProvisionedDashboard({ fileName: 'query-editor-tab-variable.json' })) as unknown as {
