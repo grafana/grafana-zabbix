@@ -122,12 +122,12 @@ type ProblemNameSearch struct {
 }
 
 // ProblemsOptions holds the filters of a problem.get or event.get request.
-// A nil ID slice means no filter on that ID.
+// A nil slice or pointer means no filter.
 type ProblemsOptions struct {
 	GroupIDs       []string
 	HostIDs        []string
 	ApplicationIDs []string
-	Recent         bool
+	Recent         *bool
 	Severities     []int
 	Acknowledged   *bool
 	Tags           []ProblemTagParam
@@ -156,13 +156,19 @@ func (ds *Zabbix) GetProblems(ctx context.Context, opts ProblemsOptions) ([]Prob
 		"sortfield":             []string{"eventid"},
 		"sortorder":             "DESC",
 		"evaltype":              "0",
-		"recent":                opts.Recent,
+	}
+	if opts.Recent != nil {
+		params["recent"] = *opts.Recent
 	}
 	setIDs(params, "groupids", opts.GroupIDs)
 	setIDs(params, "hostids", opts.HostIDs)
 	setIDs(params, "applicationids", opts.ApplicationIDs)
 	if opts.Acknowledged != nil {
 		params["acknowledged"] = *opts.Acknowledged
+	}
+	if opts.TimeFrom != 0 || opts.TimeTill != 0 {
+		params["time_from"] = opts.TimeFrom
+		params["time_till"] = opts.TimeTill
 	}
 	setProblemFilters(params, opts, version)
 
@@ -203,7 +209,7 @@ func (ds *Zabbix) GetProblemEvents(ctx context.Context, opts ProblemsOptions) ([
 }
 
 func setProblemFilters(params ZabbixAPIParams, opts ProblemsOptions, version int) {
-	if len(opts.Severities) > 0 {
+	if opts.Severities != nil {
 		params["severities"] = opts.Severities
 	}
 	if len(opts.Tags) > 0 {

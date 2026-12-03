@@ -33,8 +33,9 @@ The following query types can be used in alert rules:
 
 - **Metrics**: query numeric time series data by group, host, and item.
 - **Item ID**: query numeric data by specific Zabbix item IDs.
+- **Triggers** with the **Count** option turned on: query the number of triggers that match the filters.
 
-Other query types (Problems, Triggers, Services, Text, User macros) are not supported and return an error when used in alert rules.
+Other query types (Problems, Services, Text, User macros), and Triggers queries without the **Count** option, are not supported and return an error when used in alert rules.
 
 ## Functions in alert rules
 

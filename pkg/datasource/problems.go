@@ -224,8 +224,9 @@ func (ds *ZabbixDatasourceInstance) getProblems(ctx context.Context, query probl
 	}
 	history := showProblems == "history" || query.Options.UseTimeRange
 
+	recent := showProblems == "recent"
 	opts := zabbix.ProblemsOptions{
-		Recent:   showProblems == "recent",
+		Recent:   &recent,
 		Tags:     problemTagParams(query),
 		EvalType: query.EvalType.String(),
 		Limit:    query.Options.Limit,
@@ -236,9 +237,12 @@ func (ds *ZabbixDatasourceInstance) getProblems(ctx context.Context, query probl
 		acknowledged := *ack == 1
 		opts.Acknowledged = &acknowledged
 	}
-	for severity := 0; severity <= 5; severity++ {
-		if slices.Contains(query.Options.Severities, severity) {
-			opts.Severities = append(opts.Severities, severity)
+	if len(query.Options.Severities) > 0 {
+		opts.Severities = []int{}
+		for severity := 0; severity <= 5; severity++ {
+			if slices.Contains(query.Options.Severities, severity) {
+				opts.Severities = append(opts.Severities, severity)
+			}
 		}
 	}
 
@@ -668,13 +672,7 @@ func (ds *ZabbixDatasourceInstance) setHostIPs(ctx context.Context, problems []p
 
 func problemTagParams(query problemsQuery) []zabbix.ProblemTagParam {
 	if len(query.ProblemTags) == 0 {
-		// Template variables wrap the legacy tags filter in regex anchors.
-		filter := strings.Replace(strings.Replace(query.Tags.Filter, "/^", "", 1), "$/", "", 1)
-		var params []zabbix.ProblemTagParam
-		for _, t := range parseTags(filter) {
-			params = append(params, zabbix.ProblemTagParam{Tag: t.tag, Value: t.value, Operator: tagOperatorEquals})
-		}
-		return params
+		return legacyTagParams(query.Tags.Filter)
 	}
 
 	var params []zabbix.ProblemTagParam
@@ -697,6 +695,15 @@ func problemTagParams(query problemsQuery) []zabbix.ProblemTagParam {
 		default:
 			params = append(params, zabbix.ProblemTagParam{Tag: tag, Value: &value, Operator: operator})
 		}
+	}
+	return params
+}
+
+// legacyTagParams parses the free-text tags filter, which template variables wrap in regex anchors.
+func legacyTagParams(filter string) []zabbix.ProblemTagParam {
+	var params []zabbix.ProblemTagParam
+	for _, t := range parseTags(trimRegexAnchors(filter)) {
+		params = append(params, zabbix.ProblemTagParam{Tag: t.tag, Value: t.value, Operator: tagOperatorEquals})
 	}
 	return params
 }

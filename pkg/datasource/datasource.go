@@ -193,6 +193,8 @@ func (ds *ZabbixDatasource) QueryData(ctx context.Context, req *backend.QueryDat
 					frames, queryErr = zabbixDS.queryItemIdData(queryCtx, &query)
 				case MODE_PROBLEMS:
 					frames, queryErr = zabbixDS.queryProblems(queryCtx, q, req.PluginContext)
+				case MODE_TRIGGERS:
+					frames, queryErr = zabbixDS.queryTriggers(queryCtx, q)
 				default:
 					queryErr = backend.DownstreamError(ErrNonMetricQueryNotSupported)
 				}
