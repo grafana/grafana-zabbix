@@ -143,7 +143,7 @@ If you restrict a role with an API allow list, add the methods for the features 
 | `user.get` | Names of the users who acknowledged a problem. | For problems |
 | `proxy.get` | Proxy filter and proxy names in problems and triggers queries. | For problems and triggers |
 | `alert.get` | Notifications sent for a problem, shown in the problem details. | For the Problems panel |
-| `event.acknowledge` | Acknowledging a problem, adding a message, changing severity, or closing a problem from the Problems panel. | Optional |
+| `event.acknowledge` | Acknowledging or unacknowledging a problem, adding a message, changing severity, suppressing or unsuppressing a problem, or closing a problem from the Problems panel. | Optional |
 | `script.get` | Listing the scripts available for a host in the Problems panel. | Optional |
 | `script.execute` | Running a script from the Problems panel. | Optional |
 | `service.get` | Services queries. | For services and SLA |
@@ -156,7 +156,7 @@ The plugin also calls `apiinfo.version` to detect the Zabbix version and, with *
 
 Some methods also depend on other settings of the role:
 
-- `event.acknowledge` requires the matching options under **Access to actions**, such as **Add problem comments**, **Acknowledge problems**, **Change severity**, and **Close problems**.
+- `event.acknowledge` requires the matching options under **Access to actions**, such as **Add problem comments**, **Acknowledge problems**, **Change severity**, **Suppress problems**, and **Close problems**.
 - `script.execute` requires **Execute scripts** under **Access to actions**.
 - The `token.*` methods require **Manage API tokens** under **Access to actions**. With per-user authentication, the user configured in the data source manages tokens for other users, which Zabbix allows only for roles with this permission.
 
