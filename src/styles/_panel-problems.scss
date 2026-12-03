@@ -36,6 +36,10 @@
       }
     }
 
+    .problem-status--new {
+      animation: blink-opacity 2s ease-in-out infinite;
+    }
+
     // Problem details container styles for react-table-v8
     .problem-details-container {
       display: flex;
