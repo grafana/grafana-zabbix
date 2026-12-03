@@ -1,5 +1,33 @@
 # Change Log
 
+## [6.13.0](https://github.com/grafana/grafana-zabbix/compare/v6.12.0...v6.13.0) (2026-12-03)
+
+
+### 🎉 Features
+
+* **config:** warn when the Zabbix server runs a version before 6.0 ([#2658](https://github.com/grafana/grafana-zabbix/issues/2658)) ([f1ee413](https://github.com/grafana/grafana-zabbix/commit/f1ee41302239f7d6e20389bae9d9da646ba1837f))
+
+
+### 🐛 Bug Fixes
+
+* **problems:** label the option that hides suppressed problems ([#2655](https://github.com/grafana/grafana-zabbix/issues/2655)) ([7163350](https://github.com/grafana/grafana-zabbix/commit/71633506861331a0ec2d62210279f22013f8e3a2))
+* **problems:** show times in the dashboard time zone ([#2653](https://github.com/grafana/grafana-zabbix/issues/2653)) ([0e348c4](https://github.com/grafana/grafana-zabbix/commit/0e348c400a85ed3b46614e0ff3f615063f6d7e8d))
+* **query:** apply Zabbix value mapping in Text queries ([#2652](https://github.com/grafana/grafana-zabbix/issues/2652)) ([b898492](https://github.com/grafana/grafana-zabbix/commit/b898492499355771e2de2f82e39ced3d7cb2d2d1))
+* **query:** trend queries through the Zabbix API failing on Zabbix 8.0 with Direct DB Connection ([#2626](https://github.com/grafana/grafana-zabbix/issues/2626)) ([1bdaaa4](https://github.com/grafana/grafana-zabbix/commit/1bdaaa47d24b887bfa506da03dbc8dd60025e867))
+* stop escaping regexp characters in problem tag filters ([#2675](https://github.com/grafana/grafana-zabbix/issues/2675)) ([ded2782](https://github.com/grafana/grafana-zabbix/commit/ded2782ba8913c3610d8b4c7d8a30c58a6281f7a)), closes [#2673](https://github.com/grafana/grafana-zabbix/issues/2673)
+* stop sending rejected params in frontend trend.get request ([1bdaaa4](https://github.com/grafana/grafana-zabbix/commit/1bdaaa47d24b887bfa506da03dbc8dd60025e867)), closes [#2615](https://github.com/grafana/grafana-zabbix/issues/2615)
+
+
+### 📝 Documentation
+
+* **contributing:** correct the version bump of docs, test and ci commits ([#2663](https://github.com/grafana/grafana-zabbix/issues/2663)) ([9f47dd0](https://github.com/grafana/grafana-zabbix/commit/9f47dd000ddc1480c75a00c169694c2eb145da79))
+* redirect the old versioned installation URLs to the docs home ([#2668](https://github.com/grafana/grafana-zabbix/issues/2668)) ([1683e3f](https://github.com/grafana/grafana-zabbix/commit/1683e3fc4617a14c54a2d30860d23f4c4cf783c8)), closes [#2394](https://github.com/grafana/grafana-zabbix/issues/2394)
+
+
+### ✅ Tests
+
+* **e2e:** add zabbix 8.0 host_template_cache rows to the host tag fixture ([#2661](https://github.com/grafana/grafana-zabbix/issues/2661)) ([beb8087](https://github.com/grafana/grafana-zabbix/commit/beb80877625c11f5e79e70c451ce2232588acec4))
+
 ## [6.12.0](https://github.com/grafana/grafana-zabbix/compare/v6.11.0...v6.12.0) (2026-11-20)
 
 
