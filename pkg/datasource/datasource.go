@@ -211,6 +211,8 @@ func (ds *ZabbixDatasource) QueryData(ctx context.Context, req *backend.QueryDat
 					} else {
 						queryErr = backend.DownstreamError(ErrNonMetricQueryNotSupported)
 					}
+				case MODE_ITSERVICE:
+					frames, queryErr = zabbixDS.queryITServices(queryCtx, q)
 				default:
 					queryErr = backend.DownstreamError(ErrNonMetricQueryNotSupported)
 				}
