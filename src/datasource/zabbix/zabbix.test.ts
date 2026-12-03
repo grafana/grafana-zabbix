@@ -222,6 +222,15 @@ describe('Zabbix', () => {
         done();
       });
     });
+
+    it('should match proxies by the name field of Zabbix 7.0', async () => {
+      zabbix.zabbixAPI.getProxies = jest.fn().mockResolvedValue([
+        { name: 'proxy-foo', proxyid: '10101' },
+        { name: 'proxy-bar', proxyid: '10102' },
+      ]);
+
+      await expect(zabbix.getFilteredProxies('proxy-bar')).resolves.toMatchObject([{ proxyid: '10102' }]);
+    });
   });
 
   describe('When filtering triggers by proxy', () => {

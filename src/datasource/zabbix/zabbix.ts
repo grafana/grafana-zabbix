@@ -884,8 +884,9 @@ export class Zabbix implements ZabbixConnector {
 
   getFilteredProxies(proxyFilter) {
     return this.zabbixAPI.getProxies().then((proxies) => {
-      proxies.forEach((proxy) => (proxy.name = proxy.host));
-      return findByFilter(proxies, proxyFilter);
+      // Zabbix 7.0 renamed the proxy "host" field to "name"
+      const named = proxies.map((proxy) => ({ ...proxy, name: proxy.host || proxy.name }));
+      return findByFilter(named, proxyFilter);
     });
   }
 
