@@ -139,6 +139,12 @@ export const QueryOptionsEditor = ({ queryType, queryOptions, onChange }: Props)
             onChange={() => onChange({ ...queryOptions, showDisabledItems: !queryOptions.showDisabledItems })}
           />
         </InlineField>
+        <InlineField label="Use Zabbix value mapping" labelWidth={24}>
+          <InlineSwitch
+            value={queryOptions.useZabbixValueMapping}
+            onChange={() => onChange({ ...queryOptions, useZabbixValueMapping: !queryOptions.useZabbixValueMapping })}
+          />
+        </InlineField>
       </>
     );
   };

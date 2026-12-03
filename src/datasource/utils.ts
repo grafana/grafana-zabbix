@@ -821,17 +821,25 @@ export function getValueMapping(item, valueMappings: any[]): ValueMapping[] | nu
     return null;
   }
 
-  return (mapping.mappings as any[]).map((m, i) => {
+  return (mapping.mappings as any[]).map((m) => {
     const valueMapping: ValueMapping = {
-      // id: i,
       type: MappingType.ValueToText,
+      // Grafana looks the raw value up as options[rawValue]
       options: {
-        value: m.value,
-        text: m.newvalue,
+        [m.value]: { text: m.newvalue },
       },
     };
     return valueMapping;
   });
+}
+
+/** Replace a raw item value with its exact-match (type 0) Zabbix mapping text, or return it unchanged. */
+export function mapValueWithZabbixMapping(item, valueMappings: any[] | undefined, value) {
+  const mapping = valueMappings?.find((m) => m.valuemapid === item?.valuemapid);
+  const entry = (mapping?.mappings as any[] | undefined)?.find(
+    (m) => (m.type === undefined || String(m.type) === '0') && m.value === String(value)
+  );
+  return entry ? entry.newvalue : value;
 }
 
 export function isProblemsDataFrame(data: DataFrame): boolean {
