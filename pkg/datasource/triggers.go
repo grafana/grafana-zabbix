@@ -103,12 +103,15 @@ func (ds *ZabbixDatasourceInstance) queryTriggers(ctx context.Context, q backend
 	var alerts zabbix.TriggerAlerts
 	switch query.CountTriggersBy {
 	case "items":
-		items, err := ds.zabbix.GetItems(ctx, query.Group.Filter, query.Host.Filter, query.ItemTag.Filter, query.Item.Filter, "num", query.Options.ShowDisabledItems, nil, "")
-		if err != nil || len(items) == 0 {
+		opts.ItemIDs, err = ds.zabbix.GetTriggerItemIDs(ctx, zabbix.TriggerItemsFilter{
+			Group:        query.Group.Filter,
+			Host:         query.Host.Filter,
+			ItemTag:      query.ItemTag.Filter,
+			Item:         query.Item.Filter,
+			ShowDisabled: query.Options.ShowDisabledItems,
+		})
+		if err != nil || len(opts.ItemIDs) == 0 {
 			return nil, err
-		}
-		for _, item := range items {
-			opts.ItemIDs = append(opts.ItemIDs, item.ID)
 		}
 		alerts, err = ds.zabbix.GetHostItemAlerts(ctx, opts)
 		if err != nil {
