@@ -1,4 +1,4 @@
--- Fixture for the Problems panel proxy tests (problemsProxy.spec.ts), on the Zabbix 7.0+ schema.
+-- Fixture for the proxy tests (problemsProxy.spec.ts and queryEditor.spec.ts).
 --
 -- Group "E2E Proxy" holds two hosts:
 --   * e2e-proxy-host, monitored by proxy "e2e-proxy", with problems A and B,
@@ -8,14 +8,26 @@
 
 BEGIN;
 
-INSERT INTO proxy (proxyid, name, operating_mode) VALUES (9000301, 'e2e-proxy', 0) ON CONFLICT DO NOTHING;
-INSERT INTO proxy_rtdata (proxyid) VALUES (9000301) ON CONFLICT DO NOTHING;
+-- Zabbix 7.0 moved proxies from the hosts table (status 5 = active proxy) to the proxy table.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'proxy') THEN
+    INSERT INTO proxy (proxyid, name, operating_mode) VALUES (9000301, 'e2e-proxy', 0) ON CONFLICT DO NOTHING;
+    INSERT INTO proxy_rtdata (proxyid) VALUES (9000301) ON CONFLICT DO NOTHING;
+    INSERT INTO hosts (hostid, host, name, status, monitored_by, proxyid) VALUES
+      (9000301, 'e2e-proxy-host', 'e2e-proxy-host', 0, 1, 9000301),
+      (9000302, 'e2e-direct-host', 'e2e-direct-host', 0, 0, NULL)
+    ON CONFLICT DO NOTHING;
+  ELSE
+    INSERT INTO hosts (hostid, host, name, status) VALUES (9000303, 'e2e-proxy', 'e2e-proxy', 5) ON CONFLICT DO NOTHING;
+    INSERT INTO hosts (hostid, host, name, status, proxy_hostid) VALUES
+      (9000301, 'e2e-proxy-host', 'e2e-proxy-host', 0, 9000303),
+      (9000302, 'e2e-direct-host', 'e2e-direct-host', 0, NULL)
+    ON CONFLICT DO NOTHING;
+  END IF;
+END $$;
 
 INSERT INTO hstgrp (groupid, name, type) VALUES (9000301, 'E2E Proxy', 0) ON CONFLICT DO NOTHING;
-INSERT INTO hosts (hostid, host, name, status, monitored_by, proxyid) VALUES
-  (9000301, 'e2e-proxy-host', 'e2e-proxy-host', 0, 1, 9000301),
-  (9000302, 'e2e-direct-host', 'e2e-direct-host', 0, 0, NULL)
-ON CONFLICT DO NOTHING;
 INSERT INTO hosts_groups (hostgroupid, hostid, groupid) VALUES
   (9000301, 9000301, 9000301),
   (9000302, 9000302, 9000301)

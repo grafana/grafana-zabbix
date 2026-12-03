@@ -587,8 +587,6 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
   }
 
   async queryProblems(target: ZabbixMetricsQuery, timeRange, options) {
-    // getProxies() and the action capabilities read the Zabbix version without waiting for it
-    await this.zabbix.getVersion();
     const [timeFrom, timeTo] = timeRange;
     const userIsEditor =
       config.bootData.user.isGrafanaAdmin ||
@@ -675,6 +673,8 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     }
     const getUsersPromise = this.zabbix.getUsers();
 
+    // Which problem update actions the Zabbix server supports depends on its version
+    await this.zabbix.getVersion();
     const actionCapabilities = {
       unacknowledge: this.zabbix.supportsUnacknowledge(),
       suppress: this.zabbix.supportsProblemSuppression(),
