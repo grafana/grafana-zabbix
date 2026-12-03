@@ -1,0 +1,1671 @@
+[
+  {
+    "name": "severity table on Zabbix 7.0, unacknowledged triggers with a tags filter and the time range",
+    "queryType": "4",
+    "timeRange": {
+      "from": 1796240000,
+      "to": 1796260000
+    },
+    "query": {
+      "refId": "A",
+      "schema": 13,
+      "queryType": "4",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-ds"
+      },
+      "group": {
+        "filter": "/Linux servers|Web servers/"
+      },
+      "host": {
+        "filter": "/.*/"
+      },
+      "application": {
+        "filter": ""
+      },
+      "itemTag": {
+        "filter": ""
+      },
+      "item": {
+        "filter": ""
+      },
+      "proxy": {
+        "filter": ""
+      },
+      "trigger": {
+        "filter": ""
+      },
+      "tags": {
+        "filter": "service:web"
+      },
+      "evaltype": "0",
+      "functions": [],
+      "countTriggersBy": "",
+      "options": {
+        "minSeverity": 2,
+        "acknowledged": 0,
+        "count": false,
+        "useTimeRange": true
+      }
+    },
+    "responses": [
+      {
+        "method": "apiinfo.version",
+        "result": "7.0.32"
+      },
+      {
+        "method": "hostgroup.get",
+        "result": [
+          {
+            "groupid": "2",
+            "name": "Linux servers"
+          },
+          {
+            "groupid": "9000201",
+            "name": "Web servers"
+          },
+          {
+            "groupid": "4",
+            "name": "Zabbix servers"
+          }
+        ]
+      },
+      {
+        "method": "host.get",
+        "result": [
+          {
+            "hostid": "10101",
+            "name": "web-02",
+            "host": "web-02-tech"
+          },
+          {
+            "hostid": "10102",
+            "name": "auth-01",
+            "host": "auth-01"
+          }
+        ]
+      },
+      {
+        "method": "trigger.get",
+        "result": [
+          {
+            "triggerid": "9000501",
+            "expression": "last(/h/k)>0",
+            "description": "Trigger 9000501",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "4",
+            "lastchange": "1796250000",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "0",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "url_name": "",
+            "hostgroups": [
+              {
+                "groupid": "9000201",
+                "name": "Web servers",
+                "flags": "0",
+                "uuid": ""
+              }
+            ],
+            "hosts": [
+              {
+                "hostid": "10101",
+                "host": "web-02-tech",
+                "name": "web-02"
+              }
+            ],
+            "lastEvent": {
+              "eventid": "99000501",
+              "source": "0",
+              "object": "0",
+              "objectid": "0",
+              "clock": "1796250000",
+              "value": "1",
+              "acknowledged": "0",
+              "ns": "0",
+              "name": "",
+              "severity": "0"
+            }
+          },
+          {
+            "triggerid": "9000502",
+            "expression": "last(/h/k)>0",
+            "description": "Trigger 9000502",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "3",
+            "lastchange": "1796250000",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "0",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "url_name": "",
+            "hostgroups": [
+              {
+                "groupid": "9000201",
+                "name": "Web servers",
+                "flags": "0",
+                "uuid": ""
+              },
+              {
+                "groupid": "2",
+                "name": "Linux servers",
+                "flags": "0",
+                "uuid": ""
+              }
+            ],
+            "hosts": [
+              {
+                "hostid": "10101",
+                "host": "web-02-tech",
+                "name": "web-02"
+              }
+            ],
+            "lastEvent": {
+              "eventid": "99000502",
+              "source": "0",
+              "object": "0",
+              "objectid": "0",
+              "clock": "1796250000",
+              "value": "1",
+              "acknowledged": "0",
+              "ns": "0",
+              "name": "",
+              "severity": "0"
+            }
+          },
+          {
+            "triggerid": "9000503",
+            "expression": "last(/h/k)>0",
+            "description": "Trigger 9000503",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "5",
+            "lastchange": "1796250000",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "0",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "url_name": "",
+            "hostgroups": [
+              {
+                "groupid": "9000201",
+                "name": "Web servers",
+                "flags": "0",
+                "uuid": ""
+              }
+            ],
+            "hosts": [
+              {
+                "hostid": "10101",
+                "host": "web-02-tech",
+                "name": "web-02"
+              }
+            ],
+            "lastEvent": {
+              "eventid": "99000503",
+              "source": "0",
+              "object": "0",
+              "objectid": "0",
+              "clock": "1796250000",
+              "value": "1",
+              "acknowledged": "1",
+              "ns": "0",
+              "name": "",
+              "severity": "0"
+            }
+          },
+          {
+            "triggerid": "9000504",
+            "expression": "last(/h/k)>0",
+            "description": "Trigger 9000504",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "2",
+            "lastchange": "1796250000",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "0",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "url_name": "",
+            "hostgroups": [
+              {
+                "groupid": "5",
+                "name": "Discovered hosts",
+                "flags": "0",
+                "uuid": ""
+              }
+            ],
+            "hosts": [
+              {
+                "hostid": "10101",
+                "host": "web-02-tech",
+                "name": "web-02"
+              }
+            ],
+            "lastEvent": {
+              "eventid": "99000504",
+              "source": "0",
+              "object": "0",
+              "objectid": "0",
+              "clock": "1796250000",
+              "value": "1",
+              "acknowledged": "0",
+              "ns": "0",
+              "name": "",
+              "severity": "0"
+            }
+          },
+          {
+            "triggerid": "9000505",
+            "expression": "last(/h/k)>0",
+            "description": "Trigger 9000505",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "4",
+            "lastchange": "1796250000",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "0",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "url_name": "",
+            "hostgroups": [
+              {
+                "groupid": "2",
+                "name": "Linux servers",
+                "flags": "0",
+                "uuid": ""
+              }
+            ],
+            "hosts": [
+              {
+                "hostid": "10101",
+                "host": "web-02-tech",
+                "name": "web-02"
+              }
+            ],
+            "lastEvent": []
+          }
+        ]
+      }
+    ],
+    "expectedRequests": [
+      {
+        "method": "trigger.get",
+        "params": {
+          "output": "extend",
+          "filter": {
+            "value": 1
+          },
+          "expandDescription": true,
+          "expandData": true,
+          "expandComment": true,
+          "monitored": true,
+          "skipDependent": true,
+          "selectLastEvent": "extend",
+          "hostids": ["10101", "10102"],
+          "min_severity": 2,
+          "selectHostGroups": "extend",
+          "selectHosts": ["hostid", "host", "name"],
+          "lastChangeSince": 1796240000,
+          "lastChangeTill": 1796260000,
+          "tags": [
+            {
+              "tag": "service",
+              "value": "web",
+              "operator": 1
+            }
+          ],
+          "evaltype": 0
+        }
+      }
+    ],
+    "expectedFrames": [
+      {
+        "name": "Triggers A",
+        "refId": "A",
+        "fields": [
+          {
+            "name": "Host group",
+            "type": "string",
+            "config": {},
+            "values": ["Linux servers", "Web servers"]
+          },
+          {
+            "name": "Disaster",
+            "type": "number",
+            "config": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "values": [0, 0]
+          },
+          {
+            "name": "High",
+            "type": "number",
+            "config": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "values": [0, 1]
+          },
+          {
+            "name": "Average",
+            "type": "number",
+            "config": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "values": [1, 1]
+          },
+          {
+            "name": "Warning",
+            "type": "number",
+            "config": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "values": [0, 0]
+          },
+          {
+            "name": "Information",
+            "type": "number",
+            "config": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "values": [0, 0]
+          },
+          {
+            "name": "Not classified",
+            "type": "number",
+            "config": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "values": [0, 0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "count by items on Zabbix 6.0, acknowledged triggers in count mode",
+    "queryType": "4",
+    "timeRange": {
+      "from": 1796240000,
+      "to": 1796260000
+    },
+    "query": {
+      "refId": "B",
+      "schema": 13,
+      "queryType": "4",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-ds"
+      },
+      "group": {
+        "filter": "Linux servers"
+      },
+      "host": {
+        "filter": "web-02"
+      },
+      "application": {
+        "filter": ""
+      },
+      "itemTag": {
+        "filter": ""
+      },
+      "item": {
+        "filter": "/CPU/"
+      },
+      "proxy": {
+        "filter": ""
+      },
+      "trigger": {
+        "filter": ""
+      },
+      "tags": {
+        "filter": ""
+      },
+      "evaltype": "0",
+      "functions": [],
+      "countTriggersBy": "items",
+      "options": {
+        "minSeverity": 0,
+        "acknowledged": 1,
+        "count": true,
+        "showDisabledItems": false
+      }
+    },
+    "responses": [
+      {
+        "method": "apiinfo.version",
+        "result": "6.0.40"
+      },
+      {
+        "method": "hostgroup.get",
+        "result": [
+          {
+            "groupid": "2",
+            "name": "Linux servers"
+          },
+          {
+            "groupid": "9000201",
+            "name": "Web servers"
+          },
+          {
+            "groupid": "4",
+            "name": "Zabbix servers"
+          }
+        ]
+      },
+      {
+        "method": "host.get",
+        "result": [
+          {
+            "hostid": "10101",
+            "name": "web-02",
+            "host": "web-02-tech"
+          },
+          {
+            "hostid": "10102",
+            "name": "auth-01",
+            "host": "auth-01"
+          }
+        ]
+      },
+      {
+        "method": "item.get",
+        "result": [
+          {
+            "itemid": "9000401",
+            "name": "CPU load",
+            "key_": "system.cpu.load",
+            "value_type": "0",
+            "hostid": "10101",
+            "status": "0",
+            "state": "0",
+            "units": "",
+            "valuemapid": "0",
+            "delay": "1m",
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech"
+              }
+            ],
+            "tags": []
+          },
+          {
+            "itemid": "9000402",
+            "name": "Memory used",
+            "key_": "vm.memory.used",
+            "value_type": "3",
+            "hostid": "10101",
+            "status": "0",
+            "state": "0",
+            "units": "B",
+            "valuemapid": "0",
+            "delay": "1m",
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech"
+              }
+            ],
+            "tags": []
+          },
+          {
+            "itemid": "9000403",
+            "name": "CPU utilization $1",
+            "key_": "system.cpu.util[user]",
+            "value_type": "0",
+            "hostid": "10101",
+            "status": "0",
+            "state": "0",
+            "units": "%",
+            "valuemapid": "0",
+            "delay": "1m",
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech"
+              }
+            ],
+            "tags": []
+          }
+        ]
+      },
+      {
+        "method": "usermacro.get",
+        "result": []
+      },
+      {
+        "method": "trigger.get",
+        "result": [
+          {
+            "triggerid": "9000601",
+            "expression": "last(/h/k)>0",
+            "description": "Trigger 9000601",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "3",
+            "lastchange": "1796250000",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "0",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "groups": [
+              {
+                "groupid": "2",
+                "name": "Linux servers",
+                "flags": "0",
+                "uuid": ""
+              }
+            ],
+            "hosts": [
+              {
+                "host": "web-02-tech",
+                "name": "web-02"
+              }
+            ],
+            "items": [
+              {
+                "name": "CPU load",
+                "key_": "system.cpu.load"
+              }
+            ],
+            "lastEvent": {
+              "eventid": "99000601",
+              "source": "0",
+              "object": "0",
+              "objectid": "0",
+              "clock": "1796250000",
+              "value": "1",
+              "acknowledged": "1",
+              "ns": "0",
+              "name": "",
+              "severity": "0"
+            }
+          },
+          {
+            "triggerid": "9000602",
+            "expression": "last(/h/k)>0",
+            "description": "Trigger 9000602",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "4",
+            "lastchange": "1796250000",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "0",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "groups": [
+              {
+                "groupid": "2",
+                "name": "Linux servers",
+                "flags": "0",
+                "uuid": ""
+              }
+            ],
+            "hosts": [
+              {
+                "host": "web-02-tech",
+                "name": "web-02"
+              }
+            ],
+            "items": [
+              {
+                "name": "CPU load",
+                "key_": "system.cpu.load"
+              }
+            ],
+            "lastEvent": {
+              "eventid": "99000602",
+              "source": "0",
+              "object": "0",
+              "objectid": "0",
+              "clock": "1796250000",
+              "value": "1",
+              "acknowledged": "0",
+              "ns": "0",
+              "name": "",
+              "severity": "0"
+            }
+          },
+          {
+            "triggerid": "9000603",
+            "expression": "last(/h/k)>0",
+            "description": "Trigger 9000603",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "2",
+            "lastchange": "1796250000",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "0",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "groups": [
+              {
+                "groupid": "2",
+                "name": "Linux servers",
+                "flags": "0",
+                "uuid": ""
+              }
+            ],
+            "hosts": [
+              {
+                "host": "web-02-tech",
+                "name": "web-02"
+              }
+            ],
+            "items": [
+              {
+                "name": "CPU utilization $1",
+                "key_": "system.cpu.util[user]"
+              }
+            ],
+            "lastEvent": {
+              "eventid": "99000603",
+              "source": "0",
+              "object": "0",
+              "objectid": "0",
+              "clock": "1796250000",
+              "value": "1",
+              "acknowledged": "1",
+              "ns": "0",
+              "name": "",
+              "severity": "0"
+            }
+          }
+        ]
+      }
+    ],
+    "expectedRequests": [
+      {
+        "method": "trigger.get",
+        "params": {
+          "output": "extend",
+          "filter": {
+            "value": 1
+          },
+          "expandDescription": true,
+          "expandData": true,
+          "expandComment": true,
+          "monitored": true,
+          "skipDependent": true,
+          "selectLastEvent": "extend",
+          "hostids": ["10101"],
+          "min_severity": 0,
+          "selectGroups": "extend",
+          "selectHosts": ["host", "name"],
+          "selectItems": ["name", "key_"],
+          "itemids": ["9000401", "9000403"]
+        }
+      }
+    ],
+    "expectedFrames": [
+      {
+        "name": "Count B",
+        "refId": "B",
+        "fields": [
+          {
+            "name": "Time",
+            "type": "time",
+            "config": {},
+            "values": [1796260000000]
+          },
+          {
+            "name": "Value",
+            "type": "number",
+            "config": {},
+            "values": [2]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "count by problems on Zabbix 7.0, problem name regex and countOutput",
+    "queryType": "4",
+    "timeRange": {
+      "from": 1796240000,
+      "to": 1796260000
+    },
+    "query": {
+      "refId": "C",
+      "schema": 13,
+      "queryType": "4",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-ds"
+      },
+      "group": {
+        "filter": "/.*/"
+      },
+      "host": {
+        "filter": "/.*/"
+      },
+      "application": {
+        "filter": ""
+      },
+      "itemTag": {
+        "filter": ""
+      },
+      "item": {
+        "filter": ""
+      },
+      "proxy": {
+        "filter": ""
+      },
+      "trigger": {
+        "filter": "/latency/i"
+      },
+      "tags": {
+        "filter": ""
+      },
+      "evaltype": "0",
+      "functions": [],
+      "countTriggersBy": "problems",
+      "options": {
+        "minSeverity": 3,
+        "severities": [3, 5],
+        "acknowledged": 2,
+        "count": true,
+        "limit": 100
+      }
+    },
+    "responses": [
+      {
+        "method": "apiinfo.version",
+        "result": "7.0.32"
+      },
+      {
+        "method": "hostgroup.get",
+        "result": [
+          {
+            "groupid": "2",
+            "name": "Linux servers"
+          },
+          {
+            "groupid": "9000201",
+            "name": "Web servers"
+          }
+        ]
+      },
+      {
+        "method": "host.get",
+        "result": [
+          {
+            "hostid": "10101",
+            "name": "web-02",
+            "host": "web-02-tech"
+          },
+          {
+            "hostid": "10103",
+            "name": "web-03",
+            "host": "web-03"
+          }
+        ]
+      },
+      {
+        "method": "problem.get",
+        "result": [
+          {
+            "eventid": "9000710",
+            "source": "0",
+            "object": "0",
+            "objectid": "9000135",
+            "clock": "1796250000",
+            "ns": "0",
+            "r_eventid": "0",
+            "r_clock": "0",
+            "r_ns": "0",
+            "correlationid": "0",
+            "userid": "0",
+            "name": "Latency check failed",
+            "acknowledged": "0",
+            "severity": "5",
+            "cause_eventid": "0",
+            "suppressed": "0",
+            "acknowledges": [],
+            "opdata": "",
+            "suppression_data": [],
+            "tags": [],
+            "urls": []
+          },
+          {
+            "eventid": "9000705",
+            "source": "0",
+            "object": "0",
+            "objectid": "9000115",
+            "clock": "1796250000",
+            "ns": "0",
+            "r_eventid": "0",
+            "r_clock": "0",
+            "r_ns": "0",
+            "correlationid": "0",
+            "userid": "0",
+            "name": "Errors reported on auth-01",
+            "acknowledged": "0",
+            "severity": "5",
+            "cause_eventid": "0",
+            "suppressed": "0",
+            "acknowledges": [],
+            "opdata": "",
+            "suppression_data": [],
+            "tags": [],
+            "urls": []
+          },
+          {
+            "eventid": "9000700",
+            "source": "0",
+            "object": "0",
+            "objectid": "9000109",
+            "clock": "1796250000",
+            "ns": "0",
+            "r_eventid": "0",
+            "r_clock": "0",
+            "r_ns": "0",
+            "correlationid": "0",
+            "userid": "0",
+            "name": "Latency above 500 ms on web-02",
+            "acknowledged": "0",
+            "severity": "3",
+            "cause_eventid": "0",
+            "suppressed": "0",
+            "acknowledges": [],
+            "opdata": "",
+            "suppression_data": [],
+            "tags": [],
+            "urls": []
+          }
+        ]
+      },
+      {
+        "method": "trigger.get",
+        "params": {
+          "preservekeys": "1"
+        },
+        "result": {
+          "9000135": {
+            "triggerid": "9000135",
+            "expression": "last(/h/k)>0",
+            "description": "Latency check failed",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "3",
+            "lastchange": "1796250000",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "0",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "url_name": "",
+            "hostgroups": [
+              {
+                "groupid": "9000201",
+                "name": "Web servers"
+              }
+            ],
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02",
+                "maintenance_status": "0",
+                "description": "",
+                "proxyid": "0"
+              }
+            ],
+            "items": [
+              {
+                "itemid": "9000301",
+                "name": "Latency",
+                "key_": "proto.latency",
+                "value_type": "0",
+                "lastvalue": "612.5"
+              }
+            ]
+          },
+          "9000109": {
+            "triggerid": "9000109",
+            "expression": "last(/h/k)>0",
+            "description": "Latency above 500 ms on web-02",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "3",
+            "lastchange": "1796250000",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "0",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "url_name": "",
+            "hostgroups": [
+              {
+                "groupid": "9000201",
+                "name": "Web servers"
+              }
+            ],
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02",
+                "maintenance_status": "0",
+                "description": "",
+                "proxyid": "0"
+              }
+            ],
+            "items": [
+              {
+                "itemid": "9000301",
+                "name": "Latency",
+                "key_": "proto.latency",
+                "value_type": "0",
+                "lastvalue": "612.5"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "method": "trigger.get",
+        "params": {
+          "countOutput": true
+        },
+        "result": "2"
+      },
+      {
+        "method": "proxy.get",
+        "result": []
+      }
+    ],
+    "expectedRequests": [
+      {
+        "method": "problem.get",
+        "params": {
+          "output": "extend",
+          "selectAcknowledges": "extend",
+          "selectSuppressionData": "extend",
+          "selectTags": "extend",
+          "source": "0",
+          "object": "0",
+          "sortfield": ["eventid"],
+          "sortorder": "DESC",
+          "evaltype": "0",
+          "groupids": ["2", "9000201"],
+          "severities": [3, 5],
+          "limit": 100
+        }
+      },
+      {
+        "method": "trigger.get",
+        "params": {
+          "output": "extend",
+          "filter": {
+            "value": 1
+          },
+          "expandDescription": true,
+          "expandData": true,
+          "expandComment": true,
+          "monitored": true,
+          "skipDependent": true,
+          "selectLastEvent": "extend",
+          "hostids": ["10101", "10103"],
+          "triggerids": ["9000135", "9000109"],
+          "min_severity": 3,
+          "selectHostGroups": "extend",
+          "selectHosts": ["host", "name"],
+          "selectItems": ["name", "key_"],
+          "countOutput": true
+        }
+      }
+    ],
+    "expectedFrames": [
+      {
+        "name": "Count C",
+        "refId": "C",
+        "fields": [
+          {
+            "name": "Time",
+            "type": "time",
+            "config": {},
+            "values": [1796260000000]
+          },
+          {
+            "name": "Value",
+            "type": "number",
+            "config": {},
+            "values": [2]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "count by problems from a schema 10 query, exact problem name takes the first problem",
+    "queryType": "4",
+    "timeRange": {
+      "from": 1796240000,
+      "to": 1796260000
+    },
+    "query": {
+      "refId": "D",
+      "schema": 10,
+      "queryType": "4",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-ds"
+      },
+      "group": {
+        "filter": "Web servers"
+      },
+      "host": {
+        "filter": "web-02"
+      },
+      "application": {
+        "filter": ""
+      },
+      "itemTag": {
+        "filter": ""
+      },
+      "item": {
+        "filter": ""
+      },
+      "proxy": {
+        "filter": ""
+      },
+      "trigger": {
+        "filter": "Latency above 500 ms on web-02"
+      },
+      "tags": {
+        "filter": ""
+      },
+      "evaltype": "0",
+      "functions": [],
+      "countTriggersBy": "problems",
+      "triggers": {
+        "minSeverity": 2,
+        "count": false
+      },
+      "options": {
+        "acknowledged": 2
+      }
+    },
+    "responses": [
+      {
+        "method": "apiinfo.version",
+        "result": "7.0.32"
+      },
+      {
+        "method": "hostgroup.get",
+        "result": [
+          {
+            "groupid": "2",
+            "name": "Linux servers"
+          },
+          {
+            "groupid": "9000201",
+            "name": "Web servers"
+          },
+          {
+            "groupid": "4",
+            "name": "Zabbix servers"
+          }
+        ]
+      },
+      {
+        "method": "host.get",
+        "result": [
+          {
+            "hostid": "10101",
+            "name": "web-02",
+            "host": "web-02-tech"
+          },
+          {
+            "hostid": "10102",
+            "name": "auth-01",
+            "host": "auth-01"
+          }
+        ]
+      },
+      {
+        "method": "problem.get",
+        "result": [
+          {
+            "eventid": "9000810",
+            "source": "0",
+            "object": "0",
+            "objectid": "9000109",
+            "clock": "1796250000",
+            "ns": "0",
+            "r_eventid": "0",
+            "r_clock": "0",
+            "r_ns": "0",
+            "correlationid": "0",
+            "userid": "0",
+            "name": "Latency above 500 ms on web-02",
+            "acknowledged": "0",
+            "severity": "3",
+            "cause_eventid": "0",
+            "suppressed": "0",
+            "acknowledges": [],
+            "opdata": "",
+            "suppression_data": [],
+            "tags": [],
+            "urls": []
+          },
+          {
+            "eventid": "9000800",
+            "source": "0",
+            "object": "0",
+            "objectid": "9000136",
+            "clock": "1796250000",
+            "ns": "0",
+            "r_eventid": "0",
+            "r_clock": "0",
+            "r_ns": "0",
+            "correlationid": "0",
+            "userid": "0",
+            "name": "Latency above 500 ms on web-02",
+            "acknowledged": "0",
+            "severity": "4",
+            "cause_eventid": "0",
+            "suppressed": "0",
+            "acknowledges": [],
+            "opdata": "",
+            "suppression_data": [],
+            "tags": [],
+            "urls": []
+          }
+        ]
+      },
+      {
+        "method": "trigger.get",
+        "params": {
+          "preservekeys": "1"
+        },
+        "result": {
+          "9000109": {
+            "triggerid": "9000109",
+            "expression": "last(/h/k)>0",
+            "description": "Latency above 500 ms on web-02",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "3",
+            "lastchange": "1796250000",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "0",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "url_name": "",
+            "hostgroups": [
+              {
+                "groupid": "9000201",
+                "name": "Web servers"
+              }
+            ],
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02",
+                "maintenance_status": "0",
+                "description": "",
+                "proxyid": "0"
+              }
+            ],
+            "items": [
+              {
+                "itemid": "9000301",
+                "name": "Latency",
+                "key_": "proto.latency",
+                "value_type": "0",
+                "lastvalue": "612.5"
+              }
+            ]
+          },
+          "9000136": {
+            "triggerid": "9000136",
+            "expression": "last(/h/k)>0",
+            "description": "Latency above 500 ms on web-02",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "3",
+            "lastchange": "1796250000",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "0",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "url_name": "",
+            "hostgroups": [
+              {
+                "groupid": "9000201",
+                "name": "Web servers"
+              }
+            ],
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02",
+                "maintenance_status": "0",
+                "description": "",
+                "proxyid": "0"
+              }
+            ],
+            "items": [
+              {
+                "itemid": "9000301",
+                "name": "Latency",
+                "key_": "proto.latency",
+                "value_type": "0",
+                "lastvalue": "612.5"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "method": "trigger.get",
+        "result": [
+          {
+            "triggerid": "9000109",
+            "expression": "last(/h/k)>0",
+            "description": "Trigger 9000109",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "3",
+            "lastchange": "1796250000",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "0",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "url_name": "",
+            "hostgroups": [
+              {
+                "groupid": "9000201",
+                "name": "Web servers",
+                "flags": "0",
+                "uuid": ""
+              }
+            ],
+            "hosts": [
+              {
+                "host": "web-02-tech",
+                "name": "web-02"
+              }
+            ],
+            "items": [
+              {
+                "name": "Latency",
+                "key_": "proto.latency"
+              }
+            ],
+            "lastEvent": {
+              "eventid": "99000109",
+              "source": "0",
+              "object": "0",
+              "objectid": "0",
+              "clock": "1796250000",
+              "value": "1",
+              "acknowledged": "0",
+              "ns": "0",
+              "name": "",
+              "severity": "0"
+            }
+          }
+        ]
+      },
+      {
+        "method": "proxy.get",
+        "result": []
+      }
+    ],
+    "expectedRequests": [
+      {
+        "method": "problem.get",
+        "params": {
+          "output": "extend",
+          "selectAcknowledges": "extend",
+          "selectSuppressionData": "extend",
+          "selectTags": "extend",
+          "source": "0",
+          "object": "0",
+          "sortfield": ["eventid"],
+          "sortorder": "DESC",
+          "evaltype": "0",
+          "groupids": ["9000201"],
+          "hostids": ["10101"],
+          "severities": [2, 3, 4, 5]
+        }
+      },
+      {
+        "method": "trigger.get",
+        "params": {
+          "output": "extend",
+          "filter": {
+            "value": 1
+          },
+          "expandDescription": true,
+          "expandData": true,
+          "expandComment": true,
+          "monitored": true,
+          "skipDependent": true,
+          "selectLastEvent": "extend",
+          "hostids": ["10101"],
+          "triggerids": ["9000109"],
+          "min_severity": 2,
+          "selectHostGroups": "extend",
+          "selectHosts": ["host", "name"],
+          "selectItems": ["name", "key_"]
+        }
+      }
+    ],
+    "expectedFrames": [
+      {
+        "name": "Triggers D",
+        "refId": "D",
+        "fields": [
+          {
+            "name": "Host group",
+            "type": "string",
+            "config": {},
+            "values": ["Web servers"]
+          },
+          {
+            "name": "Disaster",
+            "type": "number",
+            "config": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "values": [0]
+          },
+          {
+            "name": "High",
+            "type": "number",
+            "config": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "values": [0]
+          },
+          {
+            "name": "Average",
+            "type": "number",
+            "config": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "values": [1]
+          },
+          {
+            "name": "Warning",
+            "type": "number",
+            "config": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "values": [0]
+          },
+          {
+            "name": "Information",
+            "type": "number",
+            "config": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "values": [0]
+          },
+          {
+            "name": "Not classified",
+            "type": "number",
+            "config": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "values": [0]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "no host matches the host filter",
+    "queryType": "4",
+    "timeRange": {
+      "from": 1796240000,
+      "to": 1796260000
+    },
+    "query": {
+      "refId": "E",
+      "schema": 13,
+      "queryType": "4",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-ds"
+      },
+      "group": {
+        "filter": "Linux servers"
+      },
+      "host": {
+        "filter": "missing-host"
+      },
+      "application": {
+        "filter": ""
+      },
+      "itemTag": {
+        "filter": ""
+      },
+      "item": {
+        "filter": ""
+      },
+      "proxy": {
+        "filter": ""
+      },
+      "trigger": {
+        "filter": ""
+      },
+      "tags": {
+        "filter": ""
+      },
+      "evaltype": "0",
+      "functions": [],
+      "countTriggersBy": "",
+      "options": {
+        "minSeverity": 0,
+        "count": true
+      }
+    },
+    "responses": [
+      {
+        "method": "apiinfo.version",
+        "result": "7.0.32"
+      },
+      {
+        "method": "hostgroup.get",
+        "result": [
+          {
+            "groupid": "2",
+            "name": "Linux servers"
+          },
+          {
+            "groupid": "9000201",
+            "name": "Web servers"
+          },
+          {
+            "groupid": "4",
+            "name": "Zabbix servers"
+          }
+        ]
+      },
+      {
+        "method": "host.get",
+        "result": [
+          {
+            "hostid": "10101",
+            "name": "web-02",
+            "host": "web-02-tech"
+          },
+          {
+            "hostid": "10102",
+            "name": "auth-01",
+            "host": "auth-01"
+          }
+        ]
+      }
+    ],
+    "expectedRequests": [],
+    "expectedFrames": []
+  }
+]
