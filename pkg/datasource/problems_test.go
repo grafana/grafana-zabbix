@@ -154,7 +154,11 @@ func comparableFrame(t *testing.T, frame interface{ MarshalJSON() ([]byte, error
 		if i < len(wire.Data.Values) && wire.Data.Values[i] != nil {
 			values = wire.Data.Values[i]
 		}
-		fields = append(fields, map[string]any{"name": f.Name, "type": f.Type, "config": f.Config, "values": values})
+		config := f.Config
+		if config == nil {
+			config = map[string]any{}
+		}
+		fields = append(fields, map[string]any{"name": f.Name, "type": f.Type, "config": config, "values": values})
 	}
 	return normalizeJSON(t, map[string]any{"name": wire.Schema.Name, "refId": wire.Schema.RefID, "fields": fields})
 }
