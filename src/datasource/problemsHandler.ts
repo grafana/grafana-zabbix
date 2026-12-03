@@ -140,7 +140,7 @@ export function addTriggerHostProxy(triggers, proxies) {
       const proxyId = host.proxyid || host.proxy_hostid;
       if (proxyId !== '0') {
         const hostProxy = proxies[proxyId];
-        host.proxy = hostProxy ? hostProxy.host : '';
+        host.proxy = hostProxy ? hostProxy.host || hostProxy.name || '' : '';
       }
     }
   });
@@ -224,10 +224,11 @@ function filterTriggers(triggers, triggerFilter) {
 }
 
 export function sortProblems(problems: ProblemDTO[], target) {
+  const eventId = (problem: ProblemDTO) => Number(problem.eventid);
   if (target.options?.sortProblems === 'severity') {
-    problems = _.orderBy(problems, ['severity', 'eventid'], ['desc', 'desc']);
+    problems = _.orderBy(problems, ['severity', eventId], ['desc', 'desc']);
   } else if (target.options?.sortProblems === 'lastchange') {
-    problems = _.orderBy(problems, ['timestamp', 'eventid'], ['desc', 'desc']);
+    problems = _.orderBy(problems, ['timestamp', eventId], ['desc', 'desc']);
   }
   return problems;
 }

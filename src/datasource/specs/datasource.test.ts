@@ -104,7 +104,7 @@ describe('ZabbixDatasource', () => {
     expect(result.data).toEqual([{ refId: 'A' }, { refId: 'B' }, { refId: 'C' }, { refId: 'D' }]);
   });
 
-  describe('queryProblems host IP option', () => {
+  describe('queryProblems', () => {
     const buildProblemsTarget = (options: any = {}) =>
       ({
         showProblems: 'problems',
@@ -161,6 +161,28 @@ describe('ZabbixDatasource', () => {
       await ds.queryProblems(buildProblemsTarget(), [0, 100], {});
 
       expect(zabbixMock.getHostInterfaces).not.toHaveBeenCalled();
+    });
+
+    it('detects the Zabbix version before it fetches proxies', async () => {
+      const ds = new ZabbixDatasource(instanceSettings);
+      let versionDetected = false;
+      const zabbixMock = {
+        ...buildZabbixMock([problemWithHost()]),
+        getVersion: jest.fn(async () => {
+          versionDetected = true;
+          return '7.0.0';
+        }),
+        getProxies: jest.fn(() => {
+          if (!versionDetected) {
+            throw new TypeError('Invalid version. Must be a string. Got type "undefined".');
+          }
+          return Promise.resolve([]);
+        }),
+      };
+      ds.zabbix = zabbixMock as any;
+
+      await expect(ds.queryProblems(buildProblemsTarget({ hostProxy: true }), [0, 100], {})).resolves.toBeDefined();
+      expect(zabbixMock.getProxies).toHaveBeenCalled();
     });
 
     it('does not fetch host interfaces when no problem has hosts', async () => {

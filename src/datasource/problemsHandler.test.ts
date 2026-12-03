@@ -1,13 +1,15 @@
 import {
   addTriggerHostIps,
+  addTriggerHostProxy,
   expandItemMacros,
   expandUserMacros,
   filterTriggersPre,
   hasUserMacro,
   joinTriggersWithEvents,
   setActionCapabilities,
+  sortProblems,
 } from './problemsHandler';
-import { ZBXHost } from './types';
+import { ProblemDTO, ZBXHost } from './types';
 
 describe('addTriggerHostIps', () => {
   const problem = (hostid?: string): { hosts: ZBXHost[] } => ({
@@ -332,5 +334,34 @@ describe('joinTriggersWithEvents', () => {
 
     expect(result).toHaveLength(1);
     expect(result[0].suppression_data).toEqual(suppressionData);
+  });
+});
+
+describe('addTriggerHostProxy', () => {
+  it.each([
+    ['before Zabbix 7.0', { proxy_hostid: '10101' }, { proxyid: '10101', host: 'proxy-eu' }],
+    ['from Zabbix 7.0', { proxyid: '10101' }, { proxyid: '10101', name: 'proxy-eu' }],
+  ])('sets the proxy name %s', (_name, hostProxy, proxy) => {
+    const triggers = [{ hosts: [{ hostid: '1', name: 'web-01', ...hostProxy }] }];
+
+    addTriggerHostProxy(triggers, { '10101': proxy });
+
+    expect(triggers[0].hosts[0]).toMatchObject({ proxy: 'proxy-eu' });
+  });
+});
+
+describe('sortProblems', () => {
+  const problem = (eventid: string, severity: string, timestamp: number): ProblemDTO => ({
+    eventid,
+    severity,
+    timestamp,
+  });
+
+  it.each(['severity', 'lastchange'])('orders event IDs of different lengths as numbers when sorting by %s', (sort) => {
+    const sorted = sortProblems([problem('998', '3', 100), problem('1002', '3', 100)], {
+      options: { sortProblems: sort },
+    });
+
+    expect(sorted.map((p) => p.eventid)).toEqual(['1002', '998']);
   });
 });
