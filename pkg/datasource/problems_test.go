@@ -3,6 +3,7 @@ package datasource
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"reflect"
 	"slices"
@@ -109,6 +110,17 @@ func TestAddItemValuesAtProblemStartWithoutProblems(t *testing.T) {
 	problems, err := ds.addItemValuesAtProblemStart(context.Background(), []problemDTO{})
 	if err != nil || len(problems) != 0 {
 		t.Errorf("addItemValuesAtProblemStart(no problems) = %v, %v, want no problems and no error", problems, err)
+	}
+}
+
+func TestFilterProblemsStopsAtDeadline(t *testing.T) {
+	ctx, cancel := context.WithCancelCause(context.Background())
+	cancel(errors.New("test: query deadline passed"))
+	query := problemsQuery{Trigger: QueryFilter{Filter: "/cpu/i"}}
+
+	_, err := filterProblems(ctx, []problemDTO{{Name: "High CPU load"}}, query)
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("filterProblems(cancelled ctx) error = %v, want %v", err, context.Canceled)
 	}
 }
 
