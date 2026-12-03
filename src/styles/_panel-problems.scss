@@ -403,6 +403,29 @@
     }
   }
 
+  // "Font size" panel option for the table layout (100% adds no class)
+  @for $i from 8 through 25 {
+    @if $i != 10 {
+      &.font-size--#{$i * 10} {
+        .react-table-v8 {
+          font-size: 1% * $i * 10;
+
+          td.custom-expander button i {
+            font-size: calc(1.2rem * $i / 10);
+          }
+
+          .problem-details-container.show {
+            font-size: 13px;
+          }
+        }
+
+        .rt-noData {
+          font-size: 1% * $i * 10;
+        }
+      }
+    }
+  }
+
   // Pagination v8 styles for panel-problems
   .pagination-v8 {
     margin-top: auto;
