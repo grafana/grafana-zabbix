@@ -182,7 +182,7 @@ func (ds *ZabbixDatasourceInstance) queryProblems(ctx context.Context, q backend
 		p.ActionCapabilities = capabilities
 	}
 
-	problems, err = filterProblems(problems, query)
+	problems, err = filterProblems(ctx, problems, query)
 	if err != nil {
 		return nil, err
 	}
@@ -538,7 +538,8 @@ func expandUserMacros(text string, hostMacros, globalMacros []zabbix.UserMacro, 
 	})
 }
 
-func filterProblems(problems []problemDTO, query problemsQuery) ([]problemDTO, error) {
+// filterProblems stops at the query deadline, because each regex match can take up to the regexp2 match timeout.
+func filterProblems(ctx context.Context, problems []problemDTO, query problemsQuery) ([]problemDTO, error) {
 	if filter := query.Trigger.Filter; filter != "" {
 		match, err := zabbix.ProblemNameMatcher(filter)
 		if err != nil {
@@ -546,6 +547,9 @@ func filterProblems(problems []problemDTO, query problemsQuery) ([]problemDTO, e
 		}
 		filtered := problems[:0]
 		for _, p := range problems {
+			if err := ctx.Err(); err != nil {
+				return nil, fmt.Errorf("filter problems by name: %w", err)
+			}
 			ok, err := match(p.Name)
 			if err != nil {
 				return nil, err
