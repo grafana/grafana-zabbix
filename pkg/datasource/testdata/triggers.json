@@ -1667,5 +1667,857 @@
     ],
     "expectedRequests": [],
     "expectedFrames": []
+  },
+  {
+    "name": "count by items on Zabbix 7.0, item names expanded like the frontend and disabled items left out",
+    "queryType": "4",
+    "timeRange": {
+      "from": 1796240000,
+      "to": 1796260000
+    },
+    "query": {
+      "refId": "F",
+      "schema": 13,
+      "queryType": "4",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-ds"
+      },
+      "group": {
+        "filter": "Linux servers"
+      },
+      "host": {
+        "filter": "/web/"
+      },
+      "application": {
+        "filter": ""
+      },
+      "itemTag": {
+        "filter": ""
+      },
+      "item": {
+        "filter": "/^(Disk free on \\/data|Load all avg \\$1|Uptime )$/"
+      },
+      "proxy": {
+        "filter": ""
+      },
+      "trigger": {
+        "filter": ""
+      },
+      "tags": {
+        "filter": ""
+      },
+      "evaltype": "0",
+      "functions": [],
+      "countTriggersBy": "items",
+      "options": {
+        "minSeverity": 0,
+        "acknowledged": 2,
+        "count": true,
+        "showDisabledItems": false
+      }
+    },
+    "responses": [
+      {
+        "method": "apiinfo.version",
+        "result": "7.0.32"
+      },
+      {
+        "method": "hostgroup.get",
+        "result": [
+          {
+            "groupid": "2",
+            "name": "Linux servers"
+          },
+          {
+            "groupid": "9000201",
+            "name": "Web servers"
+          },
+          {
+            "groupid": "4",
+            "name": "Zabbix servers"
+          }
+        ]
+      },
+      {
+        "method": "host.get",
+        "result": [
+          {
+            "hostid": "10101",
+            "name": "web-02",
+            "host": "web-02-tech"
+          },
+          {
+            "hostid": "10102",
+            "name": "auth-01",
+            "host": "auth-01"
+          }
+        ]
+      },
+      {
+        "method": "item.get",
+        "result": [
+          {
+            "itemid": "9000901",
+            "name": "Disk free on {$MOUNT}",
+            "key_": "vfs.fs.size[{$MOUNT},free]",
+            "value_type": "0",
+            "hostid": "10101",
+            "status": "0",
+            "state": "0",
+            "units": "",
+            "valuemapid": "0",
+            "delay": "1m",
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech"
+              }
+            ],
+            "tags": []
+          },
+          {
+            "itemid": "9000902",
+            "name": "Disk free on {$MOUNT}",
+            "key_": "vfs.fs.size[{$MOUNT},free]",
+            "value_type": "0",
+            "hostid": "10101",
+            "status": "1",
+            "state": "0",
+            "units": "",
+            "valuemapid": "0",
+            "delay": "1m",
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech"
+              }
+            ],
+            "tags": []
+          },
+          {
+            "itemid": "9000903",
+            "name": "Load $1 avg $1",
+            "key_": "system.cpu.load[all,avg1]",
+            "value_type": "0",
+            "hostid": "10101",
+            "status": "0",
+            "state": "0",
+            "units": "",
+            "valuemapid": "0",
+            "delay": "1m",
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech"
+              }
+            ],
+            "tags": []
+          },
+          {
+            "itemid": "9000904",
+            "name": "Uptime $1",
+            "key_": "system.uptime",
+            "value_type": "3",
+            "hostid": "10101",
+            "status": "0",
+            "state": "0",
+            "units": "",
+            "valuemapid": "0",
+            "delay": "1m",
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech"
+              }
+            ],
+            "tags": []
+          },
+          {
+            "itemid": "9000905",
+            "name": "Memory used",
+            "key_": "vm.memory.size[used]",
+            "value_type": "3",
+            "hostid": "10101",
+            "status": "0",
+            "state": "0",
+            "units": "",
+            "valuemapid": "0",
+            "delay": "1m",
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech"
+              }
+            ],
+            "tags": []
+          }
+        ]
+      },
+      {
+        "method": "usermacro.get",
+        "result": [
+          {
+            "hostmacroid": "11",
+            "hostid": "10102",
+            "macro": "{$MOUNT}",
+            "value": "/other",
+            "type": "0",
+            "description": "",
+            "automatic": "0"
+          },
+          {
+            "hostmacroid": "12",
+            "hostid": "10101",
+            "macro": "{$MOUNT}",
+            "value": "/data",
+            "type": "0",
+            "description": "",
+            "automatic": "0"
+          }
+        ]
+      },
+      {
+        "method": "trigger.get",
+        "result": "3"
+      }
+    ],
+    "expectedRequests": [
+      {
+        "method": "item.get",
+        "params": {
+          "output": [
+            "itemid",
+            "name",
+            "key_",
+            "value_type",
+            "hostid",
+            "status",
+            "state",
+            "units",
+            "valuemapid",
+            "delay"
+          ],
+          "sortfield": "name",
+          "webitems": true,
+          "filter": {
+            "value_type": [0, 3]
+          },
+          "selectHosts": ["hostid", "name", "host"],
+          "hostids": ["10101"],
+          "selectTags": "extend"
+        }
+      },
+      {
+        "method": "usermacro.get",
+        "params": {
+          "output": "extend",
+          "hostids": ["10101"]
+        }
+      },
+      {
+        "method": "trigger.get",
+        "params": {
+          "output": "extend",
+          "filter": {
+            "value": 1
+          },
+          "expandDescription": true,
+          "expandData": true,
+          "expandComment": true,
+          "monitored": true,
+          "skipDependent": true,
+          "selectLastEvent": "extend",
+          "hostids": ["10101"],
+          "min_severity": 0,
+          "selectHostGroups": "extend",
+          "selectHosts": ["host", "name"],
+          "selectItems": ["name", "key_"],
+          "itemids": ["9000901", "9000903", "9000904"],
+          "countOutput": true
+        }
+      }
+    ],
+    "expectedFrames": [
+      {
+        "name": "Count F",
+        "refId": "F",
+        "fields": [
+          {
+            "name": "Time",
+            "type": "time",
+            "config": {},
+            "values": [1796260000000]
+          },
+          {
+            "name": "Value",
+            "type": "number",
+            "config": {},
+            "values": [3]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "count by items on Zabbix 7.0, regex item tag filter expanded from the tags of enabled items",
+    "queryType": "4",
+    "timeRange": {
+      "from": 1796240000,
+      "to": 1796260000
+    },
+    "query": {
+      "refId": "G",
+      "schema": 13,
+      "queryType": "4",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-ds"
+      },
+      "group": {
+        "filter": "Linux servers"
+      },
+      "host": {
+        "filter": "web-02"
+      },
+      "application": {
+        "filter": ""
+      },
+      "itemTag": {
+        "filter": "/^component: (cpu|disk|queue)$/"
+      },
+      "item": {
+        "filter": "/.*/"
+      },
+      "proxy": {
+        "filter": ""
+      },
+      "trigger": {
+        "filter": ""
+      },
+      "tags": {
+        "filter": ""
+      },
+      "evaltype": "0",
+      "functions": [],
+      "countTriggersBy": "items",
+      "options": {
+        "minSeverity": 0,
+        "acknowledged": 2,
+        "count": false
+      }
+    },
+    "responses": [
+      {
+        "method": "apiinfo.version",
+        "result": "7.0.32"
+      },
+      {
+        "method": "hostgroup.get",
+        "result": [
+          {
+            "groupid": "2",
+            "name": "Linux servers"
+          },
+          {
+            "groupid": "9000201",
+            "name": "Web servers"
+          },
+          {
+            "groupid": "4",
+            "name": "Zabbix servers"
+          }
+        ]
+      },
+      {
+        "method": "host.get",
+        "result": [
+          {
+            "hostid": "10101",
+            "name": "web-02",
+            "host": "web-02-tech"
+          },
+          {
+            "hostid": "10102",
+            "name": "auth-01",
+            "host": "auth-01"
+          }
+        ]
+      },
+      {
+        "method": "item.get",
+        "params": {
+          "filter": {
+            "value_type": [0, 3]
+          }
+        },
+        "result": [
+          {
+            "itemid": "9001001",
+            "name": "CPU load",
+            "key_": "system.cpu.load",
+            "value_type": "0",
+            "hostid": "10101",
+            "status": "0",
+            "state": "0",
+            "units": "",
+            "valuemapid": "0",
+            "delay": "1m",
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech"
+              }
+            ],
+            "tags": [
+              {
+                "tag": "component",
+                "value": "cpu"
+              }
+            ]
+          },
+          {
+            "itemid": "9001002",
+            "name": "Disk read",
+            "key_": "vfs.dev.read",
+            "value_type": "0",
+            "hostid": "10101",
+            "status": "0",
+            "state": "0",
+            "units": "",
+            "valuemapid": "0",
+            "delay": "1m",
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech"
+              }
+            ],
+            "tags": [
+              {
+                "tag": "component",
+                "value": "disk"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "method": "item.get",
+        "result": [
+          {
+            "itemid": "9001001",
+            "name": "CPU load",
+            "key_": "system.cpu.load",
+            "value_type": "0",
+            "hostid": "10101",
+            "status": "0",
+            "state": "0",
+            "units": "",
+            "valuemapid": "0",
+            "delay": "1m",
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech"
+              }
+            ],
+            "tags": [
+              {
+                "tag": "component",
+                "value": "cpu"
+              }
+            ]
+          },
+          {
+            "itemid": "9001002",
+            "name": "Disk read",
+            "key_": "vfs.dev.read",
+            "value_type": "0",
+            "hostid": "10101",
+            "status": "0",
+            "state": "0",
+            "units": "",
+            "valuemapid": "0",
+            "delay": "1m",
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech"
+              }
+            ],
+            "tags": [
+              {
+                "tag": "component",
+                "value": "disk"
+              },
+              {
+                "tag": "component",
+                "value": "cpu"
+              }
+            ]
+          },
+          {
+            "itemid": "9001003",
+            "name": "Memory used",
+            "key_": "vm.memory.size[used]",
+            "value_type": "0",
+            "hostid": "10101",
+            "status": "0",
+            "state": "0",
+            "units": "",
+            "valuemapid": "0",
+            "delay": "1m",
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech"
+              }
+            ],
+            "tags": [
+              {
+                "tag": "component",
+                "value": "memory"
+              }
+            ]
+          },
+          {
+            "itemid": "9001004",
+            "name": "Queue length",
+            "key_": "queue.length",
+            "value_type": "0",
+            "hostid": "10101",
+            "status": "1",
+            "state": "0",
+            "units": "",
+            "valuemapid": "0",
+            "delay": "1m",
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech"
+              }
+            ],
+            "tags": [
+              {
+                "tag": "component",
+                "value": "queue"
+              }
+            ]
+          },
+          {
+            "itemid": "9001005",
+            "name": "Hostname",
+            "key_": "system.hostname",
+            "value_type": "1",
+            "hostid": "10101",
+            "status": "0",
+            "state": "0",
+            "units": "",
+            "valuemapid": "0",
+            "delay": "1m",
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech"
+              }
+            ],
+            "tags": [
+              {
+                "tag": "component",
+                "value": "system"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "method": "usermacro.get",
+        "result": []
+      },
+      {
+        "method": "trigger.get",
+        "result": [
+          {
+            "triggerid": "9001101",
+            "expression": "last(/h/k)>0",
+            "description": "Trigger 9001101",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "4",
+            "lastchange": "1796250000",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "0",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "url_name": "",
+            "hostgroups": [
+              {
+                "groupid": "2",
+                "name": "Linux servers",
+                "flags": "0",
+                "uuid": ""
+              }
+            ],
+            "hosts": [
+              {
+                "host": "web-02-tech",
+                "name": "web-02"
+              }
+            ],
+            "items": [
+              {
+                "name": "Item",
+                "key_": "k"
+              }
+            ],
+            "lastEvent": {
+              "eventid": "99001101",
+              "source": "0",
+              "object": "0",
+              "objectid": "9001101",
+              "clock": "1796250000",
+              "value": "1",
+              "acknowledged": "0",
+              "ns": "0",
+              "name": "",
+              "severity": "4"
+            }
+          },
+          {
+            "triggerid": "9001102",
+            "expression": "last(/h/k)>0",
+            "description": "Trigger 9001102",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "2",
+            "lastchange": "1796250000",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "0",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "url_name": "",
+            "hostgroups": [
+              {
+                "groupid": "2",
+                "name": "Linux servers",
+                "flags": "0",
+                "uuid": ""
+              }
+            ],
+            "hosts": [
+              {
+                "host": "web-02-tech",
+                "name": "web-02"
+              }
+            ],
+            "items": [
+              {
+                "name": "Item",
+                "key_": "k"
+              }
+            ],
+            "lastEvent": {
+              "eventid": "99001102",
+              "source": "0",
+              "object": "0",
+              "objectid": "9001102",
+              "clock": "1796250000",
+              "value": "1",
+              "acknowledged": "1",
+              "ns": "0",
+              "name": "",
+              "severity": "2"
+            }
+          }
+        ]
+      }
+    ],
+    "expectedRequests": [
+      {
+        "method": "item.get",
+        "params": {
+          "output": [
+            "itemid",
+            "name",
+            "key_",
+            "value_type",
+            "hostid",
+            "status",
+            "state",
+            "units",
+            "valuemapid",
+            "delay"
+          ],
+          "sortfield": "name",
+          "webitems": true,
+          "filter": {},
+          "selectHosts": ["hostid", "name", "host"],
+          "hostids": ["10101"],
+          "selectTags": "extend"
+        }
+      },
+      {
+        "method": "item.get",
+        "params": {
+          "output": [
+            "itemid",
+            "name",
+            "key_",
+            "value_type",
+            "hostid",
+            "status",
+            "state",
+            "units",
+            "valuemapid",
+            "delay"
+          ],
+          "sortfield": "name",
+          "webitems": true,
+          "filter": {
+            "value_type": [0, 3]
+          },
+          "selectHosts": ["hostid", "name", "host"],
+          "hostids": ["10101"],
+          "selectTags": "extend",
+          "tags": [
+            {
+              "tag": "component",
+              "value": "cpu",
+              "operator": "1"
+            },
+            {
+              "tag": "component",
+              "value": "disk",
+              "operator": "1"
+            }
+          ],
+          "evaltype": 2
+        }
+      },
+      {
+        "method": "trigger.get",
+        "params": {
+          "output": "extend",
+          "filter": {
+            "value": 1
+          },
+          "expandDescription": true,
+          "expandData": true,
+          "expandComment": true,
+          "monitored": true,
+          "skipDependent": true,
+          "selectLastEvent": "extend",
+          "hostids": ["10101"],
+          "min_severity": 0,
+          "selectHostGroups": "extend",
+          "selectHosts": ["host", "name"],
+          "selectItems": ["name", "key_"],
+          "itemids": ["9001001", "9001002"]
+        }
+      }
+    ],
+    "expectedFrames": [
+      {
+        "name": "Triggers G",
+        "refId": "G",
+        "fields": [
+          {
+            "name": "Host group",
+            "type": "string",
+            "config": {},
+            "values": ["Linux servers"]
+          },
+          {
+            "name": "Disaster",
+            "type": "number",
+            "config": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "values": [0]
+          },
+          {
+            "name": "High",
+            "type": "number",
+            "config": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "values": [1]
+          },
+          {
+            "name": "Average",
+            "type": "number",
+            "config": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "values": [0]
+          },
+          {
+            "name": "Warning",
+            "type": "number",
+            "config": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "values": [1]
+          },
+          {
+            "name": "Information",
+            "type": "number",
+            "config": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "values": [0]
+          },
+          {
+            "name": "Not classified",
+            "type": "number",
+            "config": {
+              "unit": "none",
+              "decimals": 0
+            },
+            "values": [0]
+          }
+        ]
+      }
+    ]
   }
 ]
