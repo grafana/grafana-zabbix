@@ -1,0 +1,1991 @@
+[
+  {
+    "name": "current problems from problem.get on Zabbix 6.0",
+    "user": {
+      "role": "Viewer"
+    },
+    "jsonData": {
+      "disableReadOnlyUsersAck": true
+    },
+    "timeRange": {
+      "from": 1796240000,
+      "to": 1796260000
+    },
+    "query": {
+      "refId": "A",
+      "schema": 13,
+      "queryType": "5",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-ds"
+      },
+      "showProblems": "problems",
+      "group": {
+        "filter": "/Linux servers|Web servers/"
+      },
+      "host": {
+        "filter": "/.*/"
+      },
+      "application": {
+        "filter": ""
+      },
+      "itemTag": {
+        "filter": ""
+      },
+      "item": {
+        "filter": ""
+      },
+      "proxy": {
+        "filter": ""
+      },
+      "trigger": {
+        "filter": "/latency|errors/i"
+      },
+      "tags": {
+        "filter": ""
+      },
+      "problemTags": [
+        {
+          "tag": "service",
+          "value": "web",
+          "operator": "1"
+        },
+        {
+          "tag": "sla",
+          "value": "",
+          "operator": "4"
+        }
+      ],
+      "evaltype": "0",
+      "functions": [],
+      "options": {
+        "minSeverity": 0,
+        "sortProblems": "severity",
+        "acknowledged": 2,
+        "hostsInMaintenance": false,
+        "hostProxy": true,
+        "hostIp": true,
+        "limit": 1001,
+        "useTimeRange": false,
+        "count": false,
+        "severities": [5, 2, 3, 4]
+      }
+    },
+    "responses": [
+      {
+        "method": "apiinfo.version",
+        "result": "6.0.40"
+      },
+      {
+        "method": "hostgroup.get",
+        "result": [
+          {
+            "groupid": "2",
+            "name": "Linux servers"
+          },
+          {
+            "groupid": "9000201",
+            "name": "Web servers"
+          },
+          {
+            "groupid": "4",
+            "name": "Zabbix servers"
+          }
+        ]
+      },
+      {
+        "method": "problem.get",
+        "result": [
+          {
+            "eventid": "9000170",
+            "source": "0",
+            "object": "0",
+            "objectid": "9000130",
+            "clock": "1796256100",
+            "ns": "120000000",
+            "r_eventid": "0",
+            "r_clock": "0",
+            "r_ns": "0",
+            "correlationid": "0",
+            "userid": "0",
+            "name": "Errors reported on web-05",
+            "acknowledged": "0",
+            "severity": "3",
+            "suppressed": "0",
+            "opdata": "Errors: 7",
+            "acknowledges": [],
+            "suppression_data": [],
+            "tags": [
+              {
+                "tag": "service",
+                "value": "web"
+              }
+            ],
+            "urls": []
+          },
+          {
+            "eventid": "9000160",
+            "source": "0",
+            "object": "0",
+            "objectid": "9000199",
+            "clock": "1796256000",
+            "ns": "0",
+            "r_eventid": "0",
+            "r_clock": "0",
+            "r_ns": "0",
+            "correlationid": "0",
+            "userid": "0",
+            "name": "Latency above 500 ms on web-04",
+            "acknowledged": "0",
+            "severity": "5",
+            "suppressed": "0",
+            "opdata": "",
+            "acknowledges": [],
+            "suppression_data": [],
+            "tags": [
+              {
+                "tag": "service",
+                "value": "web"
+              }
+            ],
+            "urls": []
+          },
+          {
+            "eventid": "9000155",
+            "source": "0",
+            "object": "0",
+            "objectid": "9000125",
+            "clock": "1796255900",
+            "ns": "0",
+            "r_eventid": "0",
+            "r_clock": "0",
+            "r_ns": "0",
+            "correlationid": "0",
+            "userid": "0",
+            "name": "Disk space is low on web-01",
+            "acknowledged": "0",
+            "severity": "2",
+            "suppressed": "0",
+            "opdata": "",
+            "acknowledges": [],
+            "suppression_data": [],
+            "tags": [
+              {
+                "tag": "service",
+                "value": "web"
+              }
+            ],
+            "urls": []
+          },
+          {
+            "eventid": "9000150",
+            "source": "0",
+            "object": "0",
+            "objectid": "9000120",
+            "clock": "1796255800",
+            "ns": "0",
+            "r_eventid": "0",
+            "r_clock": "0",
+            "r_ns": "0",
+            "correlationid": "0",
+            "userid": "0",
+            "name": "Latency above 500 ms on web-03",
+            "acknowledged": "0",
+            "severity": "3",
+            "suppressed": "1",
+            "opdata": "",
+            "acknowledges": [],
+            "suppression_data": [
+              {
+                "maintenanceid": "1",
+                "suppress_until": "0"
+              }
+            ],
+            "tags": [
+              {
+                "tag": "service",
+                "value": "web"
+              }
+            ],
+            "urls": []
+          },
+          {
+            "eventid": "9000140",
+            "source": "0",
+            "object": "0",
+            "objectid": "9000115",
+            "clock": "1796255500",
+            "ns": "0",
+            "r_eventid": "0",
+            "r_clock": "0",
+            "r_ns": "0",
+            "correlationid": "0",
+            "userid": "0",
+            "name": "Errors reported on auth-01",
+            "acknowledged": "0",
+            "severity": "4",
+            "suppressed": "0",
+            "opdata": "Errors: 3",
+            "acknowledges": [],
+            "suppression_data": [],
+            "tags": [
+              {
+                "tag": "service",
+                "value": "web"
+              },
+              {
+                "tag": "sla",
+                "value": "silver"
+              }
+            ],
+            "urls": []
+          },
+          {
+            "eventid": "9000134",
+            "source": "0",
+            "object": "0",
+            "objectid": "9000109",
+            "clock": "1796255183",
+            "ns": "386130854",
+            "r_eventid": "0",
+            "r_clock": "0",
+            "r_ns": "0",
+            "correlationid": "0",
+            "userid": "0",
+            "name": "Latency above 500 ms on web-02",
+            "acknowledged": "1",
+            "severity": "3",
+            "suppressed": "0",
+            "opdata": "",
+            "acknowledges": [
+              {
+                "acknowledgeid": "2",
+                "userid": "3",
+                "eventid": "9000134",
+                "clock": "1796255700",
+                "message": "",
+                "action": "2",
+                "old_severity": "0",
+                "new_severity": "0"
+              },
+              {
+                "acknowledgeid": "1",
+                "userid": "1",
+                "eventid": "9000134",
+                "clock": "1796255603",
+                "message": "Looking into it",
+                "action": "6",
+                "old_severity": "0",
+                "new_severity": "0"
+              }
+            ],
+            "suppression_data": [],
+            "tags": [
+              {
+                "tag": "service",
+                "value": "web"
+              },
+              {
+                "tag": "sla",
+                "value": "gold"
+              }
+            ],
+            "urls": []
+          }
+        ]
+      },
+      {
+        "method": "trigger.get",
+        "result": {
+          "9000109": {
+            "triggerid": "9000109",
+            "expression": "last(/web-02/proto.latency)>500",
+            "description": "Latency above 500 ms on web-02",
+            "url": "https://wiki.example.com/latency",
+            "status": "0",
+            "value": "1",
+            "priority": "3",
+            "lastchange": "1796255183",
+            "comments": "Check the load balancer.",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "1",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "groups": [
+              {
+                "groupid": "9000201",
+                "name": "Web servers"
+              }
+            ],
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech",
+                "maintenance_status": "0",
+                "description": "",
+                "proxy_hostid": "0"
+              }
+            ],
+            "items": [
+              {
+                "itemid": "9000301",
+                "name": "Latency",
+                "key_": "proto.latency",
+                "value_type": "0",
+                "lastvalue": "612.5"
+              }
+            ]
+          },
+          "9000115": {
+            "triggerid": "9000115",
+            "expression": "last(/auth-01/proto.errors)>0",
+            "description": "Errors reported on auth-01",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "4",
+            "lastchange": "1796255500",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "1",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "1",
+            "correlation_tag": "service",
+            "manual_close": "0",
+            "opdata": "Errors: {ITEM.LASTVALUE}",
+            "event_name": "",
+            "uuid": "",
+            "groups": [
+              {
+                "groupid": "2",
+                "name": "Linux servers"
+              },
+              {
+                "groupid": "9000201",
+                "name": "Web servers"
+              }
+            ],
+            "hosts": [
+              {
+                "hostid": "10102",
+                "name": "auth-01",
+                "host": "auth-01",
+                "maintenance_status": "1",
+                "description": "Authentication service",
+                "proxy_hostid": "0"
+              }
+            ],
+            "items": [
+              {
+                "itemid": "9000305",
+                "name": "Errors per minute",
+                "key_": "proto.errors",
+                "value_type": "3",
+                "lastvalue": "3"
+              }
+            ]
+          },
+          "9000120": {
+            "triggerid": "9000120",
+            "expression": "last(/web-03/proto.latency)>500",
+            "description": "Latency above 500 ms on web-03",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "3",
+            "lastchange": "1796255800",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "1",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "groups": [
+              {
+                "groupid": "9000201",
+                "name": "Web servers"
+              }
+            ],
+            "hosts": [
+              {
+                "hostid": "10103",
+                "name": "web-03",
+                "host": "web-03",
+                "maintenance_status": "1",
+                "description": "",
+                "proxy_hostid": "0"
+              }
+            ],
+            "items": [
+              {
+                "itemid": "9000302",
+                "name": "Latency",
+                "key_": "proto.latency",
+                "value_type": "0",
+                "lastvalue": "700"
+              }
+            ]
+          },
+          "9000125": {
+            "triggerid": "9000125",
+            "expression": "last(/web-01/vfs.fs.size[/,pfree])<10",
+            "description": "Disk space is low on web-01",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "2",
+            "lastchange": "1796255900",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "0",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "groups": [
+              {
+                "groupid": "9000201",
+                "name": "Web servers"
+              }
+            ],
+            "hosts": [
+              {
+                "hostid": "10104",
+                "name": "web-01",
+                "host": "web-01",
+                "maintenance_status": "0",
+                "description": "",
+                "proxy_hostid": "0"
+              }
+            ],
+            "items": [
+              {
+                "itemid": "9000306",
+                "name": "Free disk space on /",
+                "key_": "vfs.fs.size[/,pfree]",
+                "value_type": "0",
+                "lastvalue": "8.2"
+              }
+            ]
+          },
+          "9000130": {
+            "triggerid": "9000130",
+            "expression": "last(/web-05/proto.errors)>0",
+            "description": "Errors reported on web-05",
+            "url": "",
+            "status": "0",
+            "value": "1",
+            "priority": "3",
+            "lastchange": "1796256100",
+            "comments": "Restart the web service.",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "1",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "groups": [
+              {
+                "groupid": "9000201",
+                "name": "Web servers"
+              }
+            ],
+            "hosts": [
+              {
+                "hostid": "10105",
+                "name": "web-05",
+                "host": "web-05",
+                "maintenance_status": "0",
+                "description": "",
+                "proxy_hostid": "9000300"
+              }
+            ],
+            "items": [
+              {
+                "itemid": "9000307",
+                "name": "Errors per minute",
+                "key_": "proto.errors",
+                "value_type": "3",
+                "lastvalue": "7"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "method": "user.get",
+        "result": [
+          {
+            "userid": "1",
+            "username": "Admin",
+            "name": "Zabbix",
+            "surname": "Administrator"
+          },
+          {
+            "userid": "2",
+            "username": "guest",
+            "name": "",
+            "surname": ""
+          }
+        ]
+      },
+      {
+        "method": "proxy.get",
+        "result": [
+          {
+            "proxyid": "9000300",
+            "host": "proxy-eu"
+          }
+        ]
+      },
+      {
+        "method": "host.get",
+        "params": {
+          "selectInterfaces": ["ip", "useip"]
+        },
+        "result": [
+          {
+            "hostid": "10102",
+            "interfaces": [
+              {
+                "ip": "10.0.0.2",
+                "useip": "1"
+              },
+              {
+                "ip": "",
+                "useip": "0"
+              }
+            ]
+          },
+          {
+            "hostid": "10105",
+            "interfaces": [
+              {
+                "ip": "10.0.1.5",
+                "useip": "1"
+              },
+              {
+                "ip": "192.168.1.5",
+                "useip": "1"
+              }
+            ]
+          },
+          {
+            "hostid": "10101",
+            "interfaces": [
+              {
+                "ip": "10.0.0.1",
+                "useip": "0"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "expectedRequests": [
+      {
+        "method": "problem.get",
+        "params": {
+          "output": "extend",
+          "selectAcknowledges": "extend",
+          "selectSuppressionData": "extend",
+          "selectTags": "extend",
+          "source": "0",
+          "object": "0",
+          "sortfield": ["eventid"],
+          "sortorder": "DESC",
+          "evaltype": "0",
+          "groupids": ["2", "9000201"],
+          "recent": false,
+          "severities": [2, 3, 4, 5],
+          "tags": [
+            {
+              "tag": "service",
+              "value": "web",
+              "operator": 1
+            },
+            {
+              "tag": "sla",
+              "operator": 4
+            }
+          ],
+          "limit": 1001,
+          "search": {
+            "name": ["latency", "errors"]
+          },
+          "searchByAny": true
+        }
+      },
+      {
+        "method": "trigger.get",
+        "params": {
+          "output": "extend",
+          "triggerids": ["9000130", "9000199", "9000125", "9000120", "9000115", "9000109"],
+          "expandDescription": true,
+          "expandData": true,
+          "expandComment": true,
+          "expandExpression": true,
+          "monitored": true,
+          "skipDependent": true,
+          "selectGroups": ["name", "groupid"],
+          "selectHosts": ["hostid", "name", "host", "maintenance_status", "description", "proxy_hostid"],
+          "selectItems": ["itemid", "name", "key_", "lastvalue", "value_type"],
+          "preservekeys": "1"
+        }
+      },
+      {
+        "method": "host.get",
+        "params": {
+          "output": ["hostid"],
+          "hostids": ["10102", "10105", "10101"],
+          "selectInterfaces": ["ip", "useip"]
+        }
+      }
+    ],
+    "expectedFrame": {
+      "name": "problems",
+      "refId": "A",
+      "fields": [
+        {
+          "name": "Problems",
+          "type": "other",
+          "config": {
+            "custom": {
+              "type": "problems"
+            }
+          },
+          "values": [
+            {
+              "timestamp": 1796255500,
+              "triggerid": "9000115",
+              "eventid": "9000140",
+              "name": "Errors reported on auth-01",
+              "severity": "4",
+              "acknowledged": "0",
+              "acknowledges": [],
+              "tags": [
+                {
+                  "tag": "service",
+                  "value": "web"
+                },
+                {
+                  "tag": "sla",
+                  "value": "silver"
+                }
+              ],
+              "suppressed": "0",
+              "suppression_data": [],
+              "description": "Errors reported on auth-01",
+              "comments": "",
+              "value": "1",
+              "opdata": "Errors: 3",
+              "groups": [
+                {
+                  "groupid": "2",
+                  "name": "Linux servers"
+                },
+                {
+                  "groupid": "9000201",
+                  "name": "Web servers"
+                }
+              ],
+              "hosts": [
+                {
+                  "hostid": "10102",
+                  "name": "auth-01",
+                  "host": "auth-01",
+                  "maintenance_status": "1",
+                  "description": "Authentication service",
+                  "proxy_hostid": "0",
+                  "hostIp": "10.0.0.2"
+                }
+              ],
+              "items": [
+                {
+                  "itemid": "9000305",
+                  "name": "Errors per minute",
+                  "key_": "proto.errors",
+                  "value_type": "3",
+                  "lastvalue": "3"
+                }
+              ],
+              "url": "",
+              "expression": "last(/auth-01/proto.errors)>0",
+              "correlation_mode": "1",
+              "correlation_tag": "service",
+              "manual_close": "0",
+              "state": "0",
+              "error": "",
+              "hostInMaintenance": true,
+              "maintenance": false,
+              "showAckButton": false,
+              "actionCapabilities": {
+                "unacknowledge": true,
+                "suppress": false
+              },
+              "datasource": {
+                "type": "alexanderzobnin-zabbix-datasource",
+                "uid": "zabbix-ds"
+              }
+            },
+            {
+              "timestamp": 1796256100,
+              "triggerid": "9000130",
+              "eventid": "9000170",
+              "name": "Errors reported on web-05",
+              "severity": "3",
+              "acknowledged": "0",
+              "acknowledges": [],
+              "tags": [
+                {
+                  "tag": "service",
+                  "value": "web"
+                }
+              ],
+              "suppressed": "0",
+              "suppression_data": [],
+              "description": "Errors reported on web-05",
+              "comments": "Restart the web service.",
+              "value": "1",
+              "opdata": "Errors: 7",
+              "groups": [
+                {
+                  "groupid": "9000201",
+                  "name": "Web servers"
+                }
+              ],
+              "hosts": [
+                {
+                  "hostid": "10105",
+                  "name": "web-05",
+                  "host": "web-05",
+                  "maintenance_status": "0",
+                  "description": "",
+                  "proxy_hostid": "9000300",
+                  "proxy": "proxy-eu",
+                  "hostIp": "10.0.1.5, 192.168.1.5"
+                }
+              ],
+              "items": [
+                {
+                  "itemid": "9000307",
+                  "name": "Errors per minute",
+                  "key_": "proto.errors",
+                  "value_type": "3",
+                  "lastvalue": "7"
+                }
+              ],
+              "url": "",
+              "expression": "last(/web-05/proto.errors)>0",
+              "correlation_mode": "0",
+              "correlation_tag": "",
+              "manual_close": "1",
+              "state": "0",
+              "error": "",
+              "hostInMaintenance": false,
+              "maintenance": false,
+              "showAckButton": false,
+              "actionCapabilities": {
+                "unacknowledge": true,
+                "suppress": false
+              },
+              "datasource": {
+                "type": "alexanderzobnin-zabbix-datasource",
+                "uid": "zabbix-ds"
+              }
+            },
+            {
+              "timestamp": 1796255183,
+              "triggerid": "9000109",
+              "eventid": "9000134",
+              "name": "Latency above 500 ms on web-02",
+              "severity": "3",
+              "acknowledged": "1",
+              "acknowledges": [
+                {
+                  "acknowledgeid": "2",
+                  "userid": "3",
+                  "eventid": "9000134",
+                  "clock": "1796255700",
+                  "message": "",
+                  "action": "2",
+                  "old_severity": "0",
+                  "new_severity": "0",
+                  "user": "",
+                  "name": "",
+                  "surname": "",
+                  "time": "2026-12-02 23:55:00"
+                },
+                {
+                  "acknowledgeid": "1",
+                  "userid": "1",
+                  "eventid": "9000134",
+                  "clock": "1796255603",
+                  "message": "Looking into it",
+                  "action": "6",
+                  "old_severity": "0",
+                  "new_severity": "0",
+                  "user": "Admin",
+                  "name": "Zabbix",
+                  "surname": "Administrator",
+                  "time": "2026-12-02 23:53:23"
+                }
+              ],
+              "tags": [
+                {
+                  "tag": "service",
+                  "value": "web"
+                },
+                {
+                  "tag": "sla",
+                  "value": "gold"
+                }
+              ],
+              "suppressed": "0",
+              "suppression_data": [],
+              "description": "Latency above 500 ms on web-02",
+              "comments": "Check the load balancer.",
+              "value": "1",
+              "opdata": "",
+              "groups": [
+                {
+                  "groupid": "9000201",
+                  "name": "Web servers"
+                }
+              ],
+              "hosts": [
+                {
+                  "hostid": "10101",
+                  "name": "web-02",
+                  "host": "web-02-tech",
+                  "maintenance_status": "0",
+                  "description": "",
+                  "proxy_hostid": "0",
+                  "hostIp": ""
+                }
+              ],
+              "items": [
+                {
+                  "itemid": "9000301",
+                  "name": "Latency",
+                  "key_": "proto.latency",
+                  "value_type": "0",
+                  "lastvalue": "612.5"
+                }
+              ],
+              "url": "https://wiki.example.com/latency",
+              "expression": "last(/web-02/proto.latency)>500",
+              "correlation_mode": "0",
+              "correlation_tag": "",
+              "manual_close": "1",
+              "state": "0",
+              "error": "",
+              "hostInMaintenance": false,
+              "maintenance": false,
+              "showAckButton": false,
+              "actionCapabilities": {
+                "unacknowledge": true,
+                "suppress": false
+              },
+              "datasource": {
+                "type": "alexanderzobnin-zabbix-datasource",
+                "uid": "zabbix-ds"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "problem history from event.get on Zabbix 7.0, with item values at problem start",
+    "user": {
+      "role": "Editor"
+    },
+    "jsonData": {
+      "disableReadOnlyUsersAck": false
+    },
+    "timeRange": {
+      "from": 1796240000,
+      "to": 1796260000
+    },
+    "query": {
+      "refId": "B",
+      "schema": 12,
+      "queryType": "5",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-ds"
+      },
+      "showProblems": "history",
+      "group": {
+        "filter": "/.*/"
+      },
+      "host": {
+        "filter": "/web/"
+      },
+      "application": {
+        "filter": ""
+      },
+      "itemTag": {
+        "filter": ""
+      },
+      "item": {
+        "filter": ""
+      },
+      "proxy": {
+        "filter": ""
+      },
+      "trigger": {
+        "filter": "Latency*"
+      },
+      "tags": {
+        "filter": "service:web"
+      },
+      "evaltype": "2",
+      "functions": [],
+      "options": {
+        "sortProblems": "lastchange",
+        "acknowledged": 0,
+        "hostsInMaintenance": true,
+        "hostProxy": false,
+        "hostIp": false,
+        "limit": 100,
+        "useTimeRange": false,
+        "fetchHistoricalItemValue": true
+      }
+    },
+    "responses": [
+      {
+        "method": "apiinfo.version",
+        "result": "7.0.32"
+      },
+      {
+        "method": "hostgroup.get",
+        "result": [
+          {
+            "groupid": "2",
+            "name": "Linux servers"
+          },
+          {
+            "groupid": "9000201",
+            "name": "Web servers"
+          }
+        ]
+      },
+      {
+        "method": "host.get",
+        "params": {
+          "selectInterfaces": ["ip", "useip"]
+        },
+        "result": []
+      },
+      {
+        "method": "host.get",
+        "result": [
+          {
+            "hostid": "10102",
+            "name": "auth-01",
+            "host": "auth-01"
+          },
+          {
+            "hostid": "10101",
+            "name": "web-02",
+            "host": "web-02-tech"
+          },
+          {
+            "hostid": "10103",
+            "name": "web-03",
+            "host": "web-03"
+          }
+        ]
+      },
+      {
+        "method": "event.get",
+        "result": [
+          {
+            "eventid": "9000230",
+            "source": "0",
+            "object": "0",
+            "objectid": "9000140",
+            "clock": "1796258000",
+            "value": "1",
+            "acknowledged": "0",
+            "ns": "0",
+            "name": "Errors reported on web-02",
+            "severity": "2",
+            "r_eventid": "0",
+            "c_eventid": "0",
+            "correlationid": "0",
+            "userid": "0",
+            "cause_eventid": "0",
+            "suppressed": "0",
+            "opdata": "",
+            "urls": [],
+            "tags": [
+              {
+                "tag": "service",
+                "value": "web"
+              }
+            ],
+            "acknowledges": [],
+            "suppression_data": []
+          },
+          {
+            "eventid": "9000220",
+            "source": "0",
+            "object": "0",
+            "objectid": "9000135",
+            "clock": "1796256000",
+            "value": "1",
+            "acknowledged": "0",
+            "ns": "0",
+            "name": "Latency check failed",
+            "severity": "2",
+            "r_eventid": "0",
+            "c_eventid": "0",
+            "correlationid": "0",
+            "userid": "0",
+            "cause_eventid": "0",
+            "suppressed": "0",
+            "opdata": "",
+            "urls": [],
+            "tags": [
+              {
+                "tag": "service",
+                "value": "web"
+              }
+            ],
+            "acknowledges": [],
+            "suppression_data": []
+          },
+          {
+            "eventid": "9000210",
+            "source": "0",
+            "object": "0",
+            "objectid": "9000120",
+            "clock": "1796256000",
+            "value": "1",
+            "acknowledged": "0",
+            "ns": "0",
+            "name": "Latency above 500 ms on web-03",
+            "severity": "4",
+            "r_eventid": "0",
+            "c_eventid": "0",
+            "correlationid": "0",
+            "userid": "0",
+            "cause_eventid": "0",
+            "suppressed": "1",
+            "opdata": "",
+            "urls": [],
+            "tags": [
+              {
+                "tag": "service",
+                "value": "web"
+              }
+            ],
+            "acknowledges": [],
+            "suppression_data": [
+              {
+                "maintenanceid": "7",
+                "userid": "0",
+                "suppress_until": "0"
+              }
+            ]
+          },
+          {
+            "eventid": "9000200",
+            "source": "0",
+            "object": "0",
+            "objectid": "9000109",
+            "clock": "1796250000",
+            "value": "1",
+            "acknowledged": "1",
+            "ns": "0",
+            "name": "Latency above 500 ms on web-02",
+            "severity": "3",
+            "r_eventid": "9000205",
+            "c_eventid": "0",
+            "correlationid": "0",
+            "userid": "0",
+            "cause_eventid": "0",
+            "suppressed": "0",
+            "opdata": "",
+            "urls": [],
+            "tags": [
+              {
+                "tag": "service",
+                "value": "web"
+              }
+            ],
+            "acknowledges": [
+              {
+                "acknowledgeid": "5",
+                "userid": "2",
+                "clock": "1796250500",
+                "message": "Seen",
+                "action": "4",
+                "old_severity": "0",
+                "new_severity": "0",
+                "suppress_until": "0",
+                "taskid": "0"
+              }
+            ],
+            "suppression_data": []
+          }
+        ]
+      },
+      {
+        "method": "trigger.get",
+        "result": {
+          "9000140": {
+            "triggerid": "9000140",
+            "expression": "last(/web-02/proto.errors)>0",
+            "description": "Errors reported on web-02",
+            "url": "",
+            "url_name": "",
+            "status": "0",
+            "value": "0",
+            "priority": "2",
+            "lastchange": "1796259000",
+            "comments": "",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "1",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "hostgroups": [
+              {
+                "groupid": "9000201",
+                "name": "Web servers"
+              }
+            ],
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech",
+                "maintenance_status": "0",
+                "description": "",
+                "proxyid": "0"
+              }
+            ],
+            "items": [
+              {
+                "itemid": "9000305",
+                "name": "Errors per minute",
+                "key_": "proto.errors",
+                "value_type": "3",
+                "lastvalue": "2"
+              }
+            ]
+          },
+          "9000135": {
+            "triggerid": "9000135",
+            "expression": "nodata(/web-02/proto.latency,5m)=1",
+            "description": "Latency check failed",
+            "url": "",
+            "url_name": "",
+            "status": "0",
+            "value": "1",
+            "priority": "2",
+            "lastchange": "1796256000",
+            "comments": "Token {$SECRET}",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "0",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "hostgroups": [
+              {
+                "groupid": "9000201",
+                "name": "Web servers"
+              }
+            ],
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech",
+                "maintenance_status": "0",
+                "description": "",
+                "proxyid": "0"
+              }
+            ],
+            "items": []
+          },
+          "9000120": {
+            "triggerid": "9000120",
+            "expression": "last(/web-03/proto.latency)>500",
+            "description": "Latency above 500 ms on web-03",
+            "url": "",
+            "url_name": "",
+            "status": "0",
+            "value": "1",
+            "priority": "4",
+            "lastchange": "1796256000",
+            "comments": "Second item {ITEM2.VALUE}, first {ITEM1.VALUE}, limit {$LATENCY.MAX}, unknown {$UNKNOWN}",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "1",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "hostgroups": [
+              {
+                "groupid": "9000201",
+                "name": "Web servers"
+              }
+            ],
+            "hosts": [
+              {
+                "hostid": "10103",
+                "name": "web-03",
+                "host": "web-03",
+                "maintenance_status": "1",
+                "description": "",
+                "proxyid": "9000300"
+              }
+            ],
+            "items": [
+              {
+                "itemid": "9000302",
+                "name": "Latency",
+                "key_": "proto.latency",
+                "value_type": "0",
+                "lastvalue": "700"
+              },
+              {
+                "itemid": "9000303",
+                "name": "Status",
+                "key_": "proto.status",
+                "value_type": "1",
+                "lastvalue": "degraded"
+              }
+            ]
+          },
+          "9000109": {
+            "triggerid": "9000109",
+            "expression": "last(/web-02/proto.latency)>500",
+            "description": "Latency above {$LATENCY.MAX} ms on {HOST.NAME}",
+            "url": "",
+            "url_name": "",
+            "status": "0",
+            "value": "0",
+            "priority": "3",
+            "lastchange": "1796252000",
+            "comments": "Latency is {ITEM.VALUE} ms, last {ITEM.LASTVALUE} ms, limit {$LATENCY.MAX}. Host {HOST.HOST}.",
+            "error": "",
+            "templateid": "0",
+            "type": "0",
+            "state": "0",
+            "flags": "0",
+            "recovery_mode": "0",
+            "recovery_expression": "",
+            "correlation_mode": "0",
+            "correlation_tag": "",
+            "manual_close": "1",
+            "opdata": "",
+            "event_name": "",
+            "uuid": "",
+            "hostgroups": [
+              {
+                "groupid": "9000201",
+                "name": "Web servers"
+              }
+            ],
+            "hosts": [
+              {
+                "hostid": "10101",
+                "name": "web-02",
+                "host": "web-02-tech",
+                "maintenance_status": "0",
+                "description": "",
+                "proxyid": "0"
+              }
+            ],
+            "items": [
+              {
+                "itemid": "9000301",
+                "name": "Latency",
+                "key_": "proto.latency",
+                "value_type": "0",
+                "lastvalue": "612.5"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "method": "history.get",
+        "params": {
+          "history": "0"
+        },
+        "result": [
+          {
+            "itemid": "9000301",
+            "clock": "1796249900",
+            "value": "480.1",
+            "ns": "0"
+          },
+          {
+            "itemid": "9000301",
+            "clock": "1796250000",
+            "value": "655.0",
+            "ns": "0"
+          },
+          {
+            "itemid": "9000301",
+            "clock": "1796250100",
+            "value": "700",
+            "ns": "0"
+          },
+          {
+            "itemid": "9000302",
+            "clock": "1796255000",
+            "value": "520",
+            "ns": "0"
+          }
+        ]
+      },
+      {
+        "method": "history.get",
+        "params": {
+          "history": "1"
+        },
+        "result": [
+          {
+            "itemid": "9000303",
+            "clock": "1796257000",
+            "value": "ok",
+            "ns": "0"
+          }
+        ]
+      },
+      {
+        "method": "history.get",
+        "params": {
+          "history": "3"
+        },
+        "result": [
+          {
+            "itemid": "9000305",
+            "clock": "1796257990",
+            "value": "5",
+            "ns": "0"
+          }
+        ]
+      },
+      {
+        "method": "usermacro.get",
+        "params": {
+          "globalmacro": true
+        },
+        "result": [
+          {
+            "globalmacroid": "1",
+            "macro": "{$LATENCY.MAX}",
+            "value": "800",
+            "type": "0",
+            "description": ""
+          },
+          {
+            "globalmacroid": "2",
+            "macro": "{$SECRET}",
+            "value": "global-token",
+            "type": "0",
+            "description": ""
+          }
+        ]
+      },
+      {
+        "method": "usermacro.get",
+        "result": [
+          {
+            "hostmacroid": "1",
+            "hostid": "10101",
+            "macro": "{$LATENCY.MAX}",
+            "value": "500",
+            "type": "0",
+            "description": "",
+            "automatic": "0"
+          },
+          {
+            "hostmacroid": "2",
+            "hostid": "10101",
+            "macro": "{$SECRET}",
+            "type": "1",
+            "description": "",
+            "automatic": "0"
+          }
+        ]
+      },
+      {
+        "method": "user.get",
+        "result": [
+          {
+            "userid": "1",
+            "username": "Admin",
+            "name": "Zabbix",
+            "surname": "Administrator"
+          },
+          {
+            "userid": "2",
+            "username": "guest",
+            "name": "",
+            "surname": ""
+          }
+        ]
+      },
+      {
+        "method": "proxy.get",
+        "result": [
+          {
+            "proxyid": "9000300",
+            "name": "proxy-eu"
+          }
+        ]
+      }
+    ],
+    "expectedRequests": [
+      {
+        "method": "event.get",
+        "params": {
+          "output": "extend",
+          "time_from": 1796240000,
+          "time_till": 1796260000,
+          "value": "1",
+          "source": "0",
+          "object": "0",
+          "evaltype": "2",
+          "sortfield": ["eventid"],
+          "sortorder": "DESC",
+          "selectTags": "extend",
+          "selectAcknowledges": "extend",
+          "selectSuppressionData": ["maintenanceid", "userid", "suppress_until"],
+          "groupids": ["2", "9000201"],
+          "hostids": ["10101", "10103"],
+          "limit": 100,
+          "tags": [
+            {
+              "tag": "service",
+              "value": "web",
+              "operator": 1
+            }
+          ],
+          "search": {
+            "name": "Latency*"
+          },
+          "searchWildcardsEnabled": true
+        }
+      },
+      {
+        "method": "trigger.get",
+        "params": {
+          "output": "extend",
+          "triggerids": ["9000140", "9000135", "9000120", "9000109"],
+          "expandDescription": true,
+          "expandData": true,
+          "expandExpression": true,
+          "monitored": true,
+          "skipDependent": true,
+          "selectHostGroups": ["name", "groupid"],
+          "selectHosts": ["hostid", "name", "host", "maintenance_status", "description", "proxyid"],
+          "selectItems": ["itemid", "name", "key_", "lastvalue", "value_type"],
+          "preservekeys": "1"
+        }
+      },
+      {
+        "method": "history.get",
+        "params": {
+          "output": "extend",
+          "history": "0",
+          "itemids": ["9000302", "9000301"],
+          "sortfield": "clock",
+          "sortorder": "ASC",
+          "time_from": 1796246400,
+          "time_till": 1796258060,
+          "limit": 50000
+        }
+      },
+      {
+        "method": "usermacro.get",
+        "params": {
+          "output": "extend",
+          "hostids": ["10101", "10103"]
+        }
+      }
+    ],
+    "expectedFrame": {
+      "name": "problems",
+      "refId": "B",
+      "fields": [
+        {
+          "name": "Problems",
+          "type": "other",
+          "config": {
+            "custom": {
+              "type": "problems"
+            }
+          },
+          "values": [
+            {
+              "value": "1",
+              "timestamp": 1796256000,
+              "triggerid": "9000135",
+              "eventid": "9000220",
+              "name": "Latency check failed",
+              "severity": "2",
+              "acknowledged": "0",
+              "acknowledges": [],
+              "tags": [
+                {
+                  "tag": "service",
+                  "value": "web"
+                }
+              ],
+              "suppressed": "0",
+              "suppression_data": [],
+              "description": "Latency check failed",
+              "comments": "Token global-token",
+              "groups": [
+                {
+                  "groupid": "9000201",
+                  "name": "Web servers"
+                }
+              ],
+              "hosts": [
+                {
+                  "hostid": "10101",
+                  "name": "web-02",
+                  "host": "web-02-tech",
+                  "maintenance_status": "0",
+                  "description": "",
+                  "proxyid": "0"
+                }
+              ],
+              "items": [],
+              "url": "",
+              "expression": "nodata(/web-02/proto.latency,5m)=1",
+              "correlation_mode": "0",
+              "correlation_tag": "",
+              "manual_close": "0",
+              "state": "0",
+              "error": "",
+              "hostInMaintenance": false,
+              "maintenance": false,
+              "showAckButton": true,
+              "actionCapabilities": {
+                "unacknowledge": true,
+                "suppress": true
+              },
+              "datasource": {
+                "type": "alexanderzobnin-zabbix-datasource",
+                "uid": "zabbix-ds"
+              }
+            },
+            {
+              "value": "1",
+              "timestamp": 1796256000,
+              "triggerid": "9000120",
+              "eventid": "9000210",
+              "name": "Latency above 500 ms on web-03",
+              "severity": "4",
+              "acknowledged": "0",
+              "acknowledges": [],
+              "tags": [
+                {
+                  "tag": "service",
+                  "value": "web"
+                }
+              ],
+              "suppressed": "1",
+              "suppression_data": [
+                {
+                  "maintenanceid": "7",
+                  "userid": "0",
+                  "suppress_until": "0"
+                }
+              ],
+              "description": "Latency above 500 ms on web-03",
+              "comments": "Second item degraded, first 520, limit 800, unknown {$UNKNOWN}",
+              "groups": [
+                {
+                  "groupid": "9000201",
+                  "name": "Web servers"
+                }
+              ],
+              "hosts": [
+                {
+                  "hostid": "10103",
+                  "name": "web-03",
+                  "host": "web-03",
+                  "maintenance_status": "1",
+                  "description": "",
+                  "proxyid": "9000300",
+                  "proxy": ""
+                }
+              ],
+              "items": [
+                {
+                  "itemid": "9000302",
+                  "name": "Latency",
+                  "key_": "proto.latency",
+                  "value_type": "0",
+                  "lastvalue": "520"
+                },
+                {
+                  "itemid": "9000303",
+                  "name": "Status",
+                  "key_": "proto.status",
+                  "value_type": "1",
+                  "lastvalue": "degraded"
+                }
+              ],
+              "url": "",
+              "expression": "last(/web-03/proto.latency)>500",
+              "correlation_mode": "0",
+              "correlation_tag": "",
+              "manual_close": "1",
+              "state": "0",
+              "error": "",
+              "hostInMaintenance": true,
+              "maintenance": true,
+              "showAckButton": true,
+              "actionCapabilities": {
+                "unacknowledge": true,
+                "suppress": true
+              },
+              "datasource": {
+                "type": "alexanderzobnin-zabbix-datasource",
+                "uid": "zabbix-ds"
+              }
+            },
+            {
+              "value": "0",
+              "timestamp": 1796250000,
+              "triggerid": "9000109",
+              "eventid": "9000200",
+              "name": "Latency above 500 ms on web-02",
+              "severity": "3",
+              "acknowledged": "1",
+              "acknowledges": [
+                {
+                  "acknowledgeid": "5",
+                  "userid": "2",
+                  "clock": "1796250500",
+                  "message": "Seen",
+                  "action": "4",
+                  "old_severity": "0",
+                  "new_severity": "0",
+                  "suppress_until": "0",
+                  "taskid": "0",
+                  "user": "guest",
+                  "name": "",
+                  "surname": "",
+                  "time": "2026-12-02 22:28:20"
+                }
+              ],
+              "tags": [
+                {
+                  "tag": "service",
+                  "value": "web"
+                }
+              ],
+              "suppressed": "0",
+              "suppression_data": [],
+              "description": "Latency above 500 ms on web-02",
+              "comments": "Latency is 655.0 ms, last 612.5 ms, limit 500. Host web-02-tech.",
+              "groups": [
+                {
+                  "groupid": "9000201",
+                  "name": "Web servers"
+                }
+              ],
+              "hosts": [
+                {
+                  "hostid": "10101",
+                  "name": "web-02",
+                  "host": "web-02-tech",
+                  "maintenance_status": "0",
+                  "description": "",
+                  "proxyid": "0"
+                }
+              ],
+              "items": [
+                {
+                  "itemid": "9000301",
+                  "name": "Latency",
+                  "key_": "proto.latency",
+                  "value_type": "0",
+                  "lastvalue": "655.0"
+                }
+              ],
+              "url": "",
+              "expression": "last(/web-02/proto.latency)>500",
+              "correlation_mode": "0",
+              "correlation_tag": "",
+              "manual_close": "1",
+              "state": "0",
+              "error": "",
+              "hostInMaintenance": false,
+              "maintenance": false,
+              "showAckButton": true,
+              "actionCapabilities": {
+                "unacknowledge": true,
+                "suppress": true
+              },
+              "datasource": {
+                "type": "alexanderzobnin-zabbix-datasource",
+                "uid": "zabbix-ds"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "recent problems on Zabbix 7.0 with no matching problem",
+    "user": {
+      "role": "Admin"
+    },
+    "jsonData": {},
+    "timeRange": {
+      "from": 1796240000,
+      "to": 1796260000
+    },
+    "query": {
+      "refId": "C",
+      "schema": 13,
+      "queryType": "5",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-ds"
+      },
+      "showProblems": "recent",
+      "group": {
+        "filter": "Linux servers"
+      },
+      "host": {
+        "filter": "web-02"
+      },
+      "application": {
+        "filter": ""
+      },
+      "itemTag": {
+        "filter": ""
+      },
+      "item": {
+        "filter": ""
+      },
+      "proxy": {
+        "filter": ""
+      },
+      "trigger": {
+        "filter": "*cpu*"
+      },
+      "tags": {
+        "filter": ""
+      },
+      "problemTags": [
+        {
+          "tag": "/^env$/",
+          "value": "/^prod$/",
+          "operator": "3"
+        },
+        {
+          "tag": "team:ops, tier:web",
+          "value": "",
+          "operator": "1"
+        },
+        {
+          "tag": "",
+          "value": "ignored",
+          "operator": "0"
+        }
+      ],
+      "evaltype": "0",
+      "functions": [],
+      "options": {
+        "sortProblems": "default",
+        "acknowledged": 1,
+        "hostsInMaintenance": false,
+        "hostProxy": false,
+        "limit": 50,
+        "symptom": false
+      }
+    },
+    "responses": [
+      {
+        "method": "apiinfo.version",
+        "result": "7.0.32"
+      },
+      {
+        "method": "hostgroup.get",
+        "result": [
+          {
+            "groupid": "2",
+            "name": "Linux servers"
+          },
+          {
+            "groupid": "9000201",
+            "name": "Web servers"
+          }
+        ]
+      },
+      {
+        "method": "host.get",
+        "result": [
+          {
+            "hostid": "10101",
+            "name": "web-02",
+            "host": "web-02-tech"
+          },
+          {
+            "hostid": "10102",
+            "name": "auth-01",
+            "host": "auth-01"
+          }
+        ]
+      },
+      {
+        "method": "problem.get",
+        "result": []
+      },
+      {
+        "method": "user.get",
+        "result": [
+          {
+            "userid": "1",
+            "username": "Admin",
+            "name": "Zabbix",
+            "surname": "Administrator"
+          }
+        ]
+      },
+      {
+        "method": "proxy.get",
+        "result": []
+      }
+    ],
+    "expectedRequests": [
+      {
+        "method": "problem.get",
+        "params": {
+          "output": "extend",
+          "selectAcknowledges": "extend",
+          "selectSuppressionData": "extend",
+          "selectTags": "extend",
+          "source": "0",
+          "object": "0",
+          "sortfield": ["eventid"],
+          "sortorder": "DESC",
+          "evaltype": "0",
+          "groupids": ["2"],
+          "hostids": ["10101"],
+          "recent": true,
+          "acknowledged": true,
+          "tags": [
+            {
+              "tag": "env",
+              "value": "prod",
+              "operator": 3
+            },
+            {
+              "tag": "team",
+              "value": "ops",
+              "operator": 1
+            },
+            {
+              "tag": "tier",
+              "value": "web",
+              "operator": 1
+            }
+          ],
+          "limit": 50,
+          "search": {
+            "name": "*cpu*"
+          },
+          "searchWildcardsEnabled": true,
+          "symptom": false
+        }
+      }
+    ],
+    "expectedFrame": {
+      "name": "problems",
+      "refId": "C",
+      "fields": [
+        {
+          "name": "Problems",
+          "type": "other",
+          "config": {
+            "custom": {
+              "type": "problems"
+            }
+          },
+          "values": []
+        }
+      ]
+    }
+  }
+]
