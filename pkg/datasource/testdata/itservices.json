@@ -1,0 +1,876 @@
+[
+  {
+    "name": "service status",
+    "now": 1796260000123,
+    "intervalMs": 60000,
+    "timeRange": {
+      "from": 1796169600,
+      "to": 1796256000
+    },
+    "query": {
+      "refId": "A",
+      "schema": 13,
+      "queryType": "1",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-ds"
+      },
+      "group": {
+        "filter": ""
+      },
+      "host": {
+        "filter": ""
+      },
+      "application": {
+        "filter": ""
+      },
+      "itemTag": {
+        "filter": ""
+      },
+      "item": {
+        "filter": ""
+      },
+      "functions": [],
+      "options": {},
+      "itServiceFilter": "/^(Online shop|Web)$/",
+      "slaFilter": "/PROTOTYPE/",
+      "slaProperty": "status",
+      "slaInterval": "none"
+    },
+    "responses": [
+      {
+        "method": "apiinfo.version",
+        "result": "7.0.32"
+      },
+      {
+        "method": "service.get",
+        "params": {
+          "serviceids": ["1", "2"]
+        },
+        "result": [
+          {
+            "serviceid": "1",
+            "name": "Online shop",
+            "status": "5",
+            "algorithm": "2",
+            "sortorder": "0",
+            "weight": "0",
+            "propagation_rule": "0",
+            "propagation_value": "0",
+            "description": "",
+            "uuid": "00000000000000000000000000000001",
+            "created_at": "1796255598",
+            "readonly": false
+          },
+          {
+            "serviceid": "2",
+            "name": "Web",
+            "status": "-1",
+            "algorithm": "2",
+            "sortorder": "0",
+            "weight": "0",
+            "propagation_rule": "0",
+            "propagation_value": "0",
+            "description": "",
+            "uuid": "00000000000000000000000000000002",
+            "created_at": "1796255598",
+            "readonly": false
+          }
+        ]
+      },
+      {
+        "method": "service.get",
+        "result": [
+          {
+            "serviceid": "1",
+            "name": "Online shop",
+            "status": "5",
+            "algorithm": "2",
+            "sortorder": "0",
+            "weight": "0",
+            "propagation_rule": "0",
+            "propagation_value": "0",
+            "description": "",
+            "uuid": "00000000000000000000000000000001",
+            "created_at": "1796255598",
+            "readonly": false
+          },
+          {
+            "serviceid": "2",
+            "name": "Web",
+            "status": "-1",
+            "algorithm": "2",
+            "sortorder": "0",
+            "weight": "0",
+            "propagation_rule": "0",
+            "propagation_value": "0",
+            "description": "",
+            "uuid": "00000000000000000000000000000002",
+            "created_at": "1796255598",
+            "readonly": false
+          },
+          {
+            "serviceid": "3",
+            "name": "Database",
+            "status": "4",
+            "algorithm": "2",
+            "sortorder": "0",
+            "weight": "0",
+            "propagation_rule": "0",
+            "propagation_value": "0",
+            "description": "",
+            "uuid": "00000000000000000000000000000003",
+            "created_at": "1796255598",
+            "readonly": false
+          }
+        ]
+      },
+      {
+        "method": "sla.get",
+        "result": [
+          {
+            "slaid": "1",
+            "name": "PROTOTYPE Checkout gold",
+            "period": "0",
+            "slo": "99.9",
+            "effective_date": "1795564800",
+            "timezone": "UTC",
+            "status": "1",
+            "description": ""
+          },
+          {
+            "slaid": "2",
+            "name": "PROTOTYPE Platform silver",
+            "period": "0",
+            "slo": "99.5",
+            "effective_date": "1795564800",
+            "timezone": "UTC",
+            "status": "1",
+            "description": ""
+          }
+        ]
+      }
+    ],
+    "expectedRequests": [
+      {
+        "method": "service.get",
+        "params": {
+          "output": "extend"
+        }
+      },
+      {
+        "method": "service.get",
+        "params": {
+          "output": "extend",
+          "serviceids": ["1", "2"]
+        }
+      }
+    ],
+    "expectedFrames": [
+      {
+        "name": "Service status",
+        "refId": "A",
+        "fields": [
+          {
+            "name": "Time",
+            "type": "time",
+            "config": {},
+            "values": [1796260000123]
+          },
+          {
+            "name": "Online shop",
+            "type": "number",
+            "config": {},
+            "values": [5]
+          },
+          {
+            "name": "Web",
+            "type": "number",
+            "config": {},
+            "values": [-1]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "SLI for one SLA, with a legacy SLA property, the auto interval and a time shift",
+    "now": 1796260000123,
+    "intervalMs": 60000,
+    "timeRange": {
+      "from": 1796169600,
+      "to": 1796256000
+    },
+    "query": {
+      "refId": "B",
+      "schema": 13,
+      "queryType": "1",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-ds"
+      },
+      "group": {
+        "filter": ""
+      },
+      "host": {
+        "filter": ""
+      },
+      "application": {
+        "filter": ""
+      },
+      "itemTag": {
+        "filter": ""
+      },
+      "item": {
+        "filter": ""
+      },
+      "functions": [
+        {
+          "def": {
+            "name": "timeShift",
+            "category": "Time",
+            "params": [
+              {
+                "name": "interval",
+                "type": "string"
+              }
+            ],
+            "defaultParams": ["24h"]
+          },
+          "params": ["1d"],
+          "text": "timeShift(1d)"
+        }
+      ],
+      "options": {},
+      "itServiceFilter": "/.*/",
+      "slaFilter": "PROTOTYPE Checkout gold",
+      "slaProperty": {
+        "name": "SLA",
+        "property": "sla"
+      },
+      "slaInterval": "auto"
+    },
+    "responses": [
+      {
+        "method": "apiinfo.version",
+        "result": "7.0.32"
+      },
+      {
+        "method": "service.get",
+        "result": [
+          {
+            "serviceid": "1",
+            "name": "Online shop",
+            "status": "5",
+            "algorithm": "2",
+            "sortorder": "0",
+            "weight": "0",
+            "propagation_rule": "0",
+            "propagation_value": "0",
+            "description": "",
+            "uuid": "00000000000000000000000000000001",
+            "created_at": "1796255598",
+            "readonly": false
+          },
+          {
+            "serviceid": "2",
+            "name": "Web",
+            "status": "-1",
+            "algorithm": "2",
+            "sortorder": "0",
+            "weight": "0",
+            "propagation_rule": "0",
+            "propagation_value": "0",
+            "description": "",
+            "uuid": "00000000000000000000000000000002",
+            "created_at": "1796255598",
+            "readonly": false
+          },
+          {
+            "serviceid": "3",
+            "name": "Database",
+            "status": "4",
+            "algorithm": "2",
+            "sortorder": "0",
+            "weight": "0",
+            "propagation_rule": "0",
+            "propagation_value": "0",
+            "description": "",
+            "uuid": "00000000000000000000000000000003",
+            "created_at": "1796255598",
+            "readonly": false
+          }
+        ]
+      },
+      {
+        "method": "sla.get",
+        "result": [
+          {
+            "slaid": "1",
+            "name": "PROTOTYPE Checkout gold",
+            "period": "0",
+            "slo": "99.9",
+            "effective_date": "1795564800",
+            "timezone": "UTC",
+            "status": "1",
+            "description": ""
+          },
+          {
+            "slaid": "2",
+            "name": "PROTOTYPE Platform silver",
+            "period": "0",
+            "slo": "99.5",
+            "effective_date": "1795564800",
+            "timezone": "UTC",
+            "status": "1",
+            "description": ""
+          }
+        ]
+      },
+      {
+        "method": "sla.getsli",
+        "result": {
+          "periods": [
+            {
+              "period_from": 1796083200,
+              "period_to": 1796126400
+            },
+            {
+              "period_from": 1796126400,
+              "period_to": 1796169600
+            }
+          ],
+          "serviceids": [2, 3, 9],
+          "sli": [
+            [
+              {
+                "uptime": 43200,
+                "downtime": 0,
+                "sli": 100,
+                "error_budget": 43,
+                "excluded_downtimes": []
+              },
+              {
+                "uptime": 43000,
+                "downtime": 200,
+                "sli": 99.537,
+                "error_budget": -157,
+                "excluded_downtimes": []
+              },
+              {
+                "uptime": 0,
+                "downtime": 0,
+                "sli": 100,
+                "error_budget": 0,
+                "excluded_downtimes": []
+              }
+            ],
+            [
+              {
+                "uptime": 42000,
+                "downtime": 1200,
+                "sli": 97.2222,
+                "error_budget": -1157,
+                "excluded_downtimes": []
+              },
+              {
+                "uptime": 43200,
+                "downtime": 0,
+                "sli": 100,
+                "error_budget": 43,
+                "excluded_downtimes": []
+              },
+              {
+                "uptime": 0,
+                "downtime": 0,
+                "sli": 100,
+                "error_budget": 0,
+                "excluded_downtimes": []
+              }
+            ]
+          ]
+        }
+      }
+    ],
+    "expectedRequests": [
+      {
+        "method": "sla.getsli",
+        "params": {
+          "slaid": "1",
+          "serviceids": ["1", "2", "3"],
+          "period_from": 1796083200,
+          "period_to": 1796169600,
+          "periods": 12
+        }
+      }
+    ],
+    "expectedFrames": [
+      {
+        "name": "SLI",
+        "refId": "B",
+        "fields": [
+          {
+            "name": "Time",
+            "type": "time",
+            "config": {},
+            "values": [1796083200000, 1796126400000]
+          },
+          {
+            "name": "Web",
+            "type": "number",
+            "config": {},
+            "values": [100, 97.2222]
+          },
+          {
+            "name": "Database",
+            "type": "number",
+            "config": {},
+            "values": [99.537, 100]
+          },
+          {
+            "name": "9",
+            "type": "number",
+            "config": {},
+            "values": [100, 100]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "SLI for several SLAs, with the error budget and a one day interval",
+    "now": 1796260000123,
+    "intervalMs": 60000,
+    "timeRange": {
+      "from": 1796083200,
+      "to": 1796256000
+    },
+    "query": {
+      "refId": "C",
+      "schema": 13,
+      "queryType": "1",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-ds"
+      },
+      "group": {
+        "filter": ""
+      },
+      "host": {
+        "filter": ""
+      },
+      "application": {
+        "filter": ""
+      },
+      "itemTag": {
+        "filter": ""
+      },
+      "item": {
+        "filter": ""
+      },
+      "functions": [],
+      "options": {},
+      "itServiceFilter": "/^(Web|Database)$/",
+      "slaFilter": "/PROTOTYPE/",
+      "slaProperty": "error_budget",
+      "slaInterval": "1d"
+    },
+    "responses": [
+      {
+        "method": "apiinfo.version",
+        "result": "7.0.32"
+      },
+      {
+        "method": "service.get",
+        "result": [
+          {
+            "serviceid": "1",
+            "name": "Online shop",
+            "status": "5",
+            "algorithm": "2",
+            "sortorder": "0",
+            "weight": "0",
+            "propagation_rule": "0",
+            "propagation_value": "0",
+            "description": "",
+            "uuid": "00000000000000000000000000000001",
+            "created_at": "1796255598",
+            "readonly": false
+          },
+          {
+            "serviceid": "2",
+            "name": "Web",
+            "status": "-1",
+            "algorithm": "2",
+            "sortorder": "0",
+            "weight": "0",
+            "propagation_rule": "0",
+            "propagation_value": "0",
+            "description": "",
+            "uuid": "00000000000000000000000000000002",
+            "created_at": "1796255598",
+            "readonly": false
+          },
+          {
+            "serviceid": "3",
+            "name": "Database",
+            "status": "4",
+            "algorithm": "2",
+            "sortorder": "0",
+            "weight": "0",
+            "propagation_rule": "0",
+            "propagation_value": "0",
+            "description": "",
+            "uuid": "00000000000000000000000000000003",
+            "created_at": "1796255598",
+            "readonly": false
+          }
+        ]
+      },
+      {
+        "method": "sla.get",
+        "result": [
+          {
+            "slaid": "1",
+            "name": "PROTOTYPE Checkout gold",
+            "period": "0",
+            "slo": "99.9",
+            "effective_date": "1795564800",
+            "timezone": "UTC",
+            "status": "1",
+            "description": ""
+          },
+          {
+            "slaid": "2",
+            "name": "PROTOTYPE Platform silver",
+            "period": "0",
+            "slo": "99.5",
+            "effective_date": "1795564800",
+            "timezone": "UTC",
+            "status": "1",
+            "description": ""
+          }
+        ]
+      },
+      {
+        "method": "sla.getsli",
+        "params": {
+          "slaid": "1"
+        },
+        "result": {
+          "periods": [
+            {
+              "period_from": 1796083200,
+              "period_to": 1796169600
+            },
+            {
+              "period_from": 1796169600,
+              "period_to": 1796256000
+            }
+          ],
+          "serviceids": [2],
+          "sli": [
+            [
+              {
+                "uptime": 86400,
+                "downtime": 0,
+                "sli": 100,
+                "error_budget": 86,
+                "excluded_downtimes": []
+              }
+            ],
+            [
+              {
+                "uptime": 86000,
+                "downtime": 400,
+                "sli": 99.537,
+                "error_budget": -314,
+                "excluded_downtimes": []
+              }
+            ]
+          ]
+        }
+      },
+      {
+        "method": "sla.getsli",
+        "params": {
+          "slaid": "2"
+        },
+        "result": {
+          "periods": [
+            {
+              "period_from": 1796083200,
+              "period_to": 1796169600
+            },
+            {
+              "period_from": 1796169600,
+              "period_to": 1796256000
+            }
+          ],
+          "serviceids": [2, 3],
+          "sli": [
+            [
+              {
+                "uptime": 86400,
+                "downtime": 0,
+                "sli": 100,
+                "error_budget": 432,
+                "excluded_downtimes": []
+              },
+              {
+                "uptime": 80000,
+                "downtime": 6400,
+                "sli": 92.5926,
+                "error_budget": -5968,
+                "excluded_downtimes": []
+              }
+            ],
+            [
+              {
+                "uptime": 86400,
+                "downtime": 0,
+                "sli": 100,
+                "error_budget": 432,
+                "excluded_downtimes": []
+              },
+              {
+                "uptime": 86400,
+                "downtime": 0,
+                "sli": 100,
+                "error_budget": 432,
+                "excluded_downtimes": []
+              }
+            ]
+          ]
+        }
+      }
+    ],
+    "expectedRequests": [
+      {
+        "method": "sla.getsli",
+        "params": {
+          "slaid": "1",
+          "serviceids": ["2", "3"],
+          "period_from": 1796083200,
+          "period_to": 1796256000,
+          "periods": 2
+        }
+      },
+      {
+        "method": "sla.getsli",
+        "params": {
+          "slaid": "2",
+          "serviceids": ["2", "3"],
+          "period_from": 1796083200,
+          "period_to": 1796256000,
+          "periods": 2
+        }
+      }
+    ],
+    "expectedFrames": [
+      {
+        "name": "SLI",
+        "refId": "C",
+        "fields": [
+          {
+            "name": "Time",
+            "type": "time",
+            "config": {},
+            "values": [1796083200000, 1796169600000]
+          },
+          {
+            "name": "Web: PROTOTYPE Checkout gold",
+            "type": "number",
+            "config": {},
+            "values": [86, -314]
+          },
+          {
+            "name": "Web: PROTOTYPE Platform silver",
+            "type": "number",
+            "config": {},
+            "values": [432, 432]
+          },
+          {
+            "name": "Database: PROTOTYPE Platform silver",
+            "type": "number",
+            "config": {},
+            "values": [-5968, 432]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "SLI with no matching SLA",
+    "now": 1796260000123,
+    "intervalMs": 60000,
+    "timeRange": {
+      "from": 1796169600,
+      "to": 1796256000
+    },
+    "query": {
+      "refId": "D",
+      "schema": 13,
+      "queryType": "1",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-ds"
+      },
+      "group": {
+        "filter": ""
+      },
+      "host": {
+        "filter": ""
+      },
+      "application": {
+        "filter": ""
+      },
+      "itemTag": {
+        "filter": ""
+      },
+      "item": {
+        "filter": ""
+      },
+      "functions": [],
+      "options": {},
+      "itServiceFilter": "/.*/",
+      "slaFilter": "Missing SLA",
+      "slaProperty": "sli",
+      "slaInterval": "1h"
+    },
+    "responses": [
+      {
+        "method": "apiinfo.version",
+        "result": "7.0.32"
+      },
+      {
+        "method": "service.get",
+        "result": [
+          {
+            "serviceid": "1",
+            "name": "Online shop",
+            "status": "5",
+            "algorithm": "2",
+            "sortorder": "0",
+            "weight": "0",
+            "propagation_rule": "0",
+            "propagation_value": "0",
+            "description": "",
+            "uuid": "00000000000000000000000000000001",
+            "created_at": "1796255598",
+            "readonly": false
+          },
+          {
+            "serviceid": "2",
+            "name": "Web",
+            "status": "-1",
+            "algorithm": "2",
+            "sortorder": "0",
+            "weight": "0",
+            "propagation_rule": "0",
+            "propagation_value": "0",
+            "description": "",
+            "uuid": "00000000000000000000000000000002",
+            "created_at": "1796255598",
+            "readonly": false
+          },
+          {
+            "serviceid": "3",
+            "name": "Database",
+            "status": "4",
+            "algorithm": "2",
+            "sortorder": "0",
+            "weight": "0",
+            "propagation_rule": "0",
+            "propagation_value": "0",
+            "description": "",
+            "uuid": "00000000000000000000000000000003",
+            "created_at": "1796255598",
+            "readonly": false
+          }
+        ]
+      },
+      {
+        "method": "sla.get",
+        "result": [
+          {
+            "slaid": "1",
+            "name": "PROTOTYPE Checkout gold",
+            "period": "0",
+            "slo": "99.9",
+            "effective_date": "1795564800",
+            "timezone": "UTC",
+            "status": "1",
+            "description": ""
+          },
+          {
+            "slaid": "2",
+            "name": "PROTOTYPE Platform silver",
+            "period": "0",
+            "slo": "99.5",
+            "effective_date": "1795564800",
+            "timezone": "UTC",
+            "status": "1",
+            "description": ""
+          }
+        ]
+      }
+    ],
+    "expectedRequests": [
+      {
+        "method": "sla.get",
+        "params": {
+          "output": "extend"
+        }
+      }
+    ],
+    "expectedFrames": []
+  },
+  {
+    "name": "query without a service filter",
+    "now": 1796260000123,
+    "intervalMs": 60000,
+    "timeRange": {
+      "from": 1796169600,
+      "to": 1796256000
+    },
+    "query": {
+      "refId": "E",
+      "schema": 13,
+      "queryType": "1",
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "zabbix-ds"
+      },
+      "group": {
+        "filter": ""
+      },
+      "host": {
+        "filter": ""
+      },
+      "application": {
+        "filter": ""
+      },
+      "itemTag": {
+        "filter": ""
+      },
+      "item": {
+        "filter": ""
+      },
+      "functions": [],
+      "options": {},
+      "itServiceFilter": "",
+      "slaFilter": "",
+      "slaProperty": "sli",
+      "slaInterval": "none"
+    },
+    "responses": [
+      {
+        "method": "apiinfo.version",
+        "result": "7.0.32"
+      }
+    ],
+    "expectedRequests": [],
+    "expectedFrames": []
+  }
+]

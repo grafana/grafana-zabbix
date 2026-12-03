@@ -136,9 +136,9 @@ func comparableFrame(t *testing.T, frame interface{ MarshalJSON() ([]byte, error
 			Name   string `json:"name"`
 			RefID  string `json:"refId"`
 			Fields []struct {
-				Name   string `json:"name"`
-				Type   string `json:"type"`
-				Config any    `json:"config"`
+				Name   string         `json:"name"`
+				Type   string         `json:"type"`
+				Config map[string]any `json:"config"`
 			} `json:"fields"`
 		} `json:"schema"`
 		Data struct {
@@ -154,7 +154,14 @@ func comparableFrame(t *testing.T, frame interface{ MarshalJSON() ([]byte, error
 		if i < len(wire.Data.Values) && wire.Data.Values[i] != nil {
 			values = wire.Data.Values[i]
 		}
-		fields = append(fields, map[string]any{"name": f.Name, "type": f.Type, "config": f.Config, "values": values})
+		// An empty config entry means the same as a missing one, and the frontend keeps empty custom configs.
+		config := map[string]any{}
+		for key, value := range f.Config {
+			if entry, ok := value.(map[string]any); !ok || len(entry) > 0 {
+				config[key] = value
+			}
+		}
+		fields = append(fields, map[string]any{"name": f.Name, "type": f.Type, "config": config, "values": values})
 	}
 	return normalizeJSON(t, map[string]any{"name": wire.Schema.Name, "refId": wire.Schema.RefID, "fields": fields})
 }
