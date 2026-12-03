@@ -733,13 +733,13 @@ func (ds *ZabbixDatasourceInstance) buildSparklineFrames(metric MetricColumnConf
 		// (extracted and tag columns, or the entity label without any) as join dimensions.
 		if !rowsFromHost {
 			entityLabel, extractedValues := ds.extractEntityLabelWithGroups(item, pattern)
-			if len(extractedValues) > 0 {
-				for _, col := range pattern.ExtractedColumns {
-					if col.GroupIndex > 0 && col.GroupIndex <= len(extractedValues) {
-						labels[col.Name] = extractedValues[col.GroupIndex-1]
-					}
+			for _, col := range pattern.ExtractedColumns {
+				if col.GroupIndex > 0 && col.GroupIndex <= len(extractedValues) {
+					labels[col.Name] = extractedValues[col.GroupIndex-1]
 				}
-			} else if len(pattern.TagColumns) == 0 {
+			}
+			// Same condition as the table's Entity column, so each series can be joined to its row.
+			if len(pattern.ExtractedColumns) == 0 && len(pattern.TagColumns) == 0 {
 				labels["Entity"] = entityLabel
 			}
 			for i, value := range entityTagValues(item, pattern) {

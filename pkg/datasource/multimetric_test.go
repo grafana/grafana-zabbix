@@ -498,19 +498,25 @@ func TestQueryMultiMetricTable_SparklineRowCollision(t *testing.T) {
 		case "hostgroup.get":
 			return `{"result":[{"groupid":"1","name":"Linux servers"}]}`
 		case "host.get":
-			return `{"result":[{"hostid":"10","name":"web01"}]}`
+			return `{"result":[{"hostid":"10","name":"web01"},{"hostid":"11","name":"web02"}]}`
 		case "item.get":
 			return `{"result":[
 				{"itemid":"1","name":"CPU #0 utilization","key_":"cpu.util[0]","value_type":"0","hostid":"10","delay":"60s","hosts":[{"hostid":"10","name":"web01"}]},
 				{"itemid":"2","name":"CPU #1 utilization","key_":"cpu.util[1]","value_type":"0","hostid":"10","delay":"60s","hosts":[{"hostid":"10","name":"web01"}]},
-				{"itemid":"3","name":"CPU #2 utilization","key_":"cpu.util[2]","value_type":"0","hostid":"10","delay":"60s","hosts":[{"hostid":"10","name":"web01"}]}
+				{"itemid":"3","name":"CPU #2 utilization","key_":"cpu.util[2]","value_type":"0","hostid":"10","delay":"60s","hosts":[{"hostid":"10","name":"web01"}]},
+				{"itemid":"4","name":"CPU #0 utilization","key_":"cpu.util[0]","value_type":"0","hostid":"11","delay":"60s","hosts":[{"hostid":"11","name":"web02"}]},
+				{"itemid":"5","name":"CPU #1 utilization","key_":"cpu.util[1]","value_type":"0","hostid":"11","delay":"60s","hosts":[{"hostid":"11","name":"web02"}]}
 			]}`
 		case "history.get":
 			return `{"result":[
 				{"itemid":"2","clock":"1700000000","value":"10","ns":"0"},
 				{"itemid":"2","clock":"1700000060","value":"11","ns":"0"},
 				{"itemid":"3","clock":"1700000000","value":"90","ns":"0"},
-				{"itemid":"3","clock":"1700000060","value":"91","ns":"0"}
+				{"itemid":"3","clock":"1700000060","value":"91","ns":"0"},
+				{"itemid":"4","clock":"1700000000","value":"50","ns":"0"},
+				{"itemid":"4","clock":"1700000060","value":"51","ns":"0"},
+				{"itemid":"5","clock":"1700000000","value":"70","ns":"0"},
+				{"itemid":"5","clock":"1700000060","value":"71","ns":"0"}
 			]}`
 		}
 		return `{"result":null}`
@@ -532,19 +538,93 @@ func TestQueryMultiMetricTable_SparklineRowCollision(t *testing.T) {
 
 	frames, err := ds.queryMultiMetricTable(context.Background(), query)
 	require.NoError(t, err)
-	require.Len(t, frames, 2, "the table frame and one sparkline series for the single row")
+	require.Len(t, frames, 3, "the table frame and one sparkline series per host")
 
 	table := frames[0]
 	require.NotNil(t, table.Meta)
 	require.Len(t, table.Meta.Notices, 1)
-	assert.Contains(t, table.Meta.Notices[0].Text, `"CPU" matches more than one item in 1 row(s)`)
+	assert.Contains(t, table.Meta.Notices[0].Text, `"CPU" matches more than one item in 2 row(s)`)
 
-	series := frames[1]
-	require.Equal(t, 2, len(series.Fields))
-	first, ok := series.Fields[1].At(0).(*float64)
-	require.True(t, ok)
-	require.NotNil(t, first)
-	assert.Equal(t, 10.0, *first, "item 1 has no history; item 2 is the first with values")
+	want := []struct {
+		host  string
+		first float64
+	}{
+		{"web01", 10}, // item 1 has no history; item 2 is the first with values
+		{"web02", 50},
+	}
+	for i, w := range want {
+		series := frames[i+1]
+		require.Equal(t, 2, len(series.Fields))
+		assert.Equal(t, w.host, series.Fields[1].Labels["Host"])
+		first, ok := series.Fields[1].At(0).(*float64)
+		require.True(t, ok)
+		require.NotNil(t, first)
+		assert.Equal(t, w.first, *first, w.host)
+	}
+}
+
+// With an extract pattern but no extracted or tag columns, the table identifies rows by its Entity
+// column, so each sparkline series needs the Entity label too: without it, two interfaces on one
+// host would give two series labelled only with the host.
+func TestQueryMultiMetricTable_SparklineEntityLabel(t *testing.T) {
+	ds := MockZabbixDataSource("", 200)
+	ds.zabbix = zabbix.NewZabbixClientWithHandler(t, func(payload zabbix.ApiRequestPayload) string {
+		switch payload.Method {
+		case "apiinfo.version":
+			return `{"result":"7.0.0"}`
+		case "hostgroup.get":
+			return `{"result":[{"groupid":"1","name":"Routers"}]}`
+		case "host.get":
+			return `{"result":[{"hostid":"10","name":"web01"}]}`
+		case "item.get":
+			return `{"result":[
+				{"itemid":"1","name":"Interface eth0: Bits received","key_":"net.if.in[eth0]","value_type":"3","hostid":"10","delay":"60s","hosts":[{"hostid":"10","name":"web01"}]},
+				{"itemid":"2","name":"Interface eth1: Bits received","key_":"net.if.in[eth1]","value_type":"3","hostid":"10","delay":"60s","hosts":[{"hostid":"10","name":"web01"}]}
+			]}`
+		case "history.get":
+			return `{"result":[
+				{"itemid":"1","clock":"1700000000","value":"100","ns":"0"},
+				{"itemid":"1","clock":"1700000060","value":"101","ns":"0"},
+				{"itemid":"2","clock":"1700000000","value":"200","ns":"0"},
+				{"itemid":"2","clock":"1700000060","value":"201","ns":"0"}
+			]}`
+		}
+		return `{"result":null}`
+	})
+
+	query := &QueryModel{
+		RefID:     "A",
+		QueryType: MODE_MULTIMETRIC_TABLE,
+		Group:     QueryFilter{Filter: "Routers"},
+		Host:      QueryFilter{Filter: "/.*/"},
+		TimeRange: backend.TimeRange{From: time.Unix(1699999000, 0), To: time.Unix(1700001000, 0)},
+		TableConfig: &MultiMetricTableConfig{
+			EntityPattern: EntityPatternConfig{
+				SearchType:     "itemName",
+				Pattern:        "/^Interface /",
+				ExtractPattern: `Interface (.*): .*`,
+			},
+			Metrics: []MetricColumnConfig{
+				{ColumnName: "In", SearchType: "itemName", Pattern: "/Bits received$/", ShowSparkline: true},
+			},
+		},
+	}
+
+	frames, err := ds.queryMultiMetricTable(context.Background(), query)
+	require.NoError(t, err)
+	require.Len(t, frames, 3, "the table frame and one sparkline series per interface")
+
+	table := frames[0]
+	require.Equal(t, "Entity", table.Fields[0].Name)
+	assert.Equal(t, "eth0", table.Fields[0].At(0))
+	assert.Equal(t, "eth1", table.Fields[0].At(1))
+	assert.Nil(t, table.Meta, "two distinct rows, so no collision warning")
+
+	for i, entity := range []string{"eth0", "eth1"} {
+		labels := frames[i+1].Fields[1].Labels
+		assert.Equal(t, "web01", labels["Host"])
+		assert.Equal(t, entity, labels["Entity"])
+	}
 }
 
 func TestAggregateHistoryByKey_FirstItemWithHistoryWins(t *testing.T) {
