@@ -18,7 +18,7 @@ jobs:
     # Called directly, because through datasource-cicd.yml the checks report as "CI/CD / CI / <job>"
     # and the rulesets require "CI / <job>".
     if: github.event_name == 'pull_request'
-    uses: grafana/plugin-ci-workflows/.github/workflows/ci.yml@ci-cd-workflows/v12.1.1
+    uses: grafana/plugin-ci-workflows/.github/workflows/ci.yml@ci-cd-workflows/v13.0.0
     permissions:
       contents: read
       id-token: write
