@@ -389,6 +389,8 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
   queryTextData(target, timeRange) {
     const options = {
       itemtype: 'text',
+      hostTags: target.hostTags,
+      evaltype: target.evaltype,
     };
     // valuemap.get doesn't depend on items, so start it first; a failure must not fail the query
     const valueMappingsPromise: Promise<any[]> = target.options?.useZabbixValueMapping
