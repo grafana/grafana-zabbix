@@ -56,21 +56,19 @@ export const ProblemDetails = ({
   const [alerts, setAletrs] = useState([]);
   const [show, setShow] = useState(false);
 
-  // The parent recreates the problem object and the fetch callbacks on every render, so the
-  // fetch effect keys on the problem's identity and reads the latest values from refs.
-  // Depending on the callbacks themselves re-ran event.get/alert.get on every re-render (#2468).
-  const latest = useRef({ original, getProblemEvents, getProblemAlerts });
+  // The parent recreates the fetch callbacks on every render. Reading them from a ref keeps a
+  // re-render from re-running event.get/alert.get (#2468). `original` only changes when the
+  // panel data refreshes, so the details still re-fetch once per refresh.
+  const fetchers = useRef({ getProblemEvents, getProblemAlerts });
   useEffect(() => {
-    latest.current = { original, getProblemEvents, getProblemAlerts };
+    fetchers.current = { getProblemEvents, getProblemAlerts };
   });
-  const datasourceKey = typeof original.datasource === 'string' ? original.datasource : original.datasource?.uid;
-  const timeFrom = timeRange?.from?.valueOf();
-  const timeTo = timeRange?.to?.valueOf();
 
   useEffect(() => {
     let cancelled = false;
     const fetchData = async () => {
-      const { original: problem, getProblemEvents, getProblemAlerts } = latest.current;
+      const problem = original;
+      const { getProblemEvents, getProblemAlerts } = fetchers.current;
       if (showTimeline) {
         const eventsData = await getProblemEvents(problem);
         if (!cancelled) {
@@ -91,7 +89,7 @@ export const ProblemDetails = ({
     return () => {
       cancelled = true;
     };
-  }, [original.eventid, original.triggerid, datasourceKey, showTimeline, timeFrom, timeTo]);
+  }, [original, showTimeline]);
 
   const handleTagClick = (tag: ZBXTag, datasource: DataSourceRef | string, ctrlKey?: boolean, shiftKey?: boolean) => {
     if (onTagClick) {

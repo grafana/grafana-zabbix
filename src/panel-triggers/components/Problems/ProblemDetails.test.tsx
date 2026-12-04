@@ -79,7 +79,7 @@ describe('ProblemDetails', () => {
     const problem = createProblem();
     const timeRange = getDefaultTimeRange();
     const props = (overrides = {}) => ({
-      original: { ...problem },
+      original: problem,
       rootWidth: 1000,
       timeRange,
       panelId: 1,
@@ -100,9 +100,12 @@ describe('ProblemDetails', () => {
     await waitFor(() => expect(mockGetProblemAlerts).toHaveBeenCalledTimes(1));
     expect(mockGetProblemEvents).toHaveBeenCalledTimes(1);
 
-    rerender(<ProblemDetails {...props({ original: { ...problem, eventid: '11' } })} />);
+    // A data refresh hands over a new problem object, which must be fetched again,
+    // e.g. so the timeline shows a new acknowledge.
+    rerender(<ProblemDetails {...props({ original: { ...problem, acknowledged: '1' } })} />);
     await waitFor(() => expect(mockGetProblemAlerts).toHaveBeenCalledTimes(2));
-    expect(mockGetProblemAlerts).toHaveBeenLastCalledWith(expect.objectContaining({ eventid: '11' }));
+    expect(mockGetProblemEvents).toHaveBeenCalledTimes(2);
+    expect(mockGetProblemAlerts).toHaveBeenLastCalledWith(expect.objectContaining({ acknowledged: '1' }));
   });
 
   it('renders the acknowledge action button when showAckButton is set', async () => {
