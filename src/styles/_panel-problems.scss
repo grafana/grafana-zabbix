@@ -404,23 +404,17 @@
   }
 
   // "Font size" panel option for the table layout (100% adds no class)
-  @for $i from 8 through 25 {
-    @if $i != 10 {
-      &.font-size--#{$i * 10} {
-        .react-table-v8 {
-          font-size: 1% * $i * 10;
+  @each $size in 80, 90, 110, 120, 130, 150, 160, 180, 200, 220, 250 {
+    &.font-size--#{$size} {
+      .react-table-v8 {
+        font-size: 1% * $size;
 
-          td.custom-expander button i {
-            font-size: calc(1.2rem * $i / 10);
-          }
-
-          .problem-details-container.show {
-            font-size: 13px;
-          }
+        td.custom-expander button i {
+          font-size: calc(1.2rem * $size / 100);
         }
 
-        .rt-noData {
-          font-size: 1% * $i * 10;
+        .problem-details-container.show {
+          font-size: 13px;
         }
       }
     }
