@@ -31,7 +31,7 @@
           },
           "refId": "A",
           "queryType": "5",
-          "showProblems": "problems",
+          "showProblems": "history",
           "resultFormat": "table",
           "evaltype": "0",
           "group": {
@@ -96,7 +96,7 @@
           },
           "refId": "A",
           "queryType": "5",
-          "showProblems": "problems",
+          "showProblems": "history",
           "resultFormat": "table",
           "evaltype": "0",
           "group": {

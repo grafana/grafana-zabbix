@@ -12,6 +12,9 @@ import { test, expect } from '@grafana/plugin-e2e';
  * The table layout shows the event name. The list layout must show the same
  * text, not the trigger description with today's value.
  *
+ * Both panels use "history" mode: the "problems" mode already copies the event
+ * name into the description, so it would pass without the fix.
+ *
  * Requires the e2e environment (docker-compose.yml) with seeded fixtures.
  */
 
