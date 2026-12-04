@@ -1092,10 +1092,12 @@ export class ZabbixAPIConnector {
     });
   }
 
-  getProxies() {
+  async getProxies() {
     const params = {
       output: ['proxyid'],
     };
+    // The query editor can ask for proxies before initVersion() has set this.version.
+    await this.initVersion();
     // Before version 7.0.0 host was used, after - name
     if (semver.lt(this.version, '7.0.0')) {
       params.output.push('host');
