@@ -165,8 +165,7 @@ func TestIsEnabled(t *testing.T) {
 			ctx := requestContext(srv.URL, "ofrep", "stacks-1", nil)
 			c := newClient()
 
-			require.Equal(t, tt.defaultValue, c.isEnabled(ctx, testFlag, tt.defaultValue), "the first query returns the default")
-			c.refreshes.Wait()
+			require.Equal(t, tt.want, c.isEnabled(ctx, testFlag, tt.defaultValue), "the first query waits for the answer")
 			require.Equal(t, tt.want, c.isEnabled(ctx, testFlag, tt.defaultValue))
 			require.Equal(t, int64(1), srv.requests.Load())
 		})
@@ -303,19 +302,23 @@ func TestIsEnabledCacheExpiry(t *testing.T) {
 	}
 }
 
-func TestIsEnabledFirstQueryReturnsDefaultWithoutWaiting(t *testing.T) {
-	srv := newOFREPServer(t, http.StatusOK, flagValue(testFlag, false))
+func TestIsEnabledFirstQueryWaitsForAnswer(t *testing.T) {
+	srv := newOFREPServer(t, http.StatusOK, flagValue(testFlag, true))
 	release := srv.hold(t)
 	ctx := requestContext(srv.URL, "ofrep", "stacks-1", nil)
-	key := testFlag + "|" + srv.URL + "|stacks-1"
 	c := newClient()
 
-	require.True(t, c.isEnabled(ctx, testFlag, true))
-	require.True(t, refreshInFlight(c, key), "the query returned before the refresh finished")
+	got := make(chan bool, 1)
+	go func() { got <- c.isEnabled(ctx, testFlag, false) }()
+	require.Eventually(t, func() bool { return srv.requests.Load() == 1 }, time.Second, time.Millisecond)
+	select {
+	case v := <-got:
+		t.Fatalf("the query returned %v before the first answer", v)
+	default:
+	}
 
 	release()
-	c.refreshes.Wait()
-	require.False(t, c.isEnabled(ctx, testFlag, true))
+	require.True(t, <-got)
 	require.Equal(t, int64(1), srv.requests.Load())
 }
 
@@ -330,15 +333,14 @@ func TestIsEnabledConcurrentFirstQueriesShareOneRequest(t *testing.T) {
 	for i := range results {
 		queries.Go(func() { results[i] = c.isEnabled(ctx, testFlag, true) })
 	}
-	queries.Wait()
+	require.Eventually(t, func() bool { return srv.requests.Load() == 1 }, time.Second, time.Millisecond)
 	release()
-	c.refreshes.Wait()
+	queries.Wait()
 
 	for _, got := range results {
-		require.True(t, got, "every query before the first answer returns the default")
+		require.False(t, got, "every query gets the first answer")
 	}
 	require.Equal(t, int64(1), srv.requests.Load())
-	require.False(t, c.isEnabled(ctx, testFlag, true))
 }
 
 func TestIsEnabledExpiredDefaultDoesNotWait(t *testing.T) {
@@ -502,10 +504,10 @@ func TestIsEnabledCanceledQueryDoesNotCancelRefresh(t *testing.T) {
 	release := srv.hold(t)
 	ctx := requestContext(srv.URL, "ofrep", "stacks-1", nil)
 	canceled, cancel := context.WithCancelCause(ctx)
+	cancel(errors.New("caller abandoned the query"))
 	c := newClient()
 
-	require.False(t, c.isEnabled(canceled, testFlag, false))
-	cancel(errors.New("caller abandoned the query"))
+	require.False(t, c.isEnabled(canceled, testFlag, false), "a query that ends before the first answer returns the default")
 
 	release()
 	c.refreshes.Wait()
