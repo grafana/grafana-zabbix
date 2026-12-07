@@ -74,7 +74,8 @@ func (c *client) isEnabled(ctx context.Context, flag string, defaultValue bool) 
 		metrics.FeatureFlagEvaluationsTotal.WithLabelValues(flag, outcomeUnconfigured).Inc()
 		return defaultValue
 	}
-	// The static provider serves only flags in Grafana's registry, and plugins have no credentials for features-service.
+	// Grafana answers 500 and logs an error for each static flag that [feature_toggles] does not set, and plugins have
+	// no credentials for features-service.
 	if of.ProviderType != "ofrep" {
 		metrics.FeatureFlagEvaluationsTotal.WithLabelValues(flag, outcomeUnconfigured).Inc()
 		return defaultValue
