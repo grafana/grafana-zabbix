@@ -342,32 +342,39 @@ export function alignFrames(data: MutableDataFrame[]): MutableDataFrame[] {
     }
   }
 
-  for (let i = 0; i < data.length; i++) {
-    const frame = data[i];
+  return data.map((frame) => {
     const timeField = frame.fields.find((f) => f.name === TIME_SERIES_TIME_FIELD_NAME);
-    const valueField = frame.fields.find((f) => f.name === TIME_SERIES_VALUE_FIELD_NAME || f.type === 'number');
     const firstTs = timeField.values.get(0);
-
-    if (firstTs > minTimestamp) {
-      console.log('Data frames: adding missing points');
-      let timestamps = timeField.values.toArray();
-      let values = valueField.values.toArray();
-      const missingTimestamps = [];
-      const missingValues = [];
-      const frameInterval: number = timeField.config.custom?.itemInterval;
-      for (let j = minTimestamp; j < firstTs; j += frameInterval) {
-        missingTimestamps.push(j);
-        missingValues.push(null);
-      }
-
-      timestamps = missingTimestamps.concat(timestamps);
-      values = missingValues.concat(values);
-      timeField.values = timestamps;
-      valueField.values = values;
+    if (firstTs <= minTimestamp) {
+      return frame;
     }
-  }
 
-  return data;
+    const missingTimestamps = [];
+    const frameInterval: number = timeField.config.custom?.itemInterval;
+    for (let j = minTimestamp; j < firstTs; j += frameInterval) {
+      missingTimestamps.push(j);
+    }
+    if (!missingTimestamps.length) {
+      return frame;
+    }
+
+    console.log('Data frames: adding missing points');
+    const missingValues = missingTimestamps.map(() => null);
+
+    // All fields of a frame must stay the same length, so pad every one of them and not
+    // just the first value field (a frame may hold more than one series, e.g. SLI). The
+    // frame is rebuilt because MutableDataFrame caches the first field's values, so
+    // assigning to field.values leaves frame.length stale.
+    return new MutableDataFrame({
+      name: frame.name,
+      refId: frame.refId,
+      meta: frame.meta,
+      fields: frame.fields.map((field) => ({
+        ...field,
+        values: (field === timeField ? missingTimestamps : missingValues).concat(field.values.toArray()),
+      })),
+    });
+  });
 }
 
 export function convertToWide(data: MutableDataFrame[]): DataFrame[] {
