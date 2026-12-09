@@ -952,6 +952,50 @@ export function replaceTemplateVars(
   return replacedTarget;
 }
 
+// Grafana's template variable syntax: $var, ${var}, ${var:format}, ${var.field}, [[var]] and [[var:format]].
+const templateVariablePattern = /\$(\w+)|\[\[(\w+?)(?::(\w+))?\]\]|\${(\w+)(?:\.([^:^}]+))?(?::([^}]+))?}/;
+
+/**
+ * Like replaceTemplateVars, but a plain (exact-match) pattern also gets the text around its variables
+ * regex-escaped: `net.if.in[$iface]` becomes `/^net\.if\.in\[eth0\]$/`, which still matches the key
+ * literally, where replaceTemplateVars would turn `[eth0]` into a character class. A `/regex/`
+ * pattern is left to replaceTemplateVars, since its text is already a regex.
+ *
+ * Each variable reference is replaced on its own, so its value keeps replaceTemplateVars' meaning:
+ * selected values are escaped, and a custom "All" value, which Grafana inserts without formatting,
+ * stays a regex (a custom All value of `.*` matches every key).
+ */
+export function replaceTemplateVarsInPattern(templateSrv: TemplateSrv, target: string, scopedVars: ScopedVars) {
+  if (!target || isRegex(target)) {
+    return replaceTemplateVars(templateSrv, target, scopedVars);
+  }
+  const references = new RegExp(templateVariablePattern.source, 'g');
+  let result = '';
+  let literalStart = 0;
+  let replaced = false;
+  let match: RegExpExecArray | null;
+  while ((match = references.exec(target)) !== null) {
+    const reference = match[0];
+    const value = templateSrv.replace(reference, scopedVars, zabbixTemplateFormat);
+    result += escapeRegex(target.slice(literalStart, match.index));
+    if (value === reference) {
+      // Not a variable of this dashboard: keep it as literal text.
+      result += escapeRegex(reference);
+    } else {
+      result += value;
+      replaced = true;
+    }
+    literalStart = match.index + reference.length;
+  }
+  if (!replaced) {
+    return target;
+  }
+  result += escapeRegex(target.slice(literalStart));
+  // As in replaceTemplateVars: a pattern that is only a variable whose value is already a regex,
+  // such as a custom All value of `/.*/` or a `${var:raw}` regex, is used as it is.
+  return isRegex(result) ? result : '/^' + result + '$/';
+}
+
 /**
  * Interpolate `target` with a plain (non-regex) replace, returning one string per selected value
  * when it references a multi-value variable: `$cls` with `Database` and `web` selected gives
