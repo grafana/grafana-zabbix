@@ -466,6 +466,7 @@ func (ds *Zabbix) GetAllItems(ctx context.Context, hostids []string, appids []st
 		return nil, err
 	}
 
+	sortItemsByNameTieBreak(items)
 	items = expandItems(items)
 	return items, err
 }
