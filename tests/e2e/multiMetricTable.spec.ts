@@ -378,11 +378,10 @@ test.describe('Multi-metric Table: sparkline columns', () => {
     for (const refId of ['CPU', 'Memory']) {
       const series = seriesFor(frames, refId);
       expect(series, refId).toHaveLength(3);
-      expect(series.map((s) => s.schema.fields[1].labels)).toEqual([
-        { Host: ROUTER_A },
-        { Host: ROUTER_B },
-        { Host: VM_C },
-      ]);
+      // Sparkline series follow Zabbix's item order, which differs between Zabbix versions.
+      expect(series.map((s) => s.schema.fields[1].labels)).toEqual(
+        expect.arrayContaining([{ Host: ROUTER_A }, { Host: ROUTER_B }, { Host: VM_C }])
+      );
     }
 
     const panel = dashboardPage.getPanelByTitle('9. Host sparklines: joined on Host');
