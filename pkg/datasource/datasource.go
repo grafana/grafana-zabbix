@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/alexanderzobnin/grafana-zabbix/pkg/cache"
+	"github.com/alexanderzobnin/grafana-zabbix/pkg/featureflags"
 	"github.com/alexanderzobnin/grafana-zabbix/pkg/httpclient"
 	"github.com/alexanderzobnin/grafana-zabbix/pkg/metrics"
 	"github.com/alexanderzobnin/grafana-zabbix/pkg/settings"
@@ -25,6 +26,10 @@ var (
 	ErrNonMetricQueryNotSupported = errors.New("non-metrics queries are not supported")
 )
 
+const (
+	flagBackendProblems = "alexanderzobnin-zabbix-datasource.backend-problems"
+)
+
 type ZabbixDatasource struct {
 	im         instancemgmt.InstanceManager
 	logger     log.Logger
@@ -32,8 +37,9 @@ type ZabbixDatasource struct {
 	// tokenGroup deduplicates concurrent token generation per datasource/user:
 	// token.generate invalidates previous values of the same named token, so a
 	// cold-cache stampede would leave all but the last request with dead tokens.
-	tokenGroup singleflight.Group
-	cancel     context.CancelFunc
+	tokenGroup  singleflight.Group
+	cancel      context.CancelFunc
+	flagEnabled func(ctx context.Context, flag string, defaultValue bool) bool
 }
 
 // ZabbixDatasourceInstance stores state about a specific datasource
@@ -48,10 +54,11 @@ type ZabbixDatasourceInstance struct {
 func NewZabbixDatasource() *ZabbixDatasource {
 	ctx, cancel := context.WithCancel(context.Background())
 	ds := &ZabbixDatasource{
-		im:         datasource.NewInstanceManager(newZabbixDatasourceInstance),
-		logger:     log.New(),
-		tokenCache: cache.NewTokenCache(),
-		cancel:     cancel,
+		im:          datasource.NewInstanceManager(newZabbixDatasourceInstance),
+		logger:      log.New(),
+		tokenCache:  cache.NewTokenCache(),
+		cancel:      cancel,
+		flagEnabled: featureflags.IsEnabled,
 	}
 
 	go ds.startTokenCleanup(ctx, 5*time.Minute)
@@ -192,7 +199,11 @@ func (ds *ZabbixDatasource) QueryData(ctx context.Context, req *backend.QueryDat
 				case MODE_ITEMID:
 					frames, queryErr = zabbixDS.queryItemIdData(queryCtx, &query)
 				case MODE_PROBLEMS:
-					frames, queryErr = zabbixDS.queryProblems(queryCtx, q, req.PluginContext)
+					if ds.flagEnabled(queryCtx, flagBackendProblems, false) {
+						frames, queryErr = zabbixDS.queryProblems(queryCtx, q, req.PluginContext)
+					} else {
+						queryErr = backend.DownstreamError(ErrNonMetricQueryNotSupported)
+					}
 				default:
 					queryErr = backend.DownstreamError(ErrNonMetricQueryNotSupported)
 				}
