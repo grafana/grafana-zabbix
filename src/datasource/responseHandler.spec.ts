@@ -1,6 +1,42 @@
 import { DataFrameType, FieldType, MutableDataFrame, TIME_SERIES_TIME_FIELD_NAME } from '@grafana/data';
 import responseHandler, { convertToWide, isConvertibleToWide, TIME_SERIES_MULTI_META } from './responseHandler';
 
+describe('isConvertibleToWide', () => {
+  const timeSeries = (refId: string) =>
+    new MutableDataFrame({
+      refId,
+      fields: [
+        { name: TIME_SERIES_TIME_FIELD_NAME, values: [1, 2], type: FieldType.time },
+        { name: 'value', values: [1.1, 1.2], type: FieldType.number },
+      ],
+    });
+
+  it('returns false instead of throwing when a later frame has no time field', () => {
+    const table = new MutableDataFrame({
+      refId: 'B',
+      fields: [
+        { name: 'Host', values: ['web01'], type: FieldType.string },
+        { name: 'CPU', values: ['12.5'], type: FieldType.string },
+      ],
+    });
+
+    expect(isConvertibleToWide([timeSeries('A'), table])).toBe(false);
+  });
+
+  it('returns true for aligned time series', () => {
+    expect(isConvertibleToWide([timeSeries('A'), timeSeries('B')])).toBe(true);
+  });
+
+  it('leaves data plane frames as they are', () => {
+    const frames = [timeSeries('A'), timeSeries('B')].map((frame) => {
+      frame.meta = { ...TIME_SERIES_MULTI_META };
+      return frame;
+    });
+
+    expect(isConvertibleToWide(frames)).toBe(false);
+  });
+});
+
 describe('convertToWide', () => {
   it('merge multiple SLI frames correctly', () => {
     let frames = convertToWide([
@@ -27,29 +63,6 @@ describe('convertToWide', () => {
     expect(frames[0].fields[1].values.at(0)).toStrictEqual(1.1);
     expect(frames[0].fields[2].values.at(0)).toStrictEqual(1.2);
     expect(frames[0].refId).toStrictEqual('A');
-  });
-});
-
-describe('isConvertibleToWide', () => {
-  const buildFrames = (meta?: MutableDataFrame['meta']) =>
-    ['A', 'B'].map(
-      (refId) =>
-        new MutableDataFrame({
-          refId,
-          meta,
-          fields: [
-            { name: TIME_SERIES_TIME_FIELD_NAME, type: FieldType.time, values: [1000, 2000] },
-            { name: 'Value', type: FieldType.number, values: [1, 2] },
-          ],
-        })
-    );
-
-  it('converts legacy frames that share timestamps', () => {
-    expect(isConvertibleToWide(buildFrames())).toBe(true);
-  });
-
-  it('leaves data plane frames as they are', () => {
-    expect(isConvertibleToWide(buildFrames({ ...TIME_SERIES_MULTI_META }))).toBe(false);
   });
 });
 
