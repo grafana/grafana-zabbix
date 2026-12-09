@@ -792,3 +792,128 @@ func TestTagColumnName(t *testing.T) {
 	assert.Equal(t, "Interface", TagColumnConfig{Name: "Interface", Tag: "interface"}.ColumnName())
 	assert.Equal(t, "interface", TagColumnConfig{Tag: "interface"}.ColumnName(), "falls back to the tag name")
 }
+
+// Host-row sparklines must come out in host order on Zabbix 8.0 too, where item.get returns the
+// same-named items of several hosts in arbitrary order. host-a's items get the higher itemids so
+// that itemid order alone would put host-b first.
+func TestQueryMultiMetricTable_SparklineOrderForSameNamedItems(t *testing.T) {
+	ds := MockZabbixDataSource("", 200)
+	ds.zabbix = zabbix.NewZabbixClientWithHandler(t, func(payload zabbix.ApiRequestPayload) string {
+		switch payload.Method {
+		case "apiinfo.version":
+			return `{"result":"8.0.0"}`
+		case "hostgroup.get":
+			return `{"result":[{"groupid":"1","name":"Linux servers"}]}`
+		case "host.get":
+			return `{"result":[{"hostid":"10","name":"host-a"},{"hostid":"11","name":"host-b"},{"hostid":"12","name":"host-c"}]}`
+		case "item.get":
+			return `{"result":[
+				{"itemid":"2","name":"CPU utilization","key_":"system.cpu.util","value_type":"0","hostid":"11","delay":"60s","hosts":[{"hostid":"11","name":"host-b"}]},
+				{"itemid":"3","name":"CPU utilization","key_":"system.cpu.util","value_type":"0","hostid":"12","delay":"60s","hosts":[{"hostid":"12","name":"host-c"}]},
+				{"itemid":"9","name":"CPU utilization","key_":"system.cpu.util","value_type":"0","hostid":"10","delay":"60s","hosts":[{"hostid":"10","name":"host-a"}]}
+			]}`
+		case "history.get":
+			return `{"result":[
+				{"itemid":"2","clock":"1700000000","value":"20","ns":"0"},
+				{"itemid":"3","clock":"1700000000","value":"30","ns":"0"},
+				{"itemid":"9","clock":"1700000000","value":"90","ns":"0"}
+			]}`
+		}
+		return `{"result":null}`
+	})
+
+	query := &QueryModel{
+		RefID:     "A",
+		QueryType: MODE_MULTIMETRIC_TABLE,
+		Group:     QueryFilter{Filter: "Linux servers"},
+		Host:      QueryFilter{Filter: "/.*/"},
+		TimeRange: backend.TimeRange{From: time.Unix(1699999000, 0), To: time.Unix(1700001000, 0)},
+		TableConfig: &MultiMetricTableConfig{
+			RowSource: "host",
+			Metrics: []MetricColumnConfig{
+				{ColumnName: "CPU", SearchType: "itemName", Pattern: "CPU utilization", ShowSparkline: true},
+			},
+		},
+	}
+
+	frames, err := ds.queryMultiMetricTable(context.Background(), query)
+	require.NoError(t, err)
+	require.Len(t, frames, 4, "the table frame and one sparkline series per host")
+
+	hosts := make([]string, 0, 3)
+	for _, series := range frames[1:] {
+		hosts = append(hosts, series.Fields[1].Labels["Host"])
+	}
+	assert.Equal(t, []string{"host-a", "host-b", "host-c"}, hosts)
+}
+
+// Entity-pattern rows take their order from the items, so on Zabbix 8.0 they need the tie-break as
+// much as the sparkline series do. The legacy "$1" names are all equal as item.get sorts them, but
+// differ once expanded, so the tie-break has to run before the expansion.
+func TestQueryMultiMetricTable_EntityRowOrderForSameNamedItems(t *testing.T) {
+	ds := MockZabbixDataSource("", 200)
+	ds.zabbix = zabbix.NewZabbixClientWithHandler(t, func(payload zabbix.ApiRequestPayload) string {
+		switch payload.Method {
+		case "apiinfo.version":
+			return `{"result":"8.0.0"}`
+		case "hostgroup.get":
+			return `{"result":[{"groupid":"1","name":"Routers"}]}`
+		case "host.get":
+			return `{"result":[{"hostid":"10","name":"host-a"},{"hostid":"11","name":"host-b"}]}`
+		case "item.get":
+			return `{"result":[
+				{"itemid":"4","name":"Interface $1: Bits received","key_":"net.if.in[eth1]","value_type":"3","hostid":"11","delay":"60s","hosts":[{"hostid":"11","name":"host-b"}]},
+				{"itemid":"7","name":"Interface $1: Bits received","key_":"net.if.in[eth1]","value_type":"3","hostid":"10","delay":"60s","hosts":[{"hostid":"10","name":"host-a"}]},
+				{"itemid":"2","name":"Interface $1: Bits received","key_":"net.if.in[eth0]","value_type":"3","hostid":"11","delay":"60s","hosts":[{"hostid":"11","name":"host-b"}]},
+				{"itemid":"5","name":"Interface $1: Bits received","key_":"net.if.in[eth0]","value_type":"3","hostid":"10","delay":"60s","hosts":[{"hostid":"10","name":"host-a"}]}
+			]}`
+		case "history.get":
+			return `{"result":[
+				{"itemid":"2","clock":"1700000000","value":"20","ns":"0"},
+				{"itemid":"4","clock":"1700000000","value":"40","ns":"0"},
+				{"itemid":"5","clock":"1700000000","value":"50","ns":"0"},
+				{"itemid":"7","clock":"1700000000","value":"70","ns":"0"}
+			]}`
+		}
+		return `{"result":null}`
+	})
+
+	query := &QueryModel{
+		RefID:     "A",
+		QueryType: MODE_MULTIMETRIC_TABLE,
+		Group:     QueryFilter{Filter: "Routers"},
+		Host:      QueryFilter{Filter: "/.*/"},
+		TimeRange: backend.TimeRange{From: time.Unix(1699999000, 0), To: time.Unix(1700001000, 0)},
+		TableConfig: &MultiMetricTableConfig{
+			EntityPattern: EntityPatternConfig{
+				SearchType:     "itemName",
+				Pattern:        "/^Interface /",
+				ExtractPattern: `Interface (.*): .*`,
+			},
+			Metrics: []MetricColumnConfig{
+				{ColumnName: "In", SearchType: "itemName", Pattern: "/Bits received$/", ShowSparkline: true},
+			},
+		},
+	}
+
+	frames, err := ds.queryMultiMetricTable(context.Background(), query)
+	require.NoError(t, err)
+	require.Len(t, frames, 5, "the table frame and one sparkline series per interface")
+
+	want := [][2]string{{"host-a", "eth0"}, {"host-a", "eth1"}, {"host-b", "eth0"}, {"host-b", "eth1"}}
+
+	table := frames[0]
+	require.Equal(t, "Host", table.Fields[0].Name)
+	require.Equal(t, "Entity", table.Fields[1].Name)
+	tableRows := make([][2]string, table.Rows())
+	for i := range tableRows {
+		tableRows[i] = [2]string{table.Fields[0].At(i).(string), table.Fields[1].At(i).(string)}
+	}
+	assert.Equal(t, want, tableRows)
+
+	series := make([][2]string, 0, len(frames)-1)
+	for _, f := range frames[1:] {
+		series = append(series, [2]string{f.Fields[1].Labels["Host"], f.Fields[1].Labels["Entity"]})
+	}
+	assert.Equal(t, want, series)
+}
