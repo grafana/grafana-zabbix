@@ -1,6 +1,6 @@
 // Package featureflags evaluates boolean feature flags over OFREP against the endpoint that the plugin's host
-// advertises in each request's Grafana configuration, and returns the caller's default when no usable endpoint is
-// advertised or no answer is cached.
+// advertises in each request's Grafana configuration, and returns the caller's default when no answer is cached.
+// Without a usable endpoint, a flag is on when Grafana's [feature_toggles] enables a toggle of the same name.
 package featureflags
 
 import (
@@ -23,11 +23,13 @@ const (
 	maxStale        = 10 * time.Minute
 )
 
-// A query counts hit when it finds an entry, or unconfigured when no endpoint is usable. Each refresh counts miss or error.
+// A query counts hit when it finds an entry. With no usable endpoint, it counts toggle when a feature toggle turns
+// the flag on, or unconfigured. Each refresh counts miss or error.
 const (
 	outcomeHit          = "hit"
 	outcomeMiss         = "miss"
 	outcomeError        = "error"
+	outcomeToggle       = "toggle"
 	outcomeUnconfigured = "unconfigured"
 )
 
@@ -66,19 +68,15 @@ func IsEnabled(ctx context.Context, flag string, defaultValue bool) bool {
 func (c *client) isEnabled(ctx context.Context, flag string, defaultValue bool) bool {
 	logger := log.DefaultLogger.FromContext(ctx)
 
-	of, err := config.GrafanaConfigFromContext(ctx).OpenFeature()
-	if err != nil {
-		if !errors.Is(err, config.ErrOpenFeatureNotConfigured) {
-			logger.Debug("Invalid OpenFeature configuration from the host", "error", err)
-		}
-		metrics.FeatureFlagEvaluationsTotal.WithLabelValues(flag, outcomeUnconfigured).Inc()
-		return defaultValue
+	cfg := config.GrafanaConfigFromContext(ctx)
+	of, err := cfg.OpenFeature()
+	if err != nil && !errors.Is(err, config.ErrOpenFeatureNotConfigured) {
+		logger.Debug("Invalid OpenFeature configuration from the host", "error", err)
 	}
 	// Grafana answers 500 and logs an error for each static flag that [feature_toggles] does not set, and plugins have
 	// no credentials for features-service.
-	if of.ProviderType != "ofrep" {
-		metrics.FeatureFlagEvaluationsTotal.WithLabelValues(flag, outcomeUnconfigured).Inc()
-		return defaultValue
+	if err != nil || of.ProviderType != "ofrep" {
+		return fromFeatureToggles(cfg, flag, defaultValue)
 	}
 
 	evalCtx := evaluationContext(ctx, of.ContextAttrs)
@@ -93,6 +91,17 @@ func (c *client) isEnabled(ctx context.Context, flag string, defaultValue bool) 
 		return defaultValue
 	}
 	return entry.value
+}
+
+// fromFeatureToggles reads the toggles that Grafana enables for the request. The list holds only enabled names, so a
+// toggle can turn a flag on but not off.
+func fromFeatureToggles(cfg *config.GrafanaCfg, flag string, defaultValue bool) bool {
+	if cfg.FeatureToggles().IsEnabled(flag) {
+		metrics.FeatureFlagEvaluationsTotal.WithLabelValues(flag, outcomeToggle).Inc()
+		return true
+	}
+	metrics.FeatureFlagEvaluationsTotal.WithLabelValues(flag, outcomeUnconfigured).Inc()
+	return defaultValue
 }
 
 // cached returns the entry for key and whether it was already cached, starting one refresh when the entry is missing
