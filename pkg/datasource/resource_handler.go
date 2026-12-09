@@ -195,6 +195,20 @@ func (ds *ZabbixDatasource) DBConnectionPostProcessingHandler(rw http.ResponseWr
 
 }
 
+// FeatureFlagsHandler returns the flags that frontend-only queries depend on, since the
+// frontend has no OpenFeature client of its own.
+func (ds *ZabbixDatasource) FeatureFlagsHandler(rw http.ResponseWriter, req *http.Request) {
+	if !isAllowedResourcePath(req.Method, req.URL.Path) {
+		ds.logger.Warn("Rejected resource call to an unsupported path/method", "path", req.URL.Path, "method", req.Method)
+		writeError(rw, http.StatusForbidden, ErrUnsupportedResourcePath)
+		return
+	}
+
+	writeResponse(rw, &ZabbixAPIResourceResponse{
+		Result: map[string]bool{"metricsDataplane": isMetricsDataplaneEnabled(req.Context())},
+	})
+}
+
 func writeResponse(rw http.ResponseWriter, result *ZabbixAPIResourceResponse) {
 	resultJson, err := json.Marshal(*result)
 	if err != nil {

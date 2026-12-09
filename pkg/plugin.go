@@ -40,6 +40,7 @@ func Init(logger log.Logger, mux *http.ServeMux) *datasource.ZabbixDatasource {
 	mux.HandleFunc("/", ds.RootHandler)
 	mux.HandleFunc("/zabbix-api", ds.ZabbixAPIHandler)
 	mux.HandleFunc("/db-connection-post", ds.DBConnectionPostProcessingHandler)
+	mux.HandleFunc("/feature-flags", ds.FeatureFlagsHandler)
 
 	return ds
 }

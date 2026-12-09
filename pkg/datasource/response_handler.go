@@ -58,27 +58,27 @@ func convertHistoryToTimeSeries(history zabbix.History, items []*zabbix.Item) []
 	return series
 }
 
-func convertTimeSeriesToDataFrames(series []*timeseries.TimeSeriesData, valuemaps []zabbix.ValueMap) []*data.Frame {
+func convertTimeSeriesToDataFrames(series []*timeseries.TimeSeriesData, valuemaps []zabbix.ValueMap, dataplane bool) []*data.Frame {
 	frames := make([]*data.Frame, 0)
 
 	for _, s := range series {
-		frames = append(frames, seriesToDataFrame(s, valuemaps))
+		frames = append(frames, seriesToDataFrame(s, valuemaps, dataplane))
 	}
 
 	return frames
 }
 
-func seriesToDataFrame(series *timeseries.TimeSeriesData, valuemaps []zabbix.ValueMap) *data.Frame {
+func seriesToDataFrame(series *timeseries.TimeSeriesData, valuemaps []zabbix.ValueMap, dataplane bool) *data.Frame {
 	timeField := data.NewFieldFromFieldType(data.FieldTypeTime, 0)
 	timeField.Name = data.TimeSeriesTimeFieldName
 
 	seriesName := series.Meta.Name
 	valueField := data.NewFieldFromFieldType(data.FieldTypeNullableFloat64, 0)
+	valueField.Name = data.TimeSeriesValueFieldName
 	// The data plane contract takes the series name from the value field name, so it
 	// carries the Zabbix series name instead of the generic "Value".
-	valueField.Name = seriesName
-	if valueField.Name == "" {
-		valueField.Name = data.TimeSeriesValueFieldName
+	if dataplane && seriesName != "" {
+		valueField.Name = seriesName
 	}
 
 	item := series.Meta.Item
@@ -123,9 +123,11 @@ func seriesToDataFrame(series *timeseries.TimeSeriesData, valuemaps []zabbix.Val
 	}
 
 	frame := data.NewFrame(seriesName, timeField, valueField)
-	frame.Meta = &data.FrameMeta{
-		Type:        data.FrameTypeTimeSeriesMulti,
-		TypeVersion: data.FrameTypeVersion{0, 1},
+	if dataplane {
+		frame.Meta = &data.FrameMeta{
+			Type:        data.FrameTypeTimeSeriesMulti,
+			TypeVersion: data.FrameTypeVersion{0, 1},
+		}
 	}
 
 	for _, point := range series.TS {

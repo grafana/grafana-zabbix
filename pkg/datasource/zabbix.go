@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexanderzobnin/grafana-zabbix/pkg/featureflags"
 	"github.com/alexanderzobnin/grafana-zabbix/pkg/timeseries"
 
 	"github.com/alexanderzobnin/grafana-zabbix/pkg/zabbix"
@@ -12,6 +13,14 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/data"
 )
+
+// metricsDataplaneFlag switches metric frames to the Grafana data plane timeseries-multi format.
+const metricsDataplaneFlag = "alexanderzobnin-zabbix-datasource.metrics-dataplane"
+
+// isMetricsDataplaneEnabled is a var so tests can stub the evaluation without an OFREP server.
+var isMetricsDataplaneEnabled = func(ctx context.Context) bool {
+	return featureflags.IsEnabled(ctx, metricsDataplaneFlag, false)
+}
 
 // ZabbixAPIQuery handles query requests to Zabbix API
 func (ds *ZabbixDatasourceInstance) ZabbixAPIQuery(ctx context.Context, apiReq *zabbix.ZabbixAPIRequest) (*ZabbixAPIResourceResponse, error) {
@@ -129,12 +138,15 @@ func (ds *ZabbixDatasourceInstance) queryNumericDataForItems(ctx context.Context
 func (ds *ZabbixDatasourceInstance) applyDataProcessing(ctx context.Context, query *QueryModel, series []*timeseries.TimeSeriesData, DBPostProcessing bool) ([]*data.Frame, error) {
 	consolidateBy := ds.getConsolidateBy(query)
 	useTrend := ds.isUseTrend(query.TimeRange, query)
+	dataplane := isMetricsDataplaneEnabled(ctx)
 
-	// The data plane contract requires the time field to be sorted ascending. Zabbix
-	// sorts history by clock (second precision only, so sub-second points may still be
-	// out of order) and returns trend data unsorted in some cases. Sorting is a no-op
-	// for already sorted series.
-	sortSeriesPoints(series)
+	// Zabbix returns trend data unsorted in some cases. The data plane contract also
+	// requires history to be sorted, and history.get is only sorted by clock: Zabbix 8.0 does
+	// not support sorting by ns when history is stored in ClickHouse, so points within the
+	// same second are sorted here.
+	if useTrend || dataplane {
+		sortSeriesPoints(series)
+	}
 
 	// Align time series data if possible
 	disableDataAlignment := query.Options.DisableDataAlignment || ds.Settings.DisableDataAlignment || query.QueryType == MODE_ITSERVICE
@@ -191,7 +203,7 @@ func (ds *ZabbixDatasourceInstance) applyDataProcessing(ctx context.Context, que
 			valueMaps = []zabbix.ValueMap{}
 		}
 	}
-	frames := convertTimeSeriesToDataFrames(series, valueMaps)
+	frames := convertTimeSeriesToDataFrames(series, valueMaps, dataplane)
 	return frames, nil
 }
 

@@ -5,6 +5,7 @@ import * as c from './constants';
 import { VariableQuery, VariableQueryTypes, ZBXItemTag } from './types';
 import {
   DataFrame,
+  DataFrameType,
   DataQueryRequest,
   FieldType,
   getValueFormats,
@@ -850,6 +851,11 @@ export function isProblemsDataFrame(data: DataFrame): boolean {
 
 export function isMacrosDataFrame(data: DataFrame): boolean {
   return data.name === 'macros';
+}
+
+// Frames declare a data plane type only when the metrics-dataplane feature flag is on.
+export function isDataplaneDataFrame(data: DataFrame): boolean {
+  return data.meta?.type === DataFrameType.TimeSeriesMulti || data.meta?.type === DataFrameType.TimeSeriesWide;
 }
 
 export function nonTimeSeriesDataFrame(data: DataFrame): boolean {

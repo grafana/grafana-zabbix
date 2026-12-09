@@ -3,7 +3,7 @@ import * as utils from './utils';
 import * as migrations from './migrations';
 import * as metricFunctions from './metricFunctions';
 import * as c from './constants';
-import responseHandler from './responseHandler';
+import responseHandler, { TIME_SERIES_WIDE_META } from './responseHandler';
 import problemsHandler from './problemsHandler';
 import { Zabbix } from './zabbix/zabbix';
 import { ZabbixAPIError } from './zabbix/connectors/zabbix_api/zabbixAPIConnector';
@@ -148,6 +148,7 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     return backendResponse.pipe(
       map(applyFEFuncs),
       map(responseHandler.convertZabbixUnits),
+      map(this.convertToWide),
       switchMap((queryResponse) =>
         from(Promise.all([dbConnectionResponsePromise, frontendResponsePromise, annotationResponsePromise])).pipe(
           map(([dbConnectionRes, frontendRes, annotationRes]) =>
@@ -163,6 +164,10 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     const oldVersionTargets = frontendTargets
       .filter((target) => (target as any).itservice && !target.itServiceFilter)
       .map((t) => t.refId);
+    const needsDataplaneFlag = frontendTargets.some(
+      (t) => !t.hide && (t.queryType === c.MODE_ITSERVICE || t.queryType === c.MODE_TRIGGERS)
+    );
+    const dataplane = needsDataplaneFlag ? await this.isMetricsDataplaneEnabled() : false;
     const promises = _.map(frontendTargets, (target) => {
       // Don't request for hidden targets
       if (target.hide) {
@@ -183,10 +188,10 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
       } else if (target.queryType === c.MODE_ITSERVICE) {
         // IT services query
         const isOldVersion = oldVersionTargets.includes(target.refId);
-        return this.queryITServiceData(target, timeRange, request, isOldVersion);
+        return this.queryITServiceData(target, timeRange, request, isOldVersion, dataplane);
       } else if (target.queryType === c.MODE_TRIGGERS) {
         // Triggers query
-        return this.queryTriggersData(target, timeRange, request);
+        return this.queryTriggersData(target, timeRange, request, dataplane);
       } else if (target.queryType === c.MODE_PROBLEMS) {
         // Problems query
         return this.queryProblems(target, timeRange, request);
@@ -211,9 +216,19 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
           !utils.nonTimeSeriesDataFrame(data[0])
         ) {
           data = responseHandler.alignFrames(data);
+          if (responseHandler.isConvertibleToWide(data)) {
+            console.log('Converting response to the wide format');
+            data = responseHandler.convertToWide(data);
+          }
         }
         return { data };
       });
+  }
+
+  // The metrics-dataplane flag is evaluated by the backend, which has the OpenFeature client.
+  async isMetricsDataplaneEnabled(): Promise<boolean> {
+    const flags = await this.getResource('feature-flags');
+    return flags.result.metricsDataplane;
   }
 
   async dbConnectionQuery(request: DataQueryRequest<any>): Promise<DataQueryResponse> {
@@ -338,6 +353,10 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     const resp = { data: frames };
     this.sortByRefId(resp);
     this.applyFrontendFunctions(resp, request);
+    if (responseHandler.isConvertibleToWide(resp.data)) {
+      console.log('Converting response to the wide format');
+      resp.data = responseHandler.convertToWide(resp.data);
+    }
 
     return resp.data;
   }
@@ -422,7 +441,8 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     target: ZabbixMetricsQuery,
     timeRange: number[],
     request: DataQueryRequest<ZabbixMetricsQuery>,
-    isOldVersion: boolean
+    isOldVersion: boolean,
+    dataplane: boolean
   ) {
     // Don't show undefined and hidden targets
     if (target.hide || (!(target as any).itservice && !target.itServiceFilter) || !target.slaProperty) {
@@ -436,6 +456,9 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     if (target.slaFilter !== undefined) {
       const slas = await this.zabbix.getSLAs(target.slaFilter);
       const result = await this.zabbix.getSLI(itservices, slas, timeRange, target, request, target.slaInterval);
+      if (dataplane && isDataFrame(result)) {
+        result.meta = { ...TIME_SERIES_WIDE_META };
+      }
       // Apply alias functions
       const aliasFunctions = utils.bindFunctionDefs(target.functions, 'Alias');
       utils.sequence(aliasFunctions)(result);
@@ -457,11 +480,11 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     return responseHandler.handleMacro(userMacros, target);
   }
 
-  async queryTriggersData(target: ZabbixMetricsQuery, timeRange, request) {
+  async queryTriggersData(target: ZabbixMetricsQuery, timeRange, request, dataplane: boolean) {
     if (target.countTriggersBy === 'items') {
-      return this.queryTriggersICData(target, timeRange);
+      return this.queryTriggersICData(target, timeRange, dataplane);
     } else if (target.countTriggersBy === 'problems') {
-      return this.queryTriggersPCData(target, timeRange, request);
+      return this.queryTriggersPCData(target, timeRange, request, dataplane);
     }
 
     const [hosts, apps] = await this.zabbix.getHostsApsFromTarget(target);
@@ -488,10 +511,10 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     }
 
     const alerts = await this.zabbix.getHostAlerts(hostids, appids, options);
-    return responseHandler.handleTriggersResponse(alerts, groups, timeRange, target);
+    return responseHandler.handleTriggersResponse(alerts, groups, timeRange, target, dataplane);
   }
 
-  async queryTriggersICData(target, timeRange) {
+  async queryTriggersICData(target, timeRange, dataplane: boolean) {
     const getItemOptions = {
       itemtype: 'num',
       showDisabledItems: target.options.showDisabledItems,
@@ -513,10 +536,10 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
 
     const options = utils.getTriggersOptions(target, timeRange);
     const alerts = await this.zabbix.getHostICAlerts(hostids, appids, itemids, options);
-    return responseHandler.handleTriggersResponse(alerts, groups, timeRange, target);
+    return responseHandler.handleTriggersResponse(alerts, groups, timeRange, target, dataplane);
   }
 
-  async queryTriggersPCData(target: ZabbixMetricsQuery, timeRange, request) {
+  async queryTriggersPCData(target: ZabbixMetricsQuery, timeRange, request, dataplane: boolean) {
     const [timeFrom, timeTo] = timeRange;
     // variable interpolation builds regex-like string, so we should trim it.
     const tagsFilterStr = target.tags.filter.replace('/^', '').replace('$/', '');
@@ -574,7 +597,7 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     }
 
     const alerts = await this.zabbix.getHostPCAlerts(hostids, appids, triggerids, options);
-    return responseHandler.handleTriggersResponse(alerts, groups, timeRange, target);
+    return responseHandler.handleTriggersResponse(alerts, groups, timeRange, target, dataplane);
   }
 
   async queryProblems(target: ZabbixMetricsQuery, timeRange, options) {
@@ -981,6 +1004,13 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     }
 
     return mergedResponse;
+  }
+
+  convertToWide(response: DataQueryResponse) {
+    if (responseHandler.isConvertibleToWide(response.data)) {
+      response.data = responseHandler.convertToWide(response.data);
+    }
+    return response;
   }
 
   /**

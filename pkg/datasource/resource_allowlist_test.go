@@ -14,6 +14,8 @@ func TestIsAllowedResourcePath(t *testing.T) {
 		{http.MethodPost, "/zabbix-api"},
 		{http.MethodPost, "db-connection-post"},
 		{http.MethodPost, "/db-connection-post"},
+		{http.MethodGet, "feature-flags"},
+		{http.MethodGet, "/feature-flags"},
 	}
 	for _, tt := range allowed {
 		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
@@ -42,6 +44,8 @@ func TestIsAllowedResourcePath(t *testing.T) {
 		{"GET on db-connection-post", http.MethodGet, "/db-connection-post"},
 		{"PUT on zabbix-api", http.MethodPut, "/zabbix-api"},
 		{"DELETE on db-connection-post", http.MethodDelete, "/db-connection-post"},
+		{"POST on feature-flags", http.MethodPost, "/feature-flags"},
+		{"unregistered nested feature-flags path", http.MethodGet, "/feature-flags/extra"},
 	}
 	for _, tt := range rejected {
 		t.Run(tt.name, func(t *testing.T) {
