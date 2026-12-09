@@ -311,6 +311,7 @@ func (ds *ZabbixDatasourceInstance) queryMultiMetricTable(ctx context.Context, q
 			ds.logger.Error("Error fetching entity items", "error", err)
 			return nil, err
 		}
+		sortItemsByNameTieBreak(entityItems)
 		entityItems, err = ds.filterItemsByPattern(entityItems, entityPattern.Pattern, entityPattern.SearchType)
 		if err != nil {
 			return nil, fmt.Errorf("table rows %w", err)
@@ -365,7 +366,12 @@ func (ds *ZabbixDatasourceInstance) queryMultiMetricTable(ctx context.Context, q
 	// stray keys or wrong matches. The numeric pool is then exactly the entity items fetched above,
 	// so only host rows and text columns need another item.get.
 	fetchMetricPool := func(itemType string) ([]*zabbix.Item, error) {
-		return ds.zabbix.GetItemsWithLastValue(ctx, query.Group.Filter, query.Host.Filter, query.Application.Filter, "", "/.*/", itemType, query.HostTags, string(query.EvalType))
+		items, err := ds.zabbix.GetItemsWithLastValue(ctx, query.Group.Filter, query.Host.Filter, query.Application.Filter, "", "/.*/", itemType, query.HostTags, string(query.EvalType))
+		if err != nil {
+			return nil, err
+		}
+		sortItemsByNameTieBreak(items)
+		return items, nil
 	}
 
 	hasNumMetrics, hasTextMetrics := false, false
@@ -669,6 +675,39 @@ func itemTagValue(item *zabbix.Item, tag string) string {
 		}
 	}
 	return ""
+}
+
+// sortItemsByNameTieBreak makes the order of items that share a name deterministic, like the
+// frontend's sortItemsByNameTieBreak. The items are expected to be sorted by name already (item.get
+// with sortfield "name") and that order is kept, so the name collation stays the one of the Zabbix
+// database. Zabbix before 8.0 returned items with equal names in itemid order, but Zabbix 8.0 returns
+// them in arbitrary order, so each run of equal names is ordered by host name, then by itemid.
+func sortItemsByNameTieBreak(items []*zabbix.Item) {
+	hostName := func(item *zabbix.Item) string {
+		if len(item.Hosts) > 0 {
+			return item.Hosts[0].Name
+		}
+		return ""
+	}
+	for start := 0; start < len(items); {
+		end := start + 1
+		for end < len(items) && items[end].Name == items[start].Name {
+			end++
+		}
+		run := items[start:end]
+		sort.Slice(run, func(i, j int) bool {
+			hostI, hostJ := hostName(run[i]), hostName(run[j])
+			if hostI != hostJ {
+				return hostI < hostJ
+			}
+			// Item IDs are numeric strings: a shorter ID is a smaller number.
+			if len(run[i].ID) != len(run[j].ID) {
+				return len(run[i].ID) < len(run[j].ID)
+			}
+			return run[i].ID < run[j].ID
+		})
+		start = end
+	}
 }
 
 // sparklineInterval returns the interval used to align a sparkline series: the item's configured
