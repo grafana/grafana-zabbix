@@ -17,6 +17,7 @@ import (
 
 func TestQueryDataBackendQueryFlags(t *testing.T) {
 	const hostQuery = `{"group":{"filter":"/.*/"},"host":{"filter":"/.*/"},"options":{}}`
+	const serviceQuery = `{"itServiceFilter":"/.*/","slaFilter":"gold","slaProperty":"sla","slaInterval":"none","options":{}}`
 	tests := []struct {
 		name      string
 		queryType string
@@ -28,6 +29,8 @@ func TestQueryDataBackendQueryFlags(t *testing.T) {
 		{name: "problems, flag on", queryType: MODE_PROBLEMS, query: hostQuery, flag: flagBackendProblems, enabled: true},
 		{name: "triggers, flag off", queryType: MODE_TRIGGERS, query: hostQuery, flag: flagBackendTriggers, enabled: false},
 		{name: "triggers, flag on", queryType: MODE_TRIGGERS, query: hostQuery, flag: flagBackendTriggers, enabled: true},
+		{name: "services, flag off", queryType: MODE_ITSERVICE, query: serviceQuery, flag: flagBackendServices, enabled: false},
+		{name: "services, flag on", queryType: MODE_ITSERVICE, query: serviceQuery, flag: flagBackendServices, enabled: true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

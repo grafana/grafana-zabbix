@@ -29,6 +29,7 @@ var (
 const (
 	flagBackendProblems = "alexanderzobnin-zabbix-datasource.backend-problems"
 	flagBackendTriggers = "alexanderzobnin-zabbix-datasource.backend-triggers"
+	flagBackendServices = "alexanderzobnin-zabbix-datasource.backend-services"
 )
 
 type ZabbixDatasource struct {
@@ -208,6 +209,12 @@ func (ds *ZabbixDatasource) QueryData(ctx context.Context, req *backend.QueryDat
 				case MODE_TRIGGERS:
 					if ds.flagEnabled(queryCtx, flagBackendTriggers, false) {
 						frames, queryErr = zabbixDS.queryTriggers(queryCtx, q)
+					} else {
+						queryErr = backend.DownstreamError(ErrNonMetricQueryNotSupported)
+					}
+				case MODE_ITSERVICE:
+					if ds.flagEnabled(queryCtx, flagBackendServices, false) {
+						frames, queryErr = zabbixDS.queryITServices(queryCtx, q)
 					} else {
 						queryErr = backend.DownstreamError(ErrNonMetricQueryNotSupported)
 					}
