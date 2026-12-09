@@ -218,7 +218,7 @@ These errors occur when credentials are invalid, missing, or don't have the requ
 **Symptoms:**
 
 - Queries fail with `Application error. No permissions to call "hostgroup.get".` or the same error for another API method.
-- **Save & test** might succeed, because the Zabbix user can log in, but the group, host, and item drop-downs are empty and panels show errors.
+- **Save & test** fails with the same error for `hostgroup.get`. It can succeed when the role allows `hostgroup.get` but not other methods, or when only users mapped by per-user authentication lack API access.
 - The problem starts after you install or upgrade to Zabbix 8.0, create a Zabbix user or role, or enable per-user authentication.
 
 **Possible causes and solutions:**

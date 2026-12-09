@@ -96,7 +96,7 @@ Use a Zabbix API token to authenticate. API tokens are available in Zabbix 5.4 a
 The plugin reads all data through the Zabbix API, so the Zabbix user that the data source authenticates as needs both data permissions and API access. For API token authentication, this is the user that owns the token.
 
 - **Data permissions:** The user must belong to a user group with read access to the host groups you want to query. Zabbix returns only the hosts, items, and problems that the user has permission to see.
-- **API access:** The user's role must have access to the Zabbix API enabled, and must allow the [API methods that the plugin calls](#zabbix-api-methods-used-by-the-plugin).
+- **API access:** The user's role must have access to the Zabbix API enabled, and must allow the methods in [Zabbix API methods used by the plugin](#zabbix-api-methods-used-by-the-plugin).
 
 ### Enable API access for the user role
 
@@ -105,7 +105,7 @@ Starting with Zabbix 8.0, access to the API is disabled by default:
 - On new Zabbix 8.0 installations, API access is disabled for the built-in **User role**, **Admin role**, and **Guest role**, and for every role you create. Only **Super admin role** has API access.
 - On installations upgraded to Zabbix 8.0, existing roles keep their API access settings, but API access is disabled for every role you create after the upgrade.
 
-A user with a role that doesn't have API access can still log in, so **Save & test** might succeed, but every query fails with a `No permissions to call "<method>"` error.
+A user with a role that doesn't have API access can still log in. **Save & test** and every query then fail with a `No permissions to call "<METHOD_NAME>"` error.
 
 To enable API access for a role:
 
@@ -134,7 +134,7 @@ If you restrict a role with an API allow list, add the methods for the features 
 | `item.get` | Items, item tags, and last values. | Yes |
 | `history.get` | History data for metric and text queries. | Yes |
 | `trend.get` | Trend data for long time ranges. | Yes, unless trends are disabled or read through Direct DB Connection |
-| `valuemap.get` | Value mappings for item values. | Yes |
+| `valuemap.get` | Value mappings for item values. | Only with **Use Zabbix value mapping**. If Zabbix denies it, values show without mappings. |
 | `usermacro.get` | User macros queries and macro expansion in item names. | Yes |
 | `application.get` | Applications in queries and template variables. | Only on Zabbix versions earlier than 5.4 |
 | `problem.get` | Problems queries and the Problems panel. | For problems |
