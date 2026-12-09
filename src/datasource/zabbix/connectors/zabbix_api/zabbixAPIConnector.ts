@@ -366,7 +366,7 @@ export class ZabbixAPIConnector {
       }
     }
 
-    return this.request('item.get', params).then(utils.expandItems);
+    return this.request('item.get', params).then(sortItemsByNameTieBreak).then(utils.expandItems);
   }
 
   getItemsByIDs(itemids) {
@@ -1218,4 +1218,50 @@ function getParamsKeyByVersion(
     default:
       return '';
   }
+}
+
+/**
+ * Compares Zabbix object IDs (decimal strings) numerically.
+ */
+function compareIDs(a: string, b: string): number {
+  const idA = String(a ?? '');
+  const idB = String(b ?? '');
+  if (idA.length !== idB.length) {
+    return idA.length - idB.length;
+  }
+  return idA < idB ? -1 : idA > idB ? 1 : 0;
+}
+
+/**
+ * Makes the order of items that share a name deterministic.
+ * The items are expected to be sorted by name already (item.get with sortfield "name"), and that order is kept
+ * as is, so the name collation stays the one of the Zabbix database. Zabbix before 8.0 returned items with equal
+ * names in itemid order, but Zabbix 8.0 returns them in arbitrary order, so each run of equal names is ordered
+ * by host name, then by itemid.
+ */
+export function sortItemsByNameTieBreak<T extends { itemid: string; name: string; hosts?: Array<{ name: string }> }>(
+  items: T[]
+): T[] {
+  if (!Array.isArray(items)) {
+    return items;
+  }
+  const compare = (a: T, b: T) => {
+    const hostA = a.hosts?.[0]?.name ?? '';
+    const hostB = b.hosts?.[0]?.name ?? '';
+    if (hostA !== hostB) {
+      return hostA < hostB ? -1 : 1;
+    }
+    return compareIDs(a.itemid, b.itemid);
+  };
+  return items
+    .reduce<T[][]>((runs, item) => {
+      const run = runs.at(-1);
+      if (run?.[0].name === item.name) {
+        run.push(item);
+      } else {
+        runs.push([item]);
+      }
+      return runs;
+    }, [])
+    .flatMap((run) => run.sort(compare));
 }
