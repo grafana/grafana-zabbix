@@ -26,6 +26,8 @@ func TestQueryDataBackendQueryFlags(t *testing.T) {
 	}{
 		{name: "problems, flag off", queryType: MODE_PROBLEMS, query: hostQuery, flag: flagBackendProblems, enabled: false},
 		{name: "problems, flag on", queryType: MODE_PROBLEMS, query: hostQuery, flag: flagBackendProblems, enabled: true},
+		{name: "triggers, flag off", queryType: MODE_TRIGGERS, query: hostQuery, flag: flagBackendTriggers, enabled: false},
+		{name: "triggers, flag on", queryType: MODE_TRIGGERS, query: hostQuery, flag: flagBackendTriggers, enabled: true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
