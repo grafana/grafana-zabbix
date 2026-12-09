@@ -21,7 +21,7 @@ import { ZabbixMetricsQuery } from './types/query';
 import * as utils from './utils';
 
 // Data plane contract type declarations, see
-// https://grafana.github.io/dataplane/contract/timeseries
+// https://grafana.com/developers/dataplane/timeseries
 // One time field and one value field per frame.
 export const TIME_SERIES_MULTI_META: QueryResultMeta = {
   type: DataFrameType.TimeSeriesMulti,
@@ -740,7 +740,7 @@ function handleTriggersResponse(
 
     const seriesName = `Count ${target.refId}`;
     if (dataplane) {
-      return new MutableDataFrame({
+      return createDataFrame({
         name: seriesName,
         refId: target.refId,
         meta: { ...TIME_SERIES_MULTI_META },
@@ -756,7 +756,6 @@ function handleTriggersResponse(
             values: [triggersCount],
           },
         ],
-        length: 1,
       });
     }
 

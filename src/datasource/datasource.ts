@@ -226,9 +226,23 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
   }
 
   // The metrics-dataplane flag is evaluated by the backend, which has the OpenFeature client.
+  // A failed or malformed lookup, such as a 403 from an older backend during a rollout, falls
+  // back to false, the backend's default, so it only keeps the previous frame format instead
+  // of failing every query in the panel.
   async isMetricsDataplaneEnabled(): Promise<boolean> {
-    const flags = await this.getResource('feature-flags');
-    return flags.result.metricsDataplane;
+    let response: { result?: { metricsDataplane?: unknown } };
+    try {
+      response = await this.getResource('feature-flags');
+    } catch (error) {
+      console.warn('Could not read the metrics-dataplane flag, using the previous frame format:', error);
+      return false;
+    }
+    const enabled = response?.result?.metricsDataplane;
+    if (typeof enabled !== 'boolean') {
+      console.warn('Unexpected feature-flags response, using the previous frame format:', response);
+      return false;
+    }
+    return enabled;
   }
 
   async dbConnectionQuery(request: DataQueryRequest<any>): Promise<DataQueryResponse> {

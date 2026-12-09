@@ -853,9 +853,14 @@ export function isMacrosDataFrame(data: DataFrame): boolean {
   return data.name === 'macros';
 }
 
-// Frames declare a data plane type only when the metrics-dataplane feature flag is on.
+// Frames declare a versioned data plane type only when the metrics-dataplane feature flag is on.
+// Multi-metric table sparkline frames declare timeseries-multi without a version and keep the
+// legacy handling. Grafana also treats a frame without a version as legacy.
 export function isDataplaneDataFrame(data: DataFrame): boolean {
-  return data.meta?.type === DataFrameType.TimeSeriesMulti || data.meta?.type === DataFrameType.TimeSeriesWide;
+  const isTimeSeries =
+    data.meta?.type === DataFrameType.TimeSeriesMulti || data.meta?.type === DataFrameType.TimeSeriesWide;
+  const version = data.meta?.typeVersion;
+  return isTimeSeries && version !== undefined && (version[0] > 0 || version[1] > 0);
 }
 
 export function nonTimeSeriesDataFrame(data: DataFrame): boolean {
