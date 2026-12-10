@@ -10,7 +10,6 @@ import {
   hasUserMacro,
   joinTriggersWithEvents,
   joinTriggersWithProblems,
-  toPreciseTimeMs,
 } from '../problemsHandler';
 import responseHandler, { handleMultiSLIResponse, handleServiceResponse, handleSLIResponse } from '../responseHandler';
 import { ProblemDTO, ZBXApp, ZBXHost, ZBXItem, ZBXItemTag, ZBXTrigger } from '../types';
@@ -688,22 +687,28 @@ export class Zabbix implements ZabbixConnector {
       needsUserMacros ? this.zabbixAPI.getGlobalMacros() : Promise.resolve([]),
     ]);
 
-    // Group and sort by (clock, ns): a trigger with "Multiple PROBLEM events" generation
-    // mode can fire several events within the same second, and history.get only guarantees
-    // ASC order on `clock`, so entries sharing a second need `ns` to land in the right order.
-    // Each record's time is computed once here, not again per problem in findLast below.
+    // Match on (clock, ns). A "Multiple PROBLEM events" trigger can open several problems
+    // in one second, and values Zabbix receives in one request can be 1 ns apart, so ns
+    // must be compared at full precision. clock and ns stay separate numbers because
+    // combined nanoseconds exceed Number.MAX_SAFE_INTEGER. history.get only orders by
+    // clock, so sort by both. Strings from the API are converted once here.
     const historyByItem = _.mapValues(_.groupBy(history, 'itemid'), (itemHistory) =>
       _.sortBy(
-        itemHistory.map((h) => ({ value: h.value, timeMs: toPreciseTimeMs(h.clock, h.ns) })),
-        'timeMs'
+        itemHistory.map((h) => ({ value: h.value, clock: Number(h.clock), ns: Number(h.ns ?? 0) })),
+        ['clock', 'ns']
       )
     );
 
     return problems.map((problem) => {
-      const problemTimeMs = toPreciseTimeMs(problem.timestamp, problem.ns);
+      const problemClock = Number(problem.timestamp);
+      const problemNs = Number(problem.ns ?? 0);
       const itemResolutions = (problem.items || []).map((item) => {
         const itemHistory = historyByItem[item.itemid] || [];
-        const atTime = _.findLast(itemHistory, (h) => h.timeMs <= problemTimeMs);
+        // A problem event has the same clock/ns as the value that triggered it, hence <=.
+        const atTime = _.findLast(
+          itemHistory,
+          (h) => h.clock < problemClock || (h.clock === problemClock && h.ns <= problemNs)
+        );
         return {
           originalLastvalue: item.lastvalue,
           historicalValue: atTime?.value,
