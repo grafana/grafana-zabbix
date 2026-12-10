@@ -5,6 +5,7 @@ import {
   filterTriggersPre,
   hasUserMacro,
   joinTriggersWithEvents,
+  joinTriggersWithProblems,
   setActionCapabilities,
   setMaintenanceStatus,
 } from './problemsHandler';
@@ -353,5 +354,25 @@ describe('joinTriggersWithEvents', () => {
 
     expect(result).toHaveLength(1);
     expect(result[0].suppression_data).toEqual(suppressionData);
+  });
+
+  it('carries ns so events in the same second can be matched to their own item value', () => {
+    const events: any[] = [{ eventid: '10', objectid: '1', clock: '1700000000', ns: '500000001' }];
+    const triggers: any = { 1: { description: 'High CPU load' } };
+
+    const result = joinTriggersWithEvents(events, triggers, {});
+
+    expect(result[0].ns).toBe('500000001');
+  });
+});
+
+describe('joinTriggersWithProblems', () => {
+  it('carries ns so problems in the same second can be matched to their own item value', () => {
+    const problems: any[] = [{ eventid: '10', objectid: '1', clock: '1700000000', ns: '500000001' }];
+    const triggers: any = { 1: { description: 'High CPU load' } };
+
+    const result = joinTriggersWithProblems(problems, triggers);
+
+    expect(result[0].ns).toBe('500000001');
   });
 });

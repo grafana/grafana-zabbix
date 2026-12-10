@@ -495,37 +495,31 @@ describe('Zabbix', () => {
       expect(result[1].items[0].lastvalue).toBe('Second test');
     });
 
-    it('gives each problem its own historical value when multiple problems land in the same second (Multiple PROBLEM events)', async () => {
-      // Trigger with "PROBLEM event generation mode = Multiple" can fire several events
-      // within the same second; clock (second resolution) alone can't tell them apart, so
-      // `ns` (nanoseconds within that second) must disambiguate both the problems and the
-      // matching history records.
-      // The trigger evaluates and opens each problem right after its value lands, so a
-      // problem's ns is just after the history record that caused it, within the same second.
-      const problems: any[] = [
-        makeProblem(1000, { ns: '160000000', items: [makeItem({ lastvalue: '6' })] }),
-        makeProblem(1000, { ns: '260000000', items: [makeItem({ lastvalue: '6' })] }),
-        makeProblem(1000, { ns: '360000000', items: [makeItem({ lastvalue: '6' })] }),
-      ];
+    // A problem event has the same clock/ns as the value that triggered it. Values Zabbix
+    // receives in one request are 1 ns apart (zabbix_sender -T, history.push without ns)
+    // or a few microseconds apart (one zabbix_sender -i batch), all within one millisecond.
+    it.each([
+      ['1 ns apart', ['500000000', '500000001', '500000002']],
+      ['5 us apart', ['500000000', '500005000', '500010000']],
+    ])('gives each problem its own historical value when values in one request are %s', async (_spacing, ns) => {
+      const problems: any[] = ns.map((n) => makeProblem(1000, { ns: n, items: [makeItem({ lastvalue: '6' })] }));
       zabbix.zabbixAPI.getHistory = jest.fn().mockResolvedValue([
-        { itemid: '601', clock: '1000', ns: '150000000', value: '9' },
-        { itemid: '601', clock: '1000', ns: '250000000', value: '2' },
-        { itemid: '601', clock: '1000', ns: '350000000', value: '6' },
+        { itemid: '601', clock: '1000', ns: ns[0], value: '9' },
+        { itemid: '601', clock: '1000', ns: ns[1], value: '2' },
+        { itemid: '601', clock: '1000', ns: ns[2], value: '6' },
       ]);
 
       const result = await (zabbix as any).enrichProblemsWithItemHistory(problems);
 
-      expect(result[0].items[0].lastvalue).toBe('9');
-      expect(result[1].items[0].lastvalue).toBe('2');
-      expect(result[2].items[0].lastvalue).toBe('6');
+      expect(result.map((r: any) => r.items[0].lastvalue)).toEqual(['9', '2', '6']);
     });
 
     it('sorts history records by (clock, ns) before matching, even if the API returns them out of ns order', async () => {
       const problems: any[] = [makeProblem(1000, { ns: '250000000', items: [makeItem({ lastvalue: '6' })] })];
-      // Same clock second, returned out of ns order.
+      // Both records are at or before the problem, returned out of ns order.
       zabbix.zabbixAPI.getHistory = jest.fn().mockResolvedValue([
-        { itemid: '601', clock: '1000', ns: '350000000', value: 'too new' },
-        { itemid: '601', clock: '1000', ns: '150000000', value: 'correct' },
+        { itemid: '601', clock: '1000', ns: '200000000', value: 'correct' },
+        { itemid: '601', clock: '1000', ns: '100000000', value: 'older' },
       ]);
 
       const result = await (zabbix as any).enrichProblemsWithItemHistory(problems);
@@ -566,25 +560,25 @@ describe('Zabbix', () => {
     it('expands {ITEM.VALUE} per problem in Description, matching the support escalation repro (traps 9, 2, 6 in the same second)', async () => {
       const problems: any[] = [
         makeProblem(1000, {
-          ns: '160000000',
+          ns: '500000000',
           comments: 'Value received: {ITEM.VALUE} / Last value received: {ITEM.LASTVALUE}',
           items: [makeItem({ lastvalue: '6' })],
         }),
         makeProblem(1000, {
-          ns: '260000000',
+          ns: '500000001',
           comments: 'Value received: {ITEM.VALUE} / Last value received: {ITEM.LASTVALUE}',
           items: [makeItem({ lastvalue: '6' })],
         }),
         makeProblem(1000, {
-          ns: '360000000',
+          ns: '500000002',
           comments: 'Value received: {ITEM.VALUE} / Last value received: {ITEM.LASTVALUE}',
           items: [makeItem({ lastvalue: '6' })],
         }),
       ];
       zabbix.zabbixAPI.getHistory = jest.fn().mockResolvedValue([
-        { itemid: '601', clock: '1000', ns: '150000000', value: '9' },
-        { itemid: '601', clock: '1000', ns: '250000000', value: '2' },
-        { itemid: '601', clock: '1000', ns: '350000000', value: '6' },
+        { itemid: '601', clock: '1000', ns: '500000000', value: '9' },
+        { itemid: '601', clock: '1000', ns: '500000001', value: '2' },
+        { itemid: '601', clock: '1000', ns: '500000002', value: '6' },
       ]);
 
       const result = await (zabbix as any).enrichProblemsWithItemHistory(problems);
