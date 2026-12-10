@@ -56,10 +56,11 @@ Add a new `tests/fixtures/*.sql` file rather than editing `seed.sql`, so unrelat
 features don't collide on the same rows. Follow the existing files
 (`description-macros.sql`, `multiple-problem-events.sql`) as templates:
 
-- Pick a fresh, fixed id block (the convention is `9_000_0xx`, one block per
-  fixture — `9000001` for `seed.sql`, `9000101` for `description-macros.sql`,
-  `9000201` for `multiple-problem-events.sql`) so fixtures can't collide on ids
-  regardless of load order.
+- Pick a free, fixed id block (one `9_000_N0x` block per fixture: `9_000_00x` for
+  `seed.sql`, `9_000_10x` for `description-macros.sql`, `9_000_20x` for
+  `host-tag.sql`, `9_000_3xx` for `multimetric-table.sql`, `9_000_40x` for
+  `multiple-problem-events.sql`). A fixture that reuses another's ids gets its rows
+  skipped silently by `ON CONFLICT DO NOTHING`, depending on load order.
 - Wrap inserts in `ON CONFLICT DO NOTHING` keyed on those fixed ids, so re-running
   `docker compose up` against an existing DB volume doesn't fail or duplicate rows.
 - Problem/event clocks are commonly computed as `EXTRACT(EPOCH FROM now())::int - N`
