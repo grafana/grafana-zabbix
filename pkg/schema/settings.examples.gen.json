@@ -1,0 +1,86 @@
+{
+  "examples": {
+    "api-token-direct-db": {
+      "summary": "Zabbix with API token and Direct DB Connection",
+      "description": "Authenticates with a Zabbix 5.4+ API token and queries history/trends directly from an existing PostgreSQL data source.",
+      "value": {
+        "metadata": {
+          "name": "zabbix-direct-db"
+        },
+        "secure": {
+          "apiToken": {
+            "create": "your-zabbix-api-token"
+          }
+        },
+        "spec": {
+          "jsonData": {
+            "authType": "token",
+            "dbConnectionDatasourceUID": "zabbix-postgres-uid",
+            "dbConnectionEnable": true,
+            "queryTimeout": 60,
+            "severityOverrides": [
+              {
+                "color": "rgb(220, 40, 40)",
+                "name": "Critical",
+                "priority": 4
+              }
+            ],
+            "trends": true
+          },
+          "url": "https://zabbix.example.com/api_jsonrpc.php"
+        }
+      }
+    },
+    "per-user-auth": {
+      "summary": "Zabbix with per-user authentication",
+      "description": "Maps each signed-in Grafana user to a Zabbix user by username while excluding admin.",
+      "value": {
+        "metadata": {
+          "name": "zabbix-rbac"
+        },
+        "secure": {
+          "apiToken": {
+            "create": "your-zabbix-admin-api-token"
+          }
+        },
+        "spec": {
+          "jsonData": {
+            "authType": "token",
+            "perUserAuth": true,
+            "perUserAuthExcludeUsers": [
+              "admin"
+            ],
+            "perUserAuthField": "username"
+          },
+          "url": "https://zabbix.example.com/api_jsonrpc.php"
+        }
+      }
+    },
+    "user-login": {
+      "summary": "Zabbix with username and password authentication",
+      "description": "Connects to a Zabbix JSON-RPC API endpoint using Zabbix user credentials with trends enabled.",
+      "value": {
+        "metadata": {
+          "name": "zabbix-prod"
+        },
+        "secure": {
+          "password": {
+            "create": "your-zabbix-password"
+          }
+        },
+        "spec": {
+          "jsonData": {
+            "authType": "userLogin",
+            "cacheTTL": "1h",
+            "timeout": 30,
+            "trends": true,
+            "trendsFrom": "7d",
+            "trendsRange": "4d",
+            "username": "grafana-reader"
+          },
+          "url": "https://zabbix.example.com/api_jsonrpc.php"
+        }
+      }
+    }
+  }
+}
