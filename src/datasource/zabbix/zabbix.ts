@@ -691,15 +691,19 @@ export class Zabbix implements ZabbixConnector {
     // Group and sort by (clock, ns): a trigger with "Multiple PROBLEM events" generation
     // mode can fire several events within the same second, and history.get only guarantees
     // ASC order on `clock`, so entries sharing a second need `ns` to land in the right order.
+    // Each record's time is computed once here, not again per problem in findLast below.
     const historyByItem = _.mapValues(_.groupBy(history, 'itemid'), (itemHistory) =>
-      _.sortBy(itemHistory, (h) => toPreciseTimeMs(h.clock, h.ns))
+      _.sortBy(
+        itemHistory.map((h) => ({ value: h.value, timeMs: toPreciseTimeMs(h.clock, h.ns) })),
+        'timeMs'
+      )
     );
 
     return problems.map((problem) => {
       const problemTimeMs = toPreciseTimeMs(problem.timestamp, problem.ns);
       const itemResolutions = (problem.items || []).map((item) => {
         const itemHistory = historyByItem[item.itemid] || [];
-        const atTime = _.findLast(itemHistory, (h) => toPreciseTimeMs(h.clock, h.ns) <= problemTimeMs);
+        const atTime = _.findLast(itemHistory, (h) => h.timeMs <= problemTimeMs);
         return {
           originalLastvalue: item.lastvalue,
           historicalValue: atTime?.value,
