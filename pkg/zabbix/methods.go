@@ -2,6 +2,7 @@ package zabbix
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -130,7 +131,7 @@ func (ds *Zabbix) GetItems(
 		return nil, err
 	}
 
-	return filterItemsByQuery(allItems, itemFilter)
+	return filterItemsByQuery(ctx, allItems, itemFilter)
 }
 
 func (ds *Zabbix) GetItemsBefore54(
@@ -176,10 +177,10 @@ func (ds *Zabbix) GetItemsBefore54(
 		return nil, err
 	}
 
-	return filterItemsByQuery(allItems, itemFilter)
+	return filterItemsByQuery(ctx, allItems, itemFilter)
 }
 
-func filterItemsByQuery(items []*Item, filter string) ([]*Item, error) {
+func filterItemsByQuery(ctx context.Context, items []*Item, filter string) ([]*Item, error) {
 	re, err := parseFilter(filter)
 	if err != nil {
 		return nil, err
@@ -187,6 +188,9 @@ func filterItemsByQuery(items []*Item, filter string) ([]*Item, error) {
 
 	filteredItems := make([]*Item, 0)
 	for _, i := range items {
+		if err := ctx.Err(); err != nil {
+			return nil, fmt.Errorf("filter items: %w", err)
+		}
 		name := i.Name
 		if re != nil {
 			match, err := re.MatchString(name)
@@ -222,10 +226,10 @@ func (ds *Zabbix) GetApps(ctx context.Context, groupFilter string, hostFilter st
 		return nil, err
 	}
 
-	return filterAppsByQuery(allApps, appFilter)
+	return filterAppsByQuery(ctx, allApps, appFilter)
 }
 
-func filterAppsByQuery(items []Application, filter string) ([]Application, error) {
+func filterAppsByQuery(ctx context.Context, items []Application, filter string) ([]Application, error) {
 	re, err := parseFilter(filter)
 	if err != nil {
 		return nil, err
@@ -233,6 +237,9 @@ func filterAppsByQuery(items []Application, filter string) ([]Application, error
 
 	filteredItems := make([]Application, 0)
 	for _, i := range items {
+		if err := ctx.Err(); err != nil {
+			return nil, fmt.Errorf("filter applications: %w", err)
+		}
 		name := i.Name
 		if re != nil {
 			match, err := re.MatchString(name)
@@ -285,10 +292,10 @@ func (ds *Zabbix) GetItemTags(ctx context.Context, groupFilter string, hostFilte
 		allTags = append(allTags, t)
 	}
 
-	return filterTags(allTags, tagFilter)
+	return filterTags(ctx, allTags, tagFilter)
 }
 
-func filterTags(items []Tag, filter string) ([]Tag, error) {
+func filterTags(ctx context.Context, items []Tag, filter string) ([]Tag, error) {
 	re, err := parseFilter(filter)
 	if err != nil {
 		return nil, err
@@ -296,6 +303,9 @@ func filterTags(items []Tag, filter string) ([]Tag, error) {
 
 	filteredItems := make([]Tag, 0)
 	for _, i := range items {
+		if err := ctx.Err(); err != nil {
+			return nil, fmt.Errorf("filter item tags: %w", err)
+		}
 		tagStr := itemTagToString(i)
 		if re != nil {
 			match, err := re.MatchString(tagStr)
@@ -328,10 +338,10 @@ func (ds *Zabbix) GetHosts(ctx context.Context, groupFilter string, hostFilter s
 		return nil, err
 	}
 
-	return filterHostsByQuery(allHosts, hostFilter)
+	return filterHostsByQuery(ctx, allHosts, hostFilter)
 }
 
-func filterHostsByQuery(items []Host, filter string) ([]Host, error) {
+func filterHostsByQuery(ctx context.Context, items []Host, filter string) ([]Host, error) {
 	re, err := parseFilter(filter)
 	if err != nil {
 		return nil, err
@@ -339,6 +349,9 @@ func filterHostsByQuery(items []Host, filter string) ([]Host, error) {
 
 	filteredItems := make([]Host, 0)
 	for _, i := range items {
+		if err := ctx.Err(); err != nil {
+			return nil, fmt.Errorf("filter hosts: %w", err)
+		}
 		name := i.Name
 		if re != nil {
 			match, err := re.MatchString(name)
@@ -363,10 +376,10 @@ func (ds *Zabbix) GetGroups(ctx context.Context, groupFilter string) ([]Group, e
 		return nil, err
 	}
 
-	return filterGroupsByQuery(allGroups, groupFilter)
+	return filterGroupsByQuery(ctx, allGroups, groupFilter)
 }
 
-func filterGroupsByQuery(items []Group, filter string) ([]Group, error) {
+func filterGroupsByQuery(ctx context.Context, items []Group, filter string) ([]Group, error) {
 	re, err := parseFilter(filter)
 	if err != nil {
 		return nil, err
@@ -374,6 +387,9 @@ func filterGroupsByQuery(items []Group, filter string) ([]Group, error) {
 
 	filteredItems := make([]Group, 0)
 	for _, i := range items {
+		if err := ctx.Err(); err != nil {
+			return nil, fmt.Errorf("filter host groups: %w", err)
+		}
 		name := i.Name
 		if re != nil {
 			match, err := re.MatchString(name)
