@@ -3,9 +3,10 @@
 -- the same second. Each problem's Description macro must resolve to the item
 -- value that generated THAT problem, not the trigger's single most recent value.
 --
--- Three trapper values land in the same clock second (9, 2, 6), each followed
--- shortly after (still within that second) by the problem/event it generated.
--- `ns` is what disambiguates them, since `clock` alone is identical for all three.
+-- Three trapper values land in the same clock second (9, 2, 6), 1 ns apart, as
+-- when Zabbix receives them in one request (zabbix_sender -T, history.push).
+-- Each problem/event has the same clock and ns as the value that generated it.
+-- `ns` at full precision is what disambiguates them.
 --
 -- Self-contained and independent of seed.sql / description-macros.sql: its own
 -- host group, host, item and trigger, in a separate 9_000_40x id range.
@@ -53,27 +54,26 @@ INSERT INTO functions (functionid, itemid, triggerid, name, parameter) VALUES
   (9000401, 9000401, 9000401, 'last', '$')
 ON CONFLICT DO NOTHING;
 
--- Three trapper values landing in the same second, each a bit later than the last.
+-- Three trapper values in the same second, 1 ns apart.
 INSERT INTO history_uint (itemid, clock, value, ns) VALUES
-  (9000401, EXTRACT(EPOCH FROM now())::int - 300, 9, 100000000),
-  (9000401, EXTRACT(EPOCH FROM now())::int - 300, 2, 250000000),
-  (9000401, EXTRACT(EPOCH FROM now())::int - 300, 6, 400000000)
+  (9000401, EXTRACT(EPOCH FROM now())::int - 300, 9, 500000000),
+  (9000401, EXTRACT(EPOCH FROM now())::int - 300, 2, 500000001),
+  (9000401, EXTRACT(EPOCH FROM now())::int - 300, 6, 500000002)
 ON CONFLICT DO NOTHING;
 
 -- Three OPEN problems from the same trigger (source/object 0 = trigger, value 1 =
--- PROBLEM), one per trapper value above. Each event's ns lands shortly after the
--- history record that generated it, still within the same clock second.
+-- PROBLEM), one per trapper value above, with the same clock/ns as that value.
 INSERT INTO events (eventid, source, object, objectid, clock, value, acknowledged, ns, name, severity) VALUES
-  (9000401, 0, 0, 9000401, EXTRACT(EPOCH FROM now())::int - 300, 1, 0, 150000000, 'E2E multi-event trigger', 4),
-  (9000402, 0, 0, 9000401, EXTRACT(EPOCH FROM now())::int - 300, 1, 0, 300000000, 'E2E multi-event trigger', 4),
-  (9000403, 0, 0, 9000401, EXTRACT(EPOCH FROM now())::int - 300, 1, 0, 450000000, 'E2E multi-event trigger', 4)
+  (9000401, 0, 0, 9000401, EXTRACT(EPOCH FROM now())::int - 300, 1, 0, 500000000, 'E2E multi-event trigger', 4),
+  (9000402, 0, 0, 9000401, EXTRACT(EPOCH FROM now())::int - 300, 1, 0, 500000001, 'E2E multi-event trigger', 4),
+  (9000403, 0, 0, 9000401, EXTRACT(EPOCH FROM now())::int - 300, 1, 0, 500000002, 'E2E multi-event trigger', 4)
 ON CONFLICT DO NOTHING;
 
 -- r_eventid NULL => still open
 INSERT INTO problem (eventid, source, object, objectid, clock, ns, r_eventid, r_clock, r_ns, name, acknowledged, severity) VALUES
-  (9000401, 0, 0, 9000401, EXTRACT(EPOCH FROM now())::int - 300, 150000000, NULL, 0, 0, 'E2E multi-event trigger', 0, 4),
-  (9000402, 0, 0, 9000401, EXTRACT(EPOCH FROM now())::int - 300, 300000000, NULL, 0, 0, 'E2E multi-event trigger', 0, 4),
-  (9000403, 0, 0, 9000401, EXTRACT(EPOCH FROM now())::int - 300, 450000000, NULL, 0, 0, 'E2E multi-event trigger', 0, 4)
+  (9000401, 0, 0, 9000401, EXTRACT(EPOCH FROM now())::int - 300, 500000000, NULL, 0, 0, 'E2E multi-event trigger', 0, 4),
+  (9000402, 0, 0, 9000401, EXTRACT(EPOCH FROM now())::int - 300, 500000001, NULL, 0, 0, 'E2E multi-event trigger', 0, 4),
+  (9000403, 0, 0, 9000401, EXTRACT(EPOCH FROM now())::int - 300, 500000002, NULL, 0, 0, 'E2E multi-event trigger', 0, 4)
 ON CONFLICT DO NOTHING;
 
 COMMIT;
