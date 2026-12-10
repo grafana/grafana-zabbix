@@ -57,13 +57,25 @@ describe('Zabbix API connector', () => {
       expect(zabbixAPIConnector.request).toHaveBeenCalledWith('proxy.get', { output: ['proxyid', 'name'] });
     });
 
-    it('should send the host parameter when version is less than 7.0.0', () => {
+    it('should send the host parameter when version is less than 7.0.0', async () => {
       const zabbixAPIConnector = new ZabbixAPIConnector('admin', true, resourceClient);
       zabbixAPIConnector.version = '6.0.0';
       zabbixAPIConnector.request = jest.fn();
 
-      zabbixAPIConnector.getProxies();
+      await zabbixAPIConnector.getProxies();
       expect(zabbixAPIConnector.request).toHaveBeenCalledWith('proxy.get', { output: ['proxyid', 'host'] });
+    });
+
+    it('should wait for the version before it builds the params', async () => {
+      const zabbixAPIConnector = new ZabbixAPIConnector('admin', true, resourceClient);
+      zabbixAPIConnector.request = jest.fn();
+      jest.spyOn(zabbixAPIConnector, 'initVersion').mockImplementation(async () => {
+        zabbixAPIConnector.version = '7.0.0';
+        return '7.0.0';
+      });
+
+      await zabbixAPIConnector.getProxies();
+      expect(zabbixAPIConnector.request).toHaveBeenCalledWith('proxy.get', { output: ['proxyid', 'name'] });
     });
 
     it('should send the with_hosts parameter when version is 7.0+', () => {
