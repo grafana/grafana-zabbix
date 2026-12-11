@@ -4,6 +4,8 @@
       "summary": "Zabbix with API token and Direct DB Connection",
       "description": "Authenticates with a Zabbix 5.4+ API token and queries history/trends directly from an existing PostgreSQL data source.",
       "value": {
+        "apiVersion": "datasource.grafana.app/v0alpha1",
+        "kind": "DataSource",
         "metadata": {
           "name": "zabbix-direct-db"
         },
@@ -35,6 +37,8 @@
       "summary": "Zabbix with per-user authentication",
       "description": "Maps each signed-in Grafana user to a Zabbix user by username while excluding admin.",
       "value": {
+        "apiVersion": "datasource.grafana.app/v0alpha1",
+        "kind": "DataSource",
         "metadata": {
           "name": "zabbix-rbac"
         },
@@ -60,6 +64,8 @@
       "summary": "Zabbix with username and password authentication",
       "description": "Connects to a Zabbix JSON-RPC API endpoint using Zabbix user credentials with trends enabled.",
       "value": {
+        "apiVersion": "datasource.grafana.app/v0alpha1",
+        "kind": "DataSource",
         "metadata": {
           "name": "zabbix-prod"
         },

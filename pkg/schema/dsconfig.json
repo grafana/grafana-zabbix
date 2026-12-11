@@ -112,7 +112,7 @@
       "id": "zabbix.cacheTTL",
       "key": "cacheTTL",
       "label": "Cache TTL",
-      "description": "How long the plugin caches Zabbix metric names and metadata in memory. Use a positive whole number followed by a single unit from s, m, h, d, w, M, or y (for example, 30s, 15m, 1h). Defaults to 1h.",
+      "description": "How long the plugin caches Zabbix metric names and metadata in memory. Backend accepts date units (d, w, M, y) or Go duration strings (including ms, us, ns, and decimals like 1.5h); for frontend compatibility, prefer a positive whole number with a single unit from s, m, h, d, w, M, or y (for example, 30s, 15m, 1h). Defaults to 1h.",
       "valueType": "string",
       "target": "jsonData",
       "defaultValue": "1h",
@@ -150,7 +150,7 @@
       "id": "trends.from",
       "key": "trendsFrom",
       "label": "After",
-      "description": "Time age after which trends are queried instead of history. Set this to your Zabbix history storage period (for example, 7d or 30d). Use a positive whole number followed by a single unit from s, m, h, d, w, M, or y (for example, 24h, 7d). Defaults to 7d.",
+      "description": "Time age after which trends are queried instead of history. Set this to your Zabbix history storage period (for example, 7d or 30d). Backend accepts date units (d, w, M, y) or Go duration strings (including ms, us, ns, and decimals like 1.5h); for frontend compatibility, prefer a positive whole number with a single unit from s, m, h, d, w, M, or y (for example, 24h, 7d). Defaults to 7d.",
       "valueType": "string",
       "target": "jsonData",
       "defaultValue": "7d",
@@ -164,7 +164,7 @@
       "id": "trends.range",
       "key": "trendsRange",
       "label": "Range",
-      "description": "Time range width above which trends are queried instead of history (recommended 4d to 7d to prevent loading large amounts of history data). Use a positive whole number followed by a single unit from s, m, h, d, w, M, or y (for example, 96h, 4d). Defaults to 4d.",
+      "description": "Time range width above which trends are queried instead of history (recommended 4d to 7d to prevent loading large amounts of history data). Backend accepts date units (d, w, M, y) or Go duration strings (including ms, us, ns, and decimals like 1.5h); for frontend compatibility, prefer a positive whole number with a single unit from s, m, h, d, w, M, or y (for example, 96h, 4d). Defaults to 4d.",
       "valueType": "string",
       "target": "jsonData",
       "defaultValue": "4d",
@@ -182,6 +182,7 @@
       "valueType": "boolean",
       "target": "jsonData",
       "defaultValue": false,
+      "tags": ["frontend-only"],
       "ui": {
         "component": "switch"
       }
@@ -195,6 +196,7 @@
       "target": "jsonData",
       "dependsOn": "dbConnection.enable == true",
       "requiredWhen": "dbConnection.enable == true && dbConnection.datasourceName == ''",
+      "tags": ["frontend-only"],
       "ui": {
         "component": "input",
         "placeholder": "zabbix-postgres-uid"
@@ -208,6 +210,7 @@
       "valueType": "string",
       "target": "jsonData",
       "dependsOn": "dbConnection.enable == true",
+      "tags": ["frontend-only"],
       "ui": {
         "component": "input",
         "placeholder": "MySQL Zabbix"
@@ -221,6 +224,7 @@
       "valueType": "string",
       "target": "jsonData",
       "dependsOn": "dbConnection.enable == true",
+      "tags": ["frontend-only"],
       "ui": {
         "component": "input",
         "placeholder": "Retention policy name"
@@ -233,6 +237,7 @@
       "description": "Global overrides for problem severity display names and colors used by Problems panels querying this data source. Entries only need to set the fields they override; unset fields keep plugin defaults, and panels with their own custom name or color keep them.",
       "valueType": "array",
       "target": "jsonData",
+      "tags": ["frontend-only"],
       "item": {
         "valueType": "object",
         "fields": [

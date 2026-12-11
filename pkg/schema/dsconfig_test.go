@@ -75,6 +75,8 @@ func TestPlugin(t *testing.T) {
 						Summary:     "Zabbix with username and password authentication",
 						Description: "Connects to a Zabbix JSON-RPC API endpoint using Zabbix user credentials with trends enabled.",
 						Value: map[string]any{
+							"apiVersion": "datasource.grafana.app/v0alpha1",
+							"kind":       "DataSource",
 							"metadata": map[string]any{
 								"name": "zabbix-prod",
 							},
@@ -103,6 +105,8 @@ func TestPlugin(t *testing.T) {
 						Summary:     "Zabbix with API token and Direct DB Connection",
 						Description: "Authenticates with a Zabbix 5.4+ API token and queries history/trends directly from an existing PostgreSQL data source.",
 						Value: map[string]any{
+							"apiVersion": "datasource.grafana.app/v0alpha1",
+							"kind":       "DataSource",
 							"metadata": map[string]any{
 								"name": "zabbix-direct-db",
 							},
@@ -136,6 +140,8 @@ func TestPlugin(t *testing.T) {
 						Summary:     "Zabbix with per-user authentication",
 						Description: "Maps each signed-in Grafana user to a Zabbix user by username while excluding admin.",
 						Value: map[string]any{
+							"apiVersion": "datasource.grafana.app/v0alpha1",
+							"kind":       "DataSource",
 							"metadata": map[string]any{
 								"name": "zabbix-rbac",
 							},

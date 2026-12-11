@@ -39,7 +39,7 @@
               ]
             },
             "cacheTTL": {
-              "description": "How long the plugin caches Zabbix metric names and metadata in memory. Use a positive whole number followed by a single unit from s, m, h, d, w, M, or y (for example, 30s, 15m, 1h). Defaults to 1h.",
+              "description": "How long the plugin caches Zabbix metric names and metadata in memory. Backend accepts date units (d, w, M, y) or Go duration strings (including ms, us, ns, and decimals like 1.5h); for frontend compatibility, prefer a positive whole number with a single unit from s, m, h, d, w, M, or y (for example, 30s, 15m, 1h). Defaults to 1h.",
               "type": "string",
               "default": "1h"
             },
@@ -206,13 +206,13 @@
               "default": false
             },
             "trendsFrom": {
-              "description": "Time age after which trends are queried instead of history. Set this to your Zabbix history storage period (for example, 7d or 30d). Use a positive whole number followed by a single unit from s, m, h, d, w, M, or y (for example, 24h, 7d). Defaults to 7d.",
+              "description": "Time age after which trends are queried instead of history. Set this to your Zabbix history storage period (for example, 7d or 30d). Backend accepts date units (d, w, M, y) or Go duration strings (including ms, us, ns, and decimals like 1.5h); for frontend compatibility, prefer a positive whole number with a single unit from s, m, h, d, w, M, or y (for example, 24h, 7d). Defaults to 7d.",
               "type": "string",
               "default": "7d",
               "x-dsconfig-depends-on": "trends.enabled == true"
             },
             "trendsRange": {
-              "description": "Time range width above which trends are queried instead of history (recommended 4d to 7d to prevent loading large amounts of history data). Use a positive whole number followed by a single unit from s, m, h, d, w, M, or y (for example, 96h, 4d). Defaults to 4d.",
+              "description": "Time range width above which trends are queried instead of history (recommended 4d to 7d to prevent loading large amounts of history data). Backend accepts date units (d, w, M, y) or Go duration strings (including ms, us, ns, and decimals like 1.5h); for frontend compatibility, prefer a positive whole number with a single unit from s, m, h, d, w, M, or y (for example, 96h, 4d). Defaults to 4d.",
               "type": "string",
               "default": "4d",
               "x-dsconfig-depends-on": "trends.enabled == true"
@@ -268,6 +268,8 @@
         "summary": "Zabbix with API token and Direct DB Connection",
         "description": "Authenticates with a Zabbix 5.4+ API token and queries history/trends directly from an existing PostgreSQL data source.",
         "value": {
+          "apiVersion": "datasource.grafana.app/v0alpha1",
+          "kind": "DataSource",
           "metadata": {
             "name": "zabbix-direct-db"
           },
@@ -299,6 +301,8 @@
         "summary": "Zabbix with per-user authentication",
         "description": "Maps each signed-in Grafana user to a Zabbix user by username while excluding admin.",
         "value": {
+          "apiVersion": "datasource.grafana.app/v0alpha1",
+          "kind": "DataSource",
           "metadata": {
             "name": "zabbix-rbac"
           },
@@ -324,6 +328,8 @@
         "summary": "Zabbix with username and password authentication",
         "description": "Connects to a Zabbix JSON-RPC API endpoint using Zabbix user credentials with trends enabled.",
         "value": {
+          "apiVersion": "datasource.grafana.app/v0alpha1",
+          "kind": "DataSource",
           "metadata": {
             "name": "zabbix-prod"
           },
