@@ -10,7 +10,7 @@ godebug tlsmlkem=0
 
 require (
 	github.com/bitly/go-simplejson v0.5.1
-	github.com/dlclark/regexp2 v1.12.0
+	github.com/dlclark/regexp2/v2 v2.14.0
 	github.com/grafana/dsconfig/schema v0.0.14
 	github.com/grafana/grafana-plugin-sdk-go v0.302.0
 	github.com/open-feature/go-sdk v1.20.0
