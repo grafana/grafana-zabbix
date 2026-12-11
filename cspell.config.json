@@ -73,6 +73,7 @@
     "mydomain",
     "noexec",
     "npmPreapprovedPackages",
+    "ofrep",
     "opdata",
     "percpu",
     "psql",

@@ -3,12 +3,14 @@ import {
   DataFrame,
   dataFrameFromJSON,
   DataFrameJSON,
+  DataFrameType,
   DataQueryResponse,
   Field,
   FieldType,
   getTimeField,
   MutableDataFrame,
   MutableField,
+  QueryResultMeta,
   TIME_SERIES_TIME_FIELD_NAME,
   TIME_SERIES_VALUE_FIELD_NAME,
 } from '@grafana/data';
@@ -17,6 +19,20 @@ import * as c from './constants';
 import { ZBXGroup, ZBXTrigger } from './types';
 import { ZabbixMetricsQuery } from './types/query';
 import * as utils from './utils';
+
+// Data plane contract type declarations, see
+// https://grafana.com/developers/dataplane/timeseries
+// One time field and one value field per frame.
+export const TIME_SERIES_MULTI_META: QueryResultMeta = {
+  type: DataFrameType.TimeSeriesMulti,
+  typeVersion: [0, 1],
+};
+
+// One shared time field and a value field per series.
+export const TIME_SERIES_WIDE_META: QueryResultMeta = {
+  type: DataFrameType.TimeSeriesWide,
+  typeVersion: [0, 1],
+};
 
 /**
  * Convert Zabbix API history.get response to Grafana format
@@ -306,6 +322,11 @@ export function itServiceResponseToTimeSeries(response: any, interval) {
 
 export function isConvertibleToWide(data: DataFrame[]): boolean {
   if (!data || data.length < 2) {
+    return false;
+  }
+
+  // Data plane frames already declare their format and are returned as they are.
+  if (data.some(utils.isDataplaneDataFrame)) {
     return false;
   }
 
@@ -701,7 +722,13 @@ export function handleSLAResponse(itservice, slaProperty, slaObject) {
   }
 }
 
-function handleTriggersResponse(triggers: ZBXTrigger[], groups: ZBXGroup[], timeRange: number[], target) {
+function handleTriggersResponse(
+  triggers: ZBXTrigger[],
+  groups: ZBXGroup[],
+  timeRange: number[],
+  target,
+  dataplane: boolean
+) {
   if (!_.isArray(triggers)) {
     // Handling count mode
     let triggersCount = null;
@@ -711,8 +738,29 @@ function handleTriggersResponse(triggers: ZBXTrigger[], groups: ZBXGroup[], time
       console.log('Error when handling triggers count: ', err);
     }
 
+    const seriesName = `Count ${target.refId}`;
+    if (dataplane) {
+      return createDataFrame({
+        name: seriesName,
+        refId: target.refId,
+        meta: { ...TIME_SERIES_MULTI_META },
+        fields: [
+          { name: TIME_SERIES_TIME_FIELD_NAME, type: FieldType.time, values: [timeRange[1] * 1000] },
+          {
+            // The data plane contract reads the series name from the value field name.
+            // displayNameFromDS keeps the displayed name identical to what the frame name
+            // resolves to without the flag.
+            name: seriesName,
+            type: FieldType.number,
+            config: { displayNameFromDS: seriesName },
+            values: [triggersCount],
+          },
+        ],
+      });
+    }
+
     const frame = new MutableDataFrame({
-      name: `Count ${target.refId}`,
+      name: seriesName,
       refId: target.refId,
       fields: [
         { name: TIME_SERIES_TIME_FIELD_NAME, type: FieldType.time, values: [timeRange[1] * 1000] },

@@ -5,6 +5,7 @@ import * as c from './constants';
 import { VariableQuery, VariableQueryTypes, ZBXItemTag } from './types';
 import {
   DataFrame,
+  DataFrameType,
   DataQueryRequest,
   FieldType,
   getValueFormats,
@@ -850,6 +851,16 @@ export function isProblemsDataFrame(data: DataFrame): boolean {
 
 export function isMacrosDataFrame(data: DataFrame): boolean {
   return data.name === 'macros';
+}
+
+// Frames declare a versioned data plane type only when the metrics-dataplane feature flag is on.
+// Multi-metric table sparkline frames declare timeseries-multi without a version and keep the
+// legacy handling. Grafana also treats a frame without a version as legacy.
+export function isDataplaneDataFrame(data: DataFrame): boolean {
+  const isTimeSeries =
+    data.meta?.type === DataFrameType.TimeSeriesMulti || data.meta?.type === DataFrameType.TimeSeriesWide;
+  const version = data.meta?.typeVersion;
+  return isTimeSeries && version !== undefined && (version[0] > 0 || version[1] > 0);
 }
 
 export function nonTimeSeriesDataFrame(data: DataFrame): boolean {

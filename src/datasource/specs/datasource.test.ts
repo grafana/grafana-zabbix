@@ -1,5 +1,5 @@
 import { lastValueFrom, of } from 'rxjs';
-import { dateTime } from '@grafana/data';
+import { createDataFrame, DataFrameType, dateTime, FieldType } from '@grafana/data';
 import { ZabbixDatasource } from '../datasource';
 import * as c from '../constants';
 import { DataSourceWithBackend } from '@grafana/runtime';
@@ -25,6 +25,7 @@ jest.mock('../tracking', () => ({
 
 jest.mock('../responseHandler', () => ({
   __esModule: true,
+  TIME_SERIES_WIDE_META: jest.requireActual('../responseHandler').TIME_SERIES_WIDE_META,
   default: {
     convertZabbixUnits: (resp: any) => resp,
     convertToWide: (data: any) => data,
@@ -270,6 +271,98 @@ describe('ZabbixDatasource', () => {
     const response = { data: ['narrow'] } as any;
     const result = ds.convertToWide(response);
     expect(result.data).toEqual(['narrow']);
+  });
+
+  describe('metrics-dataplane flag', () => {
+    it('reads the flag from the backend', async () => {
+      const ds = new ZabbixDatasource(instanceSettings);
+      (ds as any).getResource = jest.fn().mockResolvedValue({ result: { metricsDataplane: true } });
+
+      await expect(ds.isMetricsDataplaneEnabled()).resolves.toBe(true);
+      expect((ds as any).getResource).toHaveBeenCalledWith('feature-flags');
+    });
+
+    it.each([[{}], [{ result: {} }], [{ result: { metricsDataplane: 'true' } }]])(
+      'falls back to false and warns on a malformed flag response %j',
+      async (response) => {
+        const ds = new ZabbixDatasource(instanceSettings);
+        (ds as any).getResource = jest.fn().mockResolvedValue(response);
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+        await expect(ds.isMetricsDataplaneEnabled()).resolves.toBe(false);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('Unexpected feature-flags response'), response);
+        warn.mockRestore();
+      }
+    );
+
+    it('falls back to false and warns when the flag request fails', async () => {
+      const ds = new ZabbixDatasource(instanceSettings);
+      const error = new Error('Forbidden');
+      (ds as any).getResource = jest.fn().mockRejectedValue(error);
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+      await expect(ds.isMetricsDataplaneEnabled()).resolves.toBe(false);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('metrics-dataplane flag'), error);
+      warn.mockRestore();
+    });
+
+    it('keeps the panel working when the flag request fails', async () => {
+      const ds = new ZabbixDatasource(instanceSettings);
+      (ds as any).getResource = jest.fn().mockRejectedValue(new Error('Forbidden'));
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const triggersSpy = jest.spyOn(ds, 'queryTriggersData').mockResolvedValue([] as any);
+
+      await expect(
+        ds.frontendQuery({ ...buildRequest(), targets: [{ refId: 'A', queryType: c.MODE_TRIGGERS }] })
+      ).resolves.toEqual({ data: [] });
+      expect(triggersSpy).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.anything(), false);
+      warn.mockRestore();
+    });
+
+    it('does not request the flag when no target depends on it', async () => {
+      const ds = new ZabbixDatasource(instanceSettings);
+      const flagSpy = jest.spyOn(ds, 'isMetricsDataplaneEnabled');
+      jest.spyOn(ds, 'queryUserMacrosData').mockResolvedValue([] as any);
+
+      await ds.frontendQuery({ ...buildRequest(), targets: [{ refId: 'A', queryType: c.MODE_MACROS }] });
+
+      expect(flagSpy).not.toHaveBeenCalled();
+    });
+
+    it('passes the flag to trigger queries', async () => {
+      const ds = new ZabbixDatasource(instanceSettings);
+      jest.spyOn(ds, 'isMetricsDataplaneEnabled').mockResolvedValue(true);
+      const triggersSpy = jest.spyOn(ds, 'queryTriggersData').mockResolvedValue([] as any);
+
+      await ds.frontendQuery({ ...buildRequest(), targets: [{ refId: 'A', queryType: c.MODE_TRIGGERS }] });
+
+      expect(triggersSpy).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.anything(), true);
+    });
+
+    it.each([
+      [true, DataFrameType.TimeSeriesWide],
+      [false, undefined],
+    ])('tags SLA frames by the flag (flag %s)', async (dataplane, expectedType) => {
+      const ds = new ZabbixDatasource(instanceSettings);
+      ds.zabbix = {
+        getITServices: jest.fn().mockResolvedValue([{ serviceid: '1', name: 'Web' }]),
+        getSLAs: jest.fn().mockResolvedValue([{ slaid: '1' }]),
+        getSLI: jest.fn().mockResolvedValue(
+          createDataFrame({
+            name: 'SLI',
+            fields: [
+              { name: 'Time', type: FieldType.time, values: [1000] },
+              { name: 'Web', type: FieldType.number, values: [99.9] },
+            ],
+          })
+        ),
+      } as any;
+      const target = { refId: 'A', itServiceFilter: 'Web', slaFilter: 'SLA', slaProperty: 'sli', functions: [] } as any;
+
+      const frame: any = await ds.queryITServiceData(target, [0, 60], buildRequest(), false, dataplane);
+
+      expect(frame.meta?.type).toBe(expectedType);
+    });
   });
 
   it('detects backend vs DB connection targets based on flag', () => {

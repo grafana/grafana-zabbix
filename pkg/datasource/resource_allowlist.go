@@ -18,6 +18,7 @@ var allowedResourcePaths = []struct {
 }{
 	{http.MethodPost, regexp.MustCompile(`^zabbix-api$`)},
 	{http.MethodPost, regexp.MustCompile(`^db-connection-post$`)},
+	{http.MethodGet, regexp.MustCompile(`^feature-flags$`)},
 }
 
 // isAllowedResourcePath reports whether method+path matches an allowed call.

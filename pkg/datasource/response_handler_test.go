@@ -61,7 +61,7 @@ func TestSeriesToDataFrameItemTagScopedVars(t *testing.T) {
 		},
 	}
 
-	frame := seriesToDataFrame(series, nil)
+	frame := seriesToDataFrame(series, nil, false)
 	require.NotNil(t, frame)
 
 	valueField, fieldIndex := frame.FieldByName(data.TimeSeriesValueFieldName)

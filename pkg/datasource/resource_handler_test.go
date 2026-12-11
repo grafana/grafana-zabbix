@@ -129,3 +129,44 @@ func TestDBConnectionPostProcessingHandler_RejectsDisallowedPathOrMethod(t *test
 		})
 	}
 }
+
+func TestFeatureFlagsHandler_RejectsDisallowedPathOrMethod(t *testing.T) {
+	tests := []struct {
+		name   string
+		method string
+		path   string
+	}{
+		{"wrong method", http.MethodPost, "/feature-flags"},
+		{"wrong path", http.MethodGet, "/feature-flags/extra"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ds := NewZabbixDatasource()
+			defer ds.Close()
+
+			req := httptest.NewRequest(tt.method, tt.path, nil)
+			rw := httptest.NewRecorder()
+			ds.FeatureFlagsHandler(rw, req)
+
+			assert.Equal(t, http.StatusForbidden, rw.Code)
+			assert.Contains(t, rw.Body.String(), ErrUnsupportedResourcePath.Error())
+		})
+	}
+}
+
+func TestFeatureFlagsHandler_ReturnsMetricsDataplaneFlag(t *testing.T) {
+	for _, enabled := range []bool{true, false} {
+		t.Run(fmt.Sprint(enabled), func(t *testing.T) {
+			stubMetricsDataplane(t, enabled)
+			ds := NewZabbixDatasource()
+			defer ds.Close()
+
+			req := httptest.NewRequest(http.MethodGet, "/feature-flags", nil)
+			rw := httptest.NewRecorder()
+			ds.FeatureFlagsHandler(rw, req)
+
+			assert.Equal(t, http.StatusOK, rw.Code)
+			assert.JSONEq(t, fmt.Sprintf(`{"result":{"metricsDataplane":%t}}`, enabled), rw.Body.String())
+		})
+	}
+}
