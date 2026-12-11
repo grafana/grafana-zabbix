@@ -71,6 +71,10 @@ const config = async (env): Promise<Configuration> => {
         patterns: [
           { from: 'datasource/img', to: 'datasource/img' },
           { from: 'panel-triggers/img', to: 'panel-triggers/img' },
+          { from: '../pkg/schema/dsconfig.json', to: 'datasource/schema/dsconfig.json' },
+          { from: '../pkg/schema/schema.gen.json', to: 'datasource/schema/v0alpha1.json' },
+          { from: '../pkg/schema/settings.gen.json', to: 'datasource/schema/v0alpha1/settings.json' },
+          { from: '../pkg/schema/settings.examples.gen.json', to: 'datasource/schema/v0alpha1/settings.examples.json' },
         ],
       }),
     ],

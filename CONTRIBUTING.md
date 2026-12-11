@@ -55,6 +55,17 @@ The fixtures and dashboards load with a plain `docker compose up`; only Zabbix's
 UI isn't port-published. See [`tests/e2e/README.md`](./tests/e2e/README.md) for how to
 reach it, how fixtures and provisioned dashboards are structured, and how to add your own.
 
+## Datasource configuration schema (`dsconfig`)
+
+The Zabbix data source declares its configuration contract in [`pkg/schema/dsconfig.json`](./pkg/schema/dsconfig.json) using [`github.com/grafana/dsconfig/schema`](https://github.com/grafana/dsconfig). Generated OpenAPI/settings artifacts (`schema.gen.json`, `settings.gen.json`, `settings.examples.gen.json`) live alongside it in `pkg/schema/` and are packaged into `dist/datasource/schema/` during the webpack build.
+
+Whenever you add, rename, or modify datasource settings (`jsonData`, `secureJsonData`, or root connection fields), update `pkg/schema/dsconfig.json` (and `pkg/schema/dsconfig_test.go` if needed), regenerate the artifacts, and verify the conformance tests:
+
+```sh
+go generate ./pkg/schema/...
+go test ./pkg/schema/...
+```
+
 ## Testing
 
 ```sh
