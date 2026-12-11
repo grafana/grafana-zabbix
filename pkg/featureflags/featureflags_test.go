@@ -207,6 +207,63 @@ func TestIsEnabledWithoutUsableEndpointReturnsDefault(t *testing.T) {
 	require.Equal(t, int64(0), srv.requests.Load(), "no evaluation may reach an endpoint the host did not advertise as usable")
 }
 
+func featureToggles(names string) map[string]string {
+	return map[string]string{"GF_INSTANCE_FEATURE_TOGGLES_ENABLE": names}
+}
+
+func TestIsEnabledWithoutUsableEndpointReadsFeatureToggles(t *testing.T) {
+	srv := newOFREPServer(t, http.StatusOK, flagValue(testFlag, false))
+	toggleOn := featureToggles("someCoreToggle," + testFlag)
+
+	tests := []struct {
+		name string
+		ctx  context.Context
+		want func(defaultValue bool) bool
+	}{
+		{name: "toggle on and no OpenFeature configuration", ctx: requestContext("", "", "stacks-1", toggleOn), want: func(bool) bool { return true }},
+		{name: "toggle on and static provider", ctx: requestContext(srv.URL, "static", "stacks-1", toggleOn), want: func(bool) bool { return true }},
+		{name: "toggle on and features-service endpoint", ctx: requestContext(srv.URL, "features-service", "stacks-1", toggleOn), want: func(bool) bool { return true }},
+		{name: "toggle on and invalid OpenFeature configuration", ctx: requestContext(srv.URL, "ofrep", "stacks-1", map[string]string{
+			config.OpenFeatureCacheTTL:           "soon",
+			"GF_INSTANCE_FEATURE_TOGGLES_ENABLE": testFlag,
+		}), want: func(bool) bool { return true }},
+		{name: "only other toggles on", ctx: requestContext("", "", "stacks-1", featureToggles("someCoreToggle")), want: func(d bool) bool { return d }},
+		{name: "empty toggle list", ctx: requestContext("", "", "stacks-1", featureToggles("")), want: func(d bool) bool { return d }},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, defaultValue := range []bool{false, true} {
+				require.Equal(t, tt.want(defaultValue), isEnabledAfterRefresh(tt.ctx, newClient(), testFlag, defaultValue))
+			}
+		})
+	}
+	require.Equal(t, int64(0), srv.requests.Load(), "the feature toggles answer without a network call")
+}
+
+func TestIsEnabledAdvertisedOFREPWinsOverFeatureToggles(t *testing.T) {
+	tests := []struct {
+		name         string
+		status       int
+		body         map[string]any
+		defaultValue bool
+		want         bool
+	}{
+		{name: "disabled flag", status: http.StatusOK, body: flagValue(testFlag, false), defaultValue: false, want: false},
+		{name: "undefined flag", status: http.StatusNotFound, body: flagNotFound(testFlag), defaultValue: false, want: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := newOFREPServer(t, tt.status, tt.body)
+			ctx := requestContext(srv.URL, "ofrep", "stacks-1", featureToggles(testFlag))
+
+			require.Equal(t, tt.want, isEnabledAfterRefresh(ctx, newClient(), testFlag, tt.defaultValue))
+			require.Equal(t, int64(1), srv.requests.Load())
+		})
+	}
+}
+
 func TestIsEnabledKeepsEndpointSubPath(t *testing.T) {
 	srv := newOFREPServer(t, http.StatusOK, flagValue(testFlag, true))
 
@@ -619,6 +676,19 @@ func TestEvaluationMetrics(t *testing.T) {
 		newClient().isEnabled(context.Background(), flag, false)
 
 		require.Equal(t, float64(1), testutil.ToFloat64(metrics.FeatureFlagEvaluationsTotal.WithLabelValues(flag, outcomeUnconfigured))-before)
+		require.Equal(t, uint64(0), histogramSampleCount(t, flag)-samplesBefore)
+	})
+
+	t.Run("feature toggle on", func(t *testing.T) {
+		const flag = "test.metrics-toggle"
+		toggleBefore := testutil.ToFloat64(metrics.FeatureFlagEvaluationsTotal.WithLabelValues(flag, outcomeToggle))
+		unconfiguredBefore := testutil.ToFloat64(metrics.FeatureFlagEvaluationsTotal.WithLabelValues(flag, outcomeUnconfigured))
+		samplesBefore := histogramSampleCount(t, flag)
+
+		newClient().isEnabled(requestContext("", "", "stacks-1", featureToggles(flag)), flag, false)
+
+		require.Equal(t, float64(1), testutil.ToFloat64(metrics.FeatureFlagEvaluationsTotal.WithLabelValues(flag, outcomeToggle))-toggleBefore)
+		require.Equal(t, float64(0), testutil.ToFloat64(metrics.FeatureFlagEvaluationsTotal.WithLabelValues(flag, outcomeUnconfigured))-unconfiguredBefore)
 		require.Equal(t, uint64(0), histogramSampleCount(t, flag)-samplesBefore)
 	})
 }
