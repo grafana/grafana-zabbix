@@ -37,6 +37,7 @@
   "words": [
     "alexanderzobnin",
     "amannn",
+    "apiinfo",
     "applicationids",
     "clickhouse",
     "datapoint",
@@ -50,6 +51,8 @@
     "eventid",
     "eventids",
     "Gleb",
+    "getsla",
+    "getsli",
     "grafana",
     "groupid",
     "groupids",
@@ -101,7 +104,10 @@
     "unsuppress",
     "unsuppressed",
     "unsuppresses",
+    "unsuppressing",
     "uplot",
+    "usermacro",
+    "valuemap",
     "zabbix",
     "Zobnin"
   ]
