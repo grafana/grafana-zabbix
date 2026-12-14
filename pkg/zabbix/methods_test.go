@@ -120,7 +120,7 @@ func TestGetItems(t *testing.T) {
 		"apiinfo.version": `{"result":"6.4.0"}`,
 	})
 
-	items, err := client.GetItems(context.Background(), "Servers", "web01", "", "", "/CPU/", "num", false, nil, "")
+	items, err := client.GetItems(context.Background(), "Servers", "web01", nil, "", "/CPU/", "num", false, nil, "")
 	require.NoError(t, err)
 	if assert.Len(t, items, 1) {
 		assert.Equal(t, "100", items[0].ID)
@@ -177,7 +177,7 @@ func TestGetItemsWithRegexItemTagFilterNoMatch(t *testing.T) {
 
 	// Use a regex itemTagFilter that won't match any tags
 	// Use itemFilter "/.*/" which matches all items, so we can detect if bug returns all items
-	items, err := client.GetItems(context.Background(), "Servers", "web01", "/^NonExistentTag/", "", "/.*/", "num", false, nil, "")
+	items, err := client.GetItems(context.Background(), "Servers", "web01", ParseLegacyItemTags("/^NonExistentTag/"), "", "/.*/", "num", false, nil, "")
 	require.NoError(t, err)
 	
 	// With fix: Should return empty list (0 items) because no tags matched
@@ -402,7 +402,7 @@ func TestGetAllItemsBuildsParams(t *testing.T) {
 		nil,
 		"num",
 		false,
-		"Env: prod, Application: api",
+		ParseLegacyItemTags("Env: prod, Application: api"),
 		"",
 		false, // do not select last value
 	)
@@ -427,23 +427,57 @@ func TestGetAllItemsBuildsParams(t *testing.T) {
 	assert.Equal(t, float64(2), params["evaltype"])
 }
 
-func TestGetAllItemsItemTagEvalType(t *testing.T) {
-	var lastRequest ApiRequestPayload
-	client := NewZabbixClientWithHandler(t, func(payload ApiRequestPayload) string {
-		if payload.Method == "item.get" {
-			lastRequest = payload
-			return `{"result":[]}`
-		}
-		if payload.Method == "apiinfo.version" {
-			return `{"result":"6.4.0"}`
-		}
-		return `{"result":null}`
-	})
-
-	for evalType, want := range map[string]float64{"": 2, "2": 2, "0": 0} {
-		_, err := client.GetAllItems(context.Background(), []string{"10"}, nil, "num", false, "Env: prod, Application: api", evalType, false)
-		require.NoError(t, err)
-		assert.Equal(t, want, lastRequest.Params["evaltype"], "itemTagEvalType=%q", evalType)
+func TestGetAllItemsItemTagParams(t *testing.T) {
+	envProd := ItemTagFilter{Tag: "Env", Value: "prod", Operator: "1"}
+	app := ItemTagFilter{Tag: "Application", Value: "api", Operator: "1"}
+	cases := []struct {
+		name         string
+		itemTags     []ItemTagFilter
+		evalType     string
+		wantEvalType float64
+		wantTags     []interface{}
+	}{
+		{"unset eval type means OR", []ItemTagFilter{envProd, app}, "", 2, nil},
+		{"OR", []ItemTagFilter{envProd, app}, "2", 2, nil},
+		{"AND/OR", []ItemTagFilter{envProd, app}, "0", 0, nil},
+		{
+			name:         "Exists and Does not exist send no value",
+			itemTags:     []ItemTagFilter{{Tag: "Env", Value: "stale", Operator: "4"}, {Tag: "Team", Operator: "5"}},
+			evalType:     "0",
+			wantEvalType: 0,
+			wantTags: []interface{}{
+				map[string]interface{}{"tag": "Env", "operator": float64(4)},
+				map[string]interface{}{"tag": "Team", "operator": float64(5)},
+			},
+		},
+		{
+			name:         "other operators keep their value; rows without a tag are skipped",
+			itemTags:     []ItemTagFilter{{Tag: "Env", Value: "pro", Operator: "0"}, {Tag: "", Value: "x", Operator: "1"}},
+			wantEvalType: 2,
+			wantTags:     []interface{}{map[string]interface{}{"tag": "Env", "value": "pro", "operator": float64(0)}},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// A fresh client per case: item.get responses are cached
+			var lastRequest ApiRequestPayload
+			client := NewZabbixClientWithHandler(t, func(payload ApiRequestPayload) string {
+				switch payload.Method {
+				case "item.get":
+					lastRequest = payload
+					return `{"result":[]}`
+				case "apiinfo.version":
+					return `{"result":"6.4.0"}`
+				}
+				return `{"result":null}`
+			})
+			_, err := client.GetAllItems(context.Background(), []string{"10"}, nil, "num", false, tc.itemTags, tc.evalType, false)
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantEvalType, lastRequest.Params["evaltype"])
+			if tc.wantTags != nil {
+				assert.Equal(t, tc.wantTags, lastRequest.Params["tags"])
+			}
+		})
 	}
 }
 
@@ -464,7 +498,7 @@ func TestGetItemsRegexItemTagFilterIgnoresAndEvalType(t *testing.T) {
 		return `{"result":null}`
 	})
 
-	_, err := client.GetItems(context.Background(), "Servers", "web01", "/^Env/", "0", "/.*/", "num", false, nil, "")
+	_, err := client.GetItems(context.Background(), "Servers", "web01", ParseLegacyItemTags("/^Env/"), "0", "/.*/", "num", false, nil, "")
 	require.NoError(t, err)
 	assert.Equal(t, float64(2), lastRequest.Params["evaltype"])
 }
@@ -603,7 +637,7 @@ func TestGetItems_WithHostTags(t *testing.T) {
 	hostTags := []HostTagFilter{
 		{Tag: "env", Value: "prod", Operator: "1"},
 	}
-	items, err := client.GetItems(context.Background(), "Servers", "web01", "", "", "/CPU/", "num", false, hostTags, "2")
+	items, err := client.GetItems(context.Background(), "Servers", "web01", nil, "", "/CPU/", "num", false, hostTags, "2")
 	require.NoError(t, err)
 	assert.Len(t, items, 1)
 	assert.Equal(t, "100", items[0].ID)

@@ -1,4 +1,4 @@
--- Item tags for the item tag AND/OR e2e test (itemTagEvalType.spec.ts), issue #1286:
+-- Item tags for the item tag builder e2e test (itemTags.spec.ts), issue #1286:
 --   * item 9000001 (E2E item 0): e2e_a:x, e2e_b:x
 --   * item 9000002 (E2E item 1): e2e_a:x
 -- With "e2e_a: x, e2e_b: x", OR returns both items and AND/OR only E2E item 0.

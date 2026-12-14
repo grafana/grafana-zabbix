@@ -14,7 +14,8 @@ import {
 import responseHandler, { handleMultiSLIResponse, handleServiceResponse, handleSLIResponse } from '../responseHandler';
 import { ProblemDTO, ZBXApp, ZBXHost, ZBXItem, ZBXItemTag, ZBXTrigger } from '../types';
 import { ZabbixDSOptions } from '../types/config';
-import { HostTagFilter, ZabbixMetricsQuery, ZabbixTagEvalType } from '../types/query';
+import { HostTagFilter, ItemTagFilter, ZabbixMetricsQuery, ZabbixTagEvalType } from '../types/query';
+import { TagOperatorValue } from '../components/QueryEditor/types';
 import * as utils from '../utils';
 import { MODE_METRICS } from '../constants';
 import { getUIDFromID } from '../migrations';
@@ -340,14 +341,14 @@ export class Zabbix implements ZabbixConnector {
   }
 
   getItemsFromTarget(target, options: any = {}) {
-    const parts = ['group', 'host', 'application', 'itemTag', 'item'];
+    const parts = ['group', 'host', 'application'];
     const filters = _.map(parts, (p) => target[p]?.filter);
     const isMetrics = isMetricsQuery(target);
-    return this.getItems(...filters, {
+    return this.getItems(...filters, getTargetItemTags(target), target.item?.filter, {
       ...options,
       hostTags: options.hostTags ?? (isMetrics ? target.hostTags : undefined),
       evaltype: options.evaltype ?? (isMetrics ? target.evaltype : undefined),
-      itemTagEvalType: target.itemTagEvalType,
+      itemTagsEvalType: target.itemTagsEvalType,
     });
   }
 
@@ -376,15 +377,15 @@ export class Zabbix implements ZabbixConnector {
   }
 
   async getHostsFromICTarget(target, options: any = {}): Promise<[ZBXHost[], ZBXApp[], ZBXItem[]]> {
-    const parts = ['group', 'host', 'application', 'itemTag', 'item'];
+    const parts = ['group', 'host', 'application'];
     const filters = parts.map((p) => target[p]?.filter);
     const [hosts, apps] = await this.getHostsApsFromTarget(target);
     const isMetrics = isMetricsQuery(target);
-    const items = await this.getItems(...filters, {
+    const items = await this.getItems(...filters, getTargetItemTags(target), target.item?.filter, {
       ...options,
       hostTags: options.hostTags ?? (isMetrics ? target.hostTags : undefined),
       evaltype: options.evaltype ?? (isMetrics ? target.evaltype : undefined),
-      itemTagEvalType: target.itemTagEvalType,
+      itemTagsEvalType: target.itemTagsEvalType,
     });
     return [hosts, apps, items];
   }
@@ -510,15 +511,18 @@ export class Zabbix implements ZabbixConnector {
     return findByFilter(tagsStr, itemTagFilter);
   }
 
+  /**
+   * @param itemTags item tag builder rows, or a legacy free-text item tag filter (variable queries)
+   */
   async getAllItems(
     groupFilter: string,
     hostFilter: string,
     appFilter: string,
-    itemTagFilter: string,
+    itemTags: ItemTagFilter[] | string | null | undefined,
     options: any = {}
   ): Promise<any[]> {
     if (!this.isZabbix54OrHigher()) {
-      return this.getAllItemsBefore54(groupFilter, hostFilter, appFilter, itemTagFilter, options);
+      return this.getAllItemsBefore54(groupFilter, hostFilter, appFilter, options);
     }
 
     const hosts = await this.getHosts(groupFilter, hostFilter, options.hostTags, options.evaltype);
@@ -527,22 +531,23 @@ export class Zabbix implements ZabbixConnector {
     }
     const hostids = _.map(hosts, 'hostid');
 
-    // Support regexp in tags
-    if (utils.isRegex(itemTagFilter)) {
-      const tags = await this.getItemTags(groupFilter, hostFilter, itemTagFilter, options.hostTags, options.evaltype);
-      if (tags.length === 0) {
+    let tagRows = typeof itemTags === 'string' ? utils.parseLegacyItemTags(itemTags) : (itemTags ?? []);
+    tagRows = tagRows.filter((row) => row.tag);
+    if (tagRows.some((row) => utils.isRegex(row.tag))) {
+      tagRows = await this.expandItemTagRegexes(groupFilter, hostFilter, tagRows, options);
+      if (tagRows.length === 0) {
+        // Only regex rows were set and none matched: return nothing rather than every item
         return [];
       }
-      itemTagFilter = tags.map((t) => t.name).join(',');
-      // A regex expands to every matching tag; requiring all of them would match almost nothing
-      options = { ...options, itemTagEvalType: ZabbixTagEvalType.Or };
+      // A regex expands to several tag names, and AND/OR would require all of them
+      options = { ...options, itemTagsEvalType: ZabbixTagEvalType.Or };
     }
 
     let items = await this.zabbixAPI.getItems(
       hostids,
       undefined,
       options.itemtype,
-      itemTagFilter,
+      tagRows,
       getItemsAPIOptions(options)
     );
 
@@ -553,7 +558,24 @@ export class Zabbix implements ZabbixConnector {
     return await this.expandUserMacro(items, false);
   }
 
-  async getAllItemsBefore54(groupFilter, hostFilter, appFilter, itemTagFilter, options: any = {}) {
+  // Replaces each regex row with Equals rows for the matching "tag: value" item tags of the hosts.
+  async expandItemTagRegexes(groupFilter, hostFilter, rows: ItemTagFilter[], options: any = {}) {
+    const expanded: ItemTagFilter[] = [];
+    for (const row of rows) {
+      if (!utils.isRegex(row.tag)) {
+        expanded.push(row);
+        continue;
+      }
+      const tags = await this.getItemTags(groupFilter, hostFilter, row.tag, options.hostTags, options.evaltype);
+      for (const t of tags) {
+        const parsed = utils.parseItemTag(t.name);
+        expanded.push({ tag: parsed.tag, value: parsed.value, operator: TagOperatorValue.Equals });
+      }
+    }
+    return expanded;
+  }
+
+  async getAllItemsBefore54(groupFilter, hostFilter, appFilter, options: any = {}) {
     const apps = await this.getApps(groupFilter, hostFilter, appFilter, options.hostTags, options.evaltype);
     let items: any[];
 
@@ -610,12 +632,19 @@ export class Zabbix implements ZabbixConnector {
    *   pushDownItemFilter: also send substrings derived from itemFilter to Zabbix, so hosts
    *   with many items don't return all of them just to be filtered here.
    */
-  getItems(groupFilter?, hostFilter?, appFilter?, itemTagFilter?, itemFilter?, options: any = {}) {
+  getItems(
+    groupFilter?,
+    hostFilter?,
+    appFilter?,
+    itemTags?: ItemTagFilter[] | string | null,
+    itemFilter?,
+    options: any = {}
+  ) {
     const { pushDownItemFilter, ...allItemsOptions } = options;
     if (pushDownItemFilter) {
       allItemsOptions.nameSearch = utils.getItemNameSearchValues(itemFilter);
     }
-    return this.getAllItems(groupFilter, hostFilter, appFilter, itemTagFilter, allItemsOptions).then((items) =>
+    return this.getAllItems(groupFilter, hostFilter, appFilter, itemTags, allItemsOptions).then((items) =>
       filterByQuery(items, itemFilter)
     );
   }
@@ -1001,6 +1030,11 @@ export class Zabbix implements ZabbixConnector {
  * @param  name visible name
  * @return      array with finded element or empty array
  */
+// Builder rows, falling back to the legacy free-text filter of a query not migrated yet
+function getTargetItemTags(target: any): ItemTagFilter[] | string | undefined {
+  return target.itemTags?.length ? target.itemTags : target.itemTag?.filter;
+}
+
 function isMetricsQuery(target: any): boolean {
   return !target?.queryType || target.queryType === MODE_METRICS;
 }
@@ -1008,7 +1042,7 @@ function isMetricsQuery(target: any): boolean {
 // Picks the zabbixAPI.getItems() options, leaving out unset ones so the request cache key stays stable
 function getItemsAPIOptions(options: any = {}): GetItemsOptions {
   return _.pickBy(
-    { nameSearch: options.nameSearch, selectTags: options.selectTags, itemTagEvalType: options.itemTagEvalType },
+    { nameSearch: options.nameSearch, selectTags: options.selectTags, itemTagsEvalType: options.itemTagsEvalType },
     (value) => value !== undefined
   ) as GetItemsOptions;
 }

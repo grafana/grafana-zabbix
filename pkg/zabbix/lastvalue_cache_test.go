@@ -32,7 +32,7 @@ func TestGetAllItems_LastValueIsNeverServedFromCache(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("with lastvalue every call reaches Zabbix and returns the current value", func(t *testing.T) {
-		items, err := client.GetAllItems(ctx, []string{"10"}, nil, "num", false, "", "", true)
+		items, err := client.GetAllItems(ctx, []string{"10"}, nil, "num", false, nil, "", true)
 		require.NoError(t, err)
 		require.Len(t, items, 1)
 		require.NotNil(t, items[0].LastValue)
@@ -40,7 +40,7 @@ func TestGetAllItems_LastValueIsNeverServedFromCache(t *testing.T) {
 		assert.Equal(t, 1, itemGetCalls)
 
 		lastValue = "42"
-		items, err = client.GetAllItems(ctx, []string{"10"}, nil, "num", false, "", "", true)
+		items, err = client.GetAllItems(ctx, []string{"10"}, nil, "num", false, nil, "", true)
 		require.NoError(t, err)
 		require.Len(t, items, 1)
 		require.NotNil(t, items[0].LastValue)
@@ -51,11 +51,11 @@ func TestGetAllItems_LastValueIsNeverServedFromCache(t *testing.T) {
 	t.Run("without lastvalue item metadata is still cached", func(t *testing.T) {
 		before := itemGetCalls
 
-		_, err := client.GetAllItems(ctx, []string{"10"}, nil, "num", false, "", "", false)
+		_, err := client.GetAllItems(ctx, []string{"10"}, nil, "num", false, nil, "", false)
 		require.NoError(t, err)
 		assert.Equal(t, before+1, itemGetCalls, "first metadata request hits Zabbix")
 
-		_, err = client.GetAllItems(ctx, []string{"10"}, nil, "num", false, "", "", false)
+		_, err = client.GetAllItems(ctx, []string{"10"}, nil, "num", false, nil, "", false)
 		require.NoError(t, err)
 		assert.Equal(t, before+1, itemGetCalls, "repeat metadata request is served from cache")
 	})

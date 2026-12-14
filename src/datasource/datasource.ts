@@ -10,6 +10,7 @@ import { ZabbixAPIError } from './zabbix/connectors/zabbix_api/zabbixAPIConnecto
 import { LegacyVariableQuery, ProblemDTO, VariableQuery, VariableQueryTypes } from './types';
 import {
   HostTagFilter,
+  ItemTagFilter,
   ProblemTagFilter,
   ZabbixMetricsQuery,
   ZabbixTagEvalType,
@@ -866,6 +867,7 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
       templateSrv.variableExists(target.host?.filter) ||
       templateSrv.variableExists(target.application?.filter) ||
       templateSrv.variableExists(target.itemTag?.filter) ||
+      (target.itemTags ?? []).some((f) => templateSrv.variableExists(f.tag) || templateSrv.variableExists(f.value)) ||
       templateSrv.variableExists(target.item?.filter) ||
       templateSrv.variableExists(target.macro?.filter) ||
       templateSrv.variableExists(target.proxy?.filter) ||
@@ -1154,6 +1156,46 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     return result;
   }
 
+  /**
+   * Interpolates item tag rows. Values expand like host tag filters (see interpolateHostTagFilters).
+   * Two cases keep queries migrated from the free-text filter working:
+   * - A regex row (`/.../`) is interpolated in regex form, like the other regex filters.
+   * - An Equals row with an empty value whose tag holds a variable, as `$itemtag` migrates to, takes
+   *   "tag: value" texts (what Item tag variables return): each selected value becomes a row.
+   */
+  interpolateItemTagFilters(
+    filters: ItemTagFilter[] | undefined,
+    evaltype: ZabbixTagEvalType | undefined,
+    scopedVars: ScopedVars
+  ): ItemTagFilter[] | null | undefined {
+    if (!filters) {
+      return undefined;
+    }
+    const rows: ItemTagFilter[] = [];
+    for (const filter of filters) {
+      if (utils.isRegex(filter.tag)) {
+        rows.push({ ...filter, tag: utils.replaceTemplateVars(this.templateSrv, filter.tag, scopedVars) });
+        continue;
+      }
+      const legacyText =
+        String(filter.operator) === TagOperatorValue.Equals &&
+        !filter.value &&
+        !!filter.tag?.match(utils.variableRegex);
+      if (!legacyText) {
+        rows.push(filter);
+        continue;
+      }
+      if (utils.referencesAllValue(this.templateSrv, filter.tag, scopedVars)) {
+        continue;
+      }
+      for (const text of utils.expandMultiValueTemplateVar(this.templateSrv, filter.tag, scopedVars)) {
+        rows.push(...utils.parseLegacyItemTags(text).map((row) => ({ ...row, operator: filter.operator })));
+      }
+    }
+    // Regex rows hold no variables any more and pass through unchanged
+    return this.interpolateHostTagFilters(rows, evaltype, scopedVars);
+  }
+
   interpolateVariablesInQueries(queries: ZabbixMetricsQuery[], scopedVars: ScopedVars): ZabbixMetricsQuery[] {
     if (!queries || queries.length === 0) {
       return [];
@@ -1208,6 +1250,8 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
           ...query.itemTag,
           filter: utils.replaceTemplateVars(this.templateSrv, query.itemTag?.filter, scopedVars),
         },
+        // When nothing can match, the raw rows are kept: their literal `$var` matches no item either.
+        itemTags: this.interpolateItemTagFilters(query.itemTags, query.itemTagsEvalType, scopedVars) ?? query.itemTags,
         item: {
           ...query.item,
           filter: utils.replaceTemplateVars(this.templateSrv, query.item?.filter, scopedVars),

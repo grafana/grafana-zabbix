@@ -2,10 +2,10 @@ import { getDataSourceInstanceSettings } from '@grafana/plugin-compat/datasource
 import _ from 'lodash';
 import * as c from './constants';
 import { ZabbixDSOptions } from './types/config';
-import { ZabbixMetricsQuery } from './types/query';
-import { parseLegacyProblemTags } from './utils';
+import { ZabbixMetricsQuery, ZabbixTagEvalType } from './types/query';
+import { parseLegacyItemTags, parseLegacyProblemTags } from './utils';
 
-export const DS_QUERY_SCHEMA = 13;
+export const DS_QUERY_SCHEMA = 14;
 export const DS_CONFIG_SCHEMA = 4;
 
 /**
@@ -142,6 +142,18 @@ function migrateProblemTags(target: any) {
   }
 }
 
+function migrateItemTags(target: any) {
+  if (target.schema >= 14) {
+    return;
+  }
+  // The free-text item tag filter becomes builder rows. It matched any of its tags (OR).
+  if (target.itemTag?.filter && !target.itemTags?.length) {
+    target.itemTags = parseLegacyItemTags(target.itemTag.filter);
+    target.itemTagsEvalType = ZabbixTagEvalType.Or;
+    target.itemTag = { ...target.itemTag, filter: '' };
+  }
+}
+
 export function migrate(target) {
   target.resultFormat = target.resultFormat || 'time_series';
   target = fixTargetGroup(target);
@@ -158,6 +170,7 @@ export function migrate(target) {
   migrateNewTriggersCountModes(target);
   migrateProblemsSeverity(target);
   migrateProblemTags(target);
+  migrateItemTags(target);
 
   target.schema = DS_QUERY_SCHEMA;
   return target;

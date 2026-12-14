@@ -5,6 +5,7 @@ import { InfluxDBConnector } from './connectors/influxdb/influxdbConnector';
 import { SQLConnector } from './connectors/sql/sqlConnector';
 import { Zabbix } from './zabbix';
 import { ZabbixTagEvalType } from '../types/query';
+import { TagOperatorValue } from '../components/QueryEditor/types';
 
 jest.mock('../problemsHandler', () => ({
   ...jest.requireActual('../problemsHandler'),
@@ -279,7 +280,7 @@ describe('Zabbix', () => {
 
     it('does not push the item filter down by default', async () => {
       await zabbix.getItems('/.*/', 'host', undefined, undefined, '/MVS busy/');
-      expect(zabbix.zabbixAPI.getItems).toHaveBeenCalledWith(['10'], undefined, undefined, undefined, {});
+      expect(zabbix.zabbixAPI.getItems).toHaveBeenCalledWith(['10'], undefined, undefined, [], {});
     });
 
     it('pushes the item filter down and still applies it client-side', async () => {
@@ -288,7 +289,7 @@ describe('Zabbix', () => {
         selectTags: false,
       });
 
-      expect(zabbix.zabbixAPI.getItems).toHaveBeenCalledWith(['10'], undefined, undefined, undefined, {
+      expect(zabbix.zabbixAPI.getItems).toHaveBeenCalledWith(['10'], undefined, undefined, [], {
         nameSearch: [': MVS busy'],
         selectTags: false,
       });
@@ -297,36 +298,76 @@ describe('Zabbix', () => {
 
     it('sends no name search when the filter has no safe literal', async () => {
       await zabbix.getItems('/.*/', 'host', undefined, undefined, '/.*/', { pushDownItemFilter: true });
-      expect(zabbix.zabbixAPI.getItems).toHaveBeenCalledWith(['10'], undefined, undefined, undefined, {});
+      expect(zabbix.zabbixAPI.getItems).toHaveBeenCalledWith(['10'], undefined, undefined, [], {});
     });
 
-    it('passes the item tag eval type from the target', async () => {
+    it('passes the item tag rows and eval type from the target', async () => {
+      const itemTags = [
+        { tag: 'component', value: 'cpu', operator: TagOperatorValue.Equals },
+        { tag: 'env', value: '', operator: TagOperatorValue.Exists },
+      ];
       const target = {
         group: { filter: '/.*/' },
         host: { filter: 'host' },
         application: { filter: '' },
-        itemTag: { filter: 'component: cpu, env: prod' },
+        itemTag: { filter: '' },
+        itemTags,
         item: { filter: '/.*/' },
-        itemTagEvalType: ZabbixTagEvalType.AndOr,
+        itemTagsEvalType: ZabbixTagEvalType.AndOr,
+      };
+      await zabbix.getItemsFromTarget(target, {});
+      expect(zabbix.zabbixAPI.getItems).toHaveBeenCalledWith(['10'], undefined, undefined, itemTags, {
+        itemTagsEvalType: ZabbixTagEvalType.AndOr,
+      });
+    });
+
+    it('reads the legacy item tag filter of a target not migrated yet', async () => {
+      const target = {
+        group: { filter: '/.*/' },
+        host: { filter: 'host' },
+        application: { filter: '' },
+        itemTag: { filter: 'component: cpu, env' },
+        item: { filter: '/.*/' },
       };
       await zabbix.getItemsFromTarget(target, {});
       expect(zabbix.zabbixAPI.getItems).toHaveBeenCalledWith(
         ['10'],
         undefined,
         undefined,
-        'component: cpu, env: prod',
-        {
-          itemTagEvalType: ZabbixTagEvalType.AndOr,
-        }
+        [
+          { tag: 'component', value: 'cpu', operator: TagOperatorValue.Equals },
+          { tag: 'env', value: '', operator: TagOperatorValue.Equals },
+        ],
+        {}
       );
     });
 
-    it('falls back to OR when the item tag filter is a regex', async () => {
+    it('expands a regex row into the matching tags and forces OR', async () => {
       zabbix.getItemTags = jest.fn().mockResolvedValue([{ name: 'env: prod' }, { name: 'env: dev' }]);
-      await zabbix.getItems('/.*/', 'host', undefined, '/^env/', '/.*/', { itemTagEvalType: ZabbixTagEvalType.AndOr });
-      expect(zabbix.zabbixAPI.getItems).toHaveBeenCalledWith(['10'], undefined, undefined, 'env: prod,env: dev', {
-        itemTagEvalType: ZabbixTagEvalType.Or,
-      });
+      const rows = [
+        { tag: '/^env/', value: '', operator: TagOperatorValue.Equals },
+        { tag: 'team', value: 'ops', operator: TagOperatorValue.Equals },
+      ];
+      await zabbix.getItems('/.*/', 'host', undefined, rows, '/.*/', { itemTagsEvalType: ZabbixTagEvalType.AndOr });
+      expect(zabbix.getItemTags).toHaveBeenCalledWith('/.*/', 'host', '/^env/', undefined, undefined);
+      expect(zabbix.zabbixAPI.getItems).toHaveBeenCalledWith(
+        ['10'],
+        undefined,
+        undefined,
+        [
+          { tag: 'env', value: 'prod', operator: TagOperatorValue.Equals },
+          { tag: 'env', value: 'dev', operator: TagOperatorValue.Equals },
+          { tag: 'team', value: 'ops', operator: TagOperatorValue.Equals },
+        ],
+        { itemTagsEvalType: ZabbixTagEvalType.Or }
+      );
+    });
+
+    it('returns no items when the only regex row matches no tag', async () => {
+      zabbix.getItemTags = jest.fn().mockResolvedValue([]);
+      const items = await zabbix.getItems('/.*/', 'host', undefined, '/^missing/', '/.*/');
+      expect(items).toEqual([]);
+      expect(zabbix.zabbixAPI.getItems).not.toHaveBeenCalled();
     });
 
     describe('before Zabbix 5.4', () => {
@@ -947,7 +988,7 @@ describe('Zabbix', () => {
       zabbix.zabbixAPI.getItems = jest.fn();
 
       const hostTags = [{ tag: 'product', value: 'nonexistent', operator: '1' as any }];
-      const items = await zabbix.getAllItemsBefore54('Servers', '.*', '', '', { hostTags, evaltype: '0' });
+      const items = await zabbix.getAllItemsBefore54('Servers', '.*', '', { hostTags, evaltype: '0' });
 
       expect(zabbix.zabbixAPI.getItems).not.toHaveBeenCalled();
       expect(items).toEqual([]);

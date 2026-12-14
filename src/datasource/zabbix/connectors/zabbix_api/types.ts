@@ -28,7 +28,7 @@ export type HTTPMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 
 export interface GetItemsOptions {
   nameSearch?: string[];
   selectTags?: boolean;
-  itemTagEvalType?: ZabbixTagEvalType;
+  itemTagsEvalType?: ZabbixTagEvalType;
 }
 
 export type GFRequestOptions = { [key: string]: any };

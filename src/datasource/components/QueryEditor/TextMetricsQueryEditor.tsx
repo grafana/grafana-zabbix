@@ -7,7 +7,7 @@ import { QueryEditorRow } from './QueryEditorRow';
 import { MetricPicker } from '../../../components';
 import { getVariableOptions } from './utils';
 import { ZabbixDatasource } from '../../datasource';
-import { ZabbixMetricsQuery } from '../../types/query';
+import { ItemTagFilter, ZabbixMetricsQuery } from '../../types/query';
 import { useInterpolatedQuery } from '../../hooks/useInterpolatedQuery';
 
 export interface Props {
@@ -67,12 +67,12 @@ export const TextMetricsQueryEditor = ({ query, datasource, onChange }: Props) =
     return options;
   }, [interpolatedQuery.group.filter, interpolatedQuery.host.filter]);
 
-  const loadItemOptions = async (group: string, host: string, app: string, itemTag: string) => {
+  const loadItemOptions = async (group: string, host: string, app: string, itemTags: ItemTagFilter[] | undefined) => {
     const options = {
       itemtype: 'text',
       showDisabledItems: query.options.showDisabledItems,
     };
-    const items = await datasource.zabbix.getAllItems(group, host, app, itemTag, options);
+    const items = await datasource.zabbix.getAllItems(group, host, app, itemTags, options);
     let itemOptions: Array<ComboboxOption<string>> = items?.map((item) => ({
       value: item.name,
       label: item.name,
@@ -87,21 +87,21 @@ export const TextMetricsQueryEditor = ({ query, datasource, onChange }: Props) =
       interpolatedQuery.group.filter,
       interpolatedQuery.host.filter,
       interpolatedQuery.application.filter,
-      interpolatedQuery.itemTag.filter
+      interpolatedQuery.itemTags
     );
     return options;
   }, [
     interpolatedQuery.group.filter,
     interpolatedQuery.host.filter,
     interpolatedQuery.application.filter,
-    interpolatedQuery.itemTag.filter,
+    interpolatedQuery.itemTags,
   ]);
 
   // Update suggestions on every metric change
   const groupFilter = interpolatedQuery.group?.filter;
   const hostFilter = interpolatedQuery.host?.filter;
   const appFilter = interpolatedQuery.application?.filter;
-  const tagFilter = interpolatedQuery.itemTag?.filter;
+  const tagFilter = interpolatedQuery.itemTags;
 
   useEffect(() => {
     fetchGroups();

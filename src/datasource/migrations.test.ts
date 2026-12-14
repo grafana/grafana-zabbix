@@ -1,7 +1,9 @@
 import _ from 'lodash';
 import { getDataSourceInstanceSettings } from '@grafana/plugin-compat/datasources';
 import { getUIDFromID, migrate, migrateDSConfig, DS_CONFIG_SCHEMA, DS_QUERY_SCHEMA } from './migrations';
-import { problemTagsToQueryParam } from './utils';
+import { itemTagsToQueryParam, problemTagsToQueryParam } from './utils';
+import { ZabbixAPIConnector } from './zabbix/connectors/zabbix_api/zabbixAPIConnector';
+import { Zabbix } from './zabbix/zabbix';
 import * as c from './constants';
 
 jest.mock('@grafana/plugin-compat/datasources', () => ({
@@ -195,6 +197,125 @@ describe('Migrations', () => {
       const target = migrate(problemsTarget({ tags: { filter: '' } }));
 
       expect(target.problemTags).toBeUndefined();
+    });
+  });
+
+  describe('When migrating item tag filters (schema 14)', () => {
+    const metricsTarget = (overrides: any = {}) => ({
+      schema: 13,
+      queryType: c.MODE_METRICS,
+      group: { filter: 'Servers' },
+      host: { filter: 'web01' },
+      application: { filter: '' },
+      itemTag: { filter: 'component: cpu, env: prod, legacy' },
+      item: { filter: '/.*/' },
+      options: {},
+      ...overrides,
+    });
+
+    it('should convert the free-text filter to Equals rows combined with OR', () => {
+      const target = migrate(metricsTarget());
+
+      expect(target.itemTags).toEqual([
+        { tag: 'component', value: 'cpu', operator: '1' },
+        { tag: 'env', value: 'prod', operator: '1' },
+        { tag: 'legacy', value: '', operator: '1' },
+      ]);
+      expect(target.itemTagsEvalType).toBe('2');
+      expect(target.itemTag.filter).toBe('');
+      expect(target.schema).toBe(DS_QUERY_SCHEMA);
+    });
+
+    it('should keep a regex as a single row', () => {
+      const target = migrate(metricsTarget({ itemTag: { filter: '/^component: (cpu|memory)$/' } }));
+
+      expect(target.itemTags).toEqual([{ tag: '/^component: (cpu|memory)$/', value: '', operator: '1' }]);
+    });
+
+    it('should keep a variable as a row whose tag holds the variable', () => {
+      const target = migrate(metricsTarget({ itemTag: { filter: '$itemtag' } }));
+
+      expect(target.itemTags).toEqual([{ tag: '$itemtag', value: '', operator: '1' }]);
+    });
+
+    it('should migrate triggers and text queries too', () => {
+      for (const queryType of [c.MODE_TRIGGERS, c.MODE_TEXT]) {
+        const target = migrate(metricsTarget({ queryType }));
+        expect(target.itemTags).toHaveLength(3);
+      }
+    });
+
+    it('should not overwrite existing rows or run again when schema is up to date', () => {
+      const itemTags = [{ tag: 'app', value: '', operator: '4' }];
+      expect(migrate(metricsTarget({ itemTags })).itemTags).toEqual(itemTags);
+
+      const upToDate = migrate(metricsTarget({ schema: 14 }));
+      expect(upToDate.itemTags).toBeUndefined();
+      expect(upToDate.itemTag.filter).toBe('component: cpu, env: prod, legacy');
+    });
+
+    it('should leave queries without an item tag filter unchanged', () => {
+      const target = migrate(metricsTarget({ itemTag: { filter: '' } }));
+
+      expect(target.itemTags).toBeUndefined();
+      expect(target.itemTagsEvalType).toBeUndefined();
+    });
+
+    // A migrated query must return the same items: item.get gets the same tags and evaltype the
+    // free-text filter produced before schema 14.
+    describe('item.get request', () => {
+      const itemGetParams = async (target: any) => {
+        const request = jest.fn().mockResolvedValue([]);
+        const zabbix: any = Object.create(Zabbix.prototype);
+        zabbix.zabbixAPI = Object.assign(Object.create(ZabbixAPIConnector.prototype), {
+          version: '7.0.0',
+          request,
+          isZabbix54OrHigher: () => true,
+        });
+        zabbix.isZabbix54OrHigher = () => true;
+        zabbix.getHosts = jest.fn().mockResolvedValue([{ hostid: '10' }]);
+        zabbix.getItemTags = jest.fn().mockResolvedValue([{ name: 'component: cpu' }, { name: 'component: memory' }]);
+        zabbix.expandUserMacro = (items: any) => items;
+        await zabbix.getItemsFromTarget(target, {});
+        return request.mock.calls[0][1];
+      };
+
+      // What the free-text filter sent before schema 14: every "tag: value" with operator '1'
+      // (a regex first expanded to the matching tags), evaltype 2.
+      it.each([
+        [
+          'a tag list',
+          'component: cpu, env: prod, legacy',
+          [
+            { tag: 'component', value: 'cpu', operator: '1' },
+            { tag: 'env', value: 'prod', operator: '1' },
+            { tag: 'legacy', value: '', operator: '1' },
+          ],
+        ],
+        ['a single tag', 'component: cpu', [{ tag: 'component', value: 'cpu', operator: '1' }]],
+        [
+          'a regex',
+          '/^component/',
+          [
+            { tag: 'component', value: 'cpu', operator: '1' },
+            { tag: 'component', value: 'memory', operator: '1' },
+          ],
+        ],
+      ])('should send the same item.get tags as before for %s', async (_name, filter, legacyTags) => {
+        const params = await itemGetParams(migrate(metricsTarget({ itemTag: { filter } })));
+
+        expect(params.tags).toEqual(legacyTags);
+        expect(params.evaltype).toBe(2);
+      });
+
+      it('should send the legacy filter as Equals rows', () => {
+        const target = migrate(metricsTarget());
+        expect(itemTagsToQueryParam(target.itemTags)).toEqual([
+          { tag: 'component', value: 'cpu', operator: '1' },
+          { tag: 'env', value: 'prod', operator: '1' },
+          { tag: 'legacy', value: '', operator: '1' },
+        ]);
+      });
     });
   });
 

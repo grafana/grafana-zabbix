@@ -53,10 +53,13 @@ type QueryModel struct {
 	Group       QueryFilter `json:"group"`
 	Host        QueryFilter `json:"host"`
 	Application QueryFilter `json:"application"`
-	ItemTag     QueryFilter `json:"itemTag"`
-	Item        QueryFilter `json:"item"`
-	// "0" (AND/OR) or "2" (OR, default) for comma-separated item tags
-	ItemTagEvalType string `json:"itemTagEvalType,omitempty"`
+	// Deprecated free-text item tag filter, read only when ItemTags is empty (alert rules and
+	// queries saved before query schema 14)
+	ItemTag QueryFilter `json:"itemTag"`
+	Item    QueryFilter `json:"item"`
+	// Item tag builder rows and how they combine: "0" (AND/OR) or "2" (OR, default)
+	ItemTags         []zabbix.ItemTagFilter `json:"itemTags,omitempty"`
+	ItemTagsEvalType string                 `json:"itemTagsEvalType,omitempty"`
 
 	// Item ID mode
 	ItemIDs string `json:"itemids,omitempty"`

@@ -12,6 +12,9 @@ interface Props {
   // Zabbix >= 5.4 (problem.get/event.get accept operators other than Contains/Equals)
   supportsExtendedOperators: boolean;
   evalType?: ZabbixTagEvalType;
+  // When set, the AND/OR switch is disabled and this text explains why
+  evalTypeDisabledReason?: string;
+  addLabel?: string;
   onChange: (tagFilters: ProblemTagFilter[]) => void;
   onEvalTypeChange: (evalType: ZabbixTagEvalType) => void;
 }
@@ -27,6 +30,8 @@ export const ProblemTagFilterEditor = ({
   version,
   supportsExtendedOperators,
   evalType,
+  evalTypeDisabledReason,
+  addLabel = 'Add new tag filter',
   onChange,
   onEvalTypeChange,
 }: Props) => {
@@ -90,14 +95,21 @@ export const ProblemTagFilterEditor = ({
     <div>
       <Stack direction="row">
         <Tooltip content="Add tag filter">
-          <Button icon="plus" variant="secondary" aria-label="Add new tag filter" onClick={onAddTagFilter} />
+          <Button icon="plus" variant="secondary" aria-label={addLabel} onClick={onAddTagFilter} />
         </Tooltip>
-        {tagFilters.length > 0 && (
+        {tagFilters.length > 0 && !evalTypeDisabledReason && (
           <RadioButtonGroup
             options={evalTypeOptions}
             onChange={onEvalTypeChange}
             value={evalType ?? ZabbixTagEvalType.AndOr}
           />
+        )}
+        {tagFilters.length > 0 && evalTypeDisabledReason && (
+          <Tooltip content={evalTypeDisabledReason}>
+            <div>
+              <RadioButtonGroup options={evalTypeOptions} value={evalType} disabled />
+            </div>
+          </Tooltip>
         )}
       </Stack>
       <Stack direction="column">
