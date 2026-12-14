@@ -870,6 +870,7 @@ describe('Zabbix', () => {
         item: { filter: 'CPU' },
         hostTags,
         evaltype: '2' as any,
+        itemTagsEvalType: '0' as any,
       };
 
       const result = await zabbix.getItemsFromTarget(target, { itemtype: 'num', showDisabledItems: false });
@@ -878,11 +879,12 @@ describe('Zabbix', () => {
         showDisabledItems: false,
         hostTags,
         evaltype: '2',
+        itemTagsEvalType: '0',
       });
       expect(result).toEqual([{ itemid: '1' }]);
     });
 
-    it('does not forward hostTags and evaltype when queryType is non-Metrics (e.g. Text)', async () => {
+    it('does not forward hostTags, evaltype and itemTagsEvalType when queryType is non-Metrics (e.g. Text)', async () => {
       zabbix.getItems = jest.fn().mockResolvedValue([{ itemid: '1' }]);
       const hostTags = [{ tag: 'product', value: 'A', operator: '1' as any }];
       const target = {
@@ -894,6 +896,8 @@ describe('Zabbix', () => {
         item: { filter: 'Logs' },
         hostTags,
         evaltype: '2' as any,
+        // Left over from a Metrics query: the Text editor has no AND/OR switch
+        itemTagsEvalType: '0' as any,
       };
 
       await zabbix.getItemsFromTarget(target, { itemtype: 'text' });
@@ -901,6 +905,7 @@ describe('Zabbix', () => {
         itemtype: 'text',
         hostTags: undefined,
         evaltype: undefined,
+        itemTagsEvalType: undefined,
       });
     });
   });
@@ -936,7 +941,7 @@ describe('Zabbix', () => {
       expect(items).toEqual([{ itemid: '1', name: 'CPU' }]);
     });
 
-    it('does not forward hostTags and evaltype when queryType is non-Metrics (e.g. Triggers)', async () => {
+    it('does not forward hostTags and evaltype when queryType is non-Metrics (e.g. Triggers), but keeps itemTagsEvalType', async () => {
       zabbix.getHosts = jest.fn().mockResolvedValue([{ hostid: '10', name: 'host01' }]);
       zabbix.getApps = jest.fn().mockResolvedValue([{ applicationid: '100', name: 'App' }]);
       zabbix.getItems = jest.fn().mockResolvedValue([{ itemid: '1', name: 'CPU' }]);
@@ -951,6 +956,8 @@ describe('Zabbix', () => {
         item: { filter: 'CPU' },
         hostTags,
         evaltype: '0' as any,
+        // The Triggers editor has the item tag AND/OR switch
+        itemTagsEvalType: '0' as any,
       };
 
       await zabbix.getHostsFromICTarget(target, { itemtype: 'num' });
@@ -961,6 +968,7 @@ describe('Zabbix', () => {
         itemtype: 'num',
         hostTags: undefined,
         evaltype: undefined,
+        itemTagsEvalType: '0',
       });
     });
   });

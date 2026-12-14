@@ -65,14 +65,18 @@ test.describe('item tags migrated from the free-text filter', () => {
     await expect(page.getByLabel('Remove tag filter')).toHaveCount(1);
   });
 
-  test('a regex stays one row, matched with OR and the AND/OR switch disabled', async ({ page }) => {
+  test('a regex stays one row, matched with OR, with the AND/OR switch, operator and value disabled', async ({
+    page,
+  }) => {
     const items = nextQueryItems(page);
-    await page.goto(exploreUrl(metricsQuery({ schema: 13, itemTag: { filter: '/^e2e_(a|b): x$/' } })));
-    expect(await items).toEqual(ITEMS);
+    // Matches only e2e_b: x, which only E2E item 0 has, so the check fails if the regex is dropped
+    await page.goto(exploreUrl(metricsQuery({ schema: 13, itemTag: { filter: '/^e2e_(b|c): x$/' } })));
+    expect(await items).toEqual(['E2E item 0']);
 
     await expect(page.getByLabel('Remove tag filter')).toHaveCount(1);
     await expect(orRadio(page)).toBeChecked();
     await expect(andOrRadio(page)).toBeDisabled();
+    await expect(page.getByPlaceholder('Tag value')).toBeDisabled();
   });
 
   // Alert rules never go through the frontend migration: the backend converts the legacy filter.

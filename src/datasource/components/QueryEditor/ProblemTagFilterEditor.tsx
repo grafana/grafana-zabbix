@@ -3,6 +3,7 @@ import { Button, Combobox, ComboboxOption, Input, RadioButtonGroup, Stack, Toolt
 import { ProblemTagFilter, ZabbixTagEvalType } from 'datasource/types/query';
 import { TagOperatorLabel, TagOperatorValue } from './types';
 import { getHostTagOptionLabel } from './utils';
+import { isRegex } from '../../utils';
 
 interface Props {
   tagFilters: ProblemTagFilter[];
@@ -14,6 +15,9 @@ interface Props {
   evalType?: ZabbixTagEvalType;
   // When set, the AND/OR switch is disabled and this text explains why
   evalTypeDisabledReason?: string;
+  // When set, a row whose tag is a regex (/.../) is matched as Equals on the tags it finds: its operator
+  // and value are disabled and this text explains why
+  regexRowReason?: string;
   addLabel?: string;
   onChange: (tagFilters: ProblemTagFilter[]) => void;
   onEvalTypeChange: (evalType: ZabbixTagEvalType) => void;
@@ -31,6 +35,7 @@ export const ProblemTagFilterEditor = ({
   supportsExtendedOperators,
   evalType,
   evalTypeDisabledReason,
+  regexRowReason,
   addLabel = 'Add new tag filter',
   onChange,
   onEvalTypeChange,
@@ -114,6 +119,7 @@ export const ProblemTagFilterEditor = ({
       </Stack>
       <Stack direction="column">
         {tagFilters.map((filter, index) => {
+          const regexRow = !!regexRowReason && isRegex(filter.tag);
           return (
             <Stack key={`problem-tag-filter-${index}`} direction="row">
               <Combobox
@@ -124,28 +130,46 @@ export const ProblemTagFilterEditor = ({
                 createCustomValue={true}
                 placeholder="Tag"
               />
-              <Combobox
-                value={filter.operator}
-                onChange={(option: ComboboxOption<TagOperatorValue>) =>
-                  setTagFilterProp(index, { operator: option.value })
-                }
-                options={operatorOptions}
-                width={19}
-              />
-              {filter.operator !== TagOperatorValue.Exists && filter.operator !== TagOperatorValue.DoesNotExist && (
-                <Input
-                  value={valueDrafts[index] ?? filter.value}
-                  onChange={(evt: FormEvent<HTMLInputElement>) => {
-                    const value = evt?.currentTarget?.value ?? '';
-                    setValueDrafts((prevDrafts) => ({ ...prevDrafts, [index]: value }));
-                  }}
-                  onBlur={(evt: FormEvent<HTMLInputElement>) =>
-                    setTagFilterProp(index, { value: evt?.currentTarget?.value ?? '' })
+              {regexRow && (
+                <Tooltip content={regexRowReason!}>
+                  <Stack direction="row">
+                    <Combobox
+                      value={TagOperatorValue.Equals}
+                      onChange={() => {}}
+                      options={operatorOptions}
+                      width={19}
+                      disabled
+                    />
+                    <Input value="" width={19} placeholder="Tag value" disabled />
+                  </Stack>
+                </Tooltip>
+              )}
+              {!regexRow && (
+                <Combobox
+                  value={filter.operator}
+                  onChange={(option: ComboboxOption<TagOperatorValue>) =>
+                    setTagFilterProp(index, { operator: option.value })
                   }
+                  options={operatorOptions}
                   width={19}
-                  placeholder="Tag value"
                 />
               )}
+              {!regexRow &&
+                filter.operator !== TagOperatorValue.Exists &&
+                filter.operator !== TagOperatorValue.DoesNotExist && (
+                  <Input
+                    value={valueDrafts[index] ?? filter.value}
+                    onChange={(evt: FormEvent<HTMLInputElement>) => {
+                      const value = evt?.currentTarget?.value ?? '';
+                      setValueDrafts((prevDrafts) => ({ ...prevDrafts, [index]: value }));
+                    }}
+                    onBlur={(evt: FormEvent<HTMLInputElement>) =>
+                      setTagFilterProp(index, { value: evt?.currentTarget?.value ?? '' })
+                    }
+                    width={19}
+                    placeholder="Tag value"
+                  />
+                )}
               <Tooltip content="Remove tag filter">
                 <Button
                   key={`remove-problem-tag-${index}`}

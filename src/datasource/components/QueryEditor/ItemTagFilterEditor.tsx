@@ -4,6 +4,7 @@ import { ItemTagFilter, ZabbixMetricsQuery, ZabbixTagEvalType } from '../../type
 import { isRegex } from '../../utils';
 import { ZabbixDatasource } from '../../datasource';
 import { ProblemTagFilterEditor } from './ProblemTagFilterEditor';
+import { TagOperatorValue } from './types';
 
 interface Props {
   query: ZabbixMetricsQuery;
@@ -27,8 +28,17 @@ export const ItemTagFilterEditor = ({ query, datasource, tagOptions, onChange }:
       evalTypeDisabledReason={
         hasRegex ? 'A regex tag matches any of its tags, so rows are combined with OR' : undefined
       }
+      regexRowReason="A regex tag matches the item tags it finds with Equals, so it has no operator or value"
       addLabel="Add item tag filter"
-      onChange={(rows: ItemTagFilter[]) => onChange({ ...query, itemTags: rows })}
+      onChange={(rows: ItemTagFilter[]) =>
+        onChange({
+          ...query,
+          // Keep the stored row in line with how a regex row is matched
+          itemTags: rows.map((row) =>
+            isRegex(row.tag) ? { ...row, operator: TagOperatorValue.Equals, value: '' } : row
+          ),
+        })
+      }
       onEvalTypeChange={(itemTagsEvalType) => onChange({ ...query, itemTagsEvalType })}
     />
   );

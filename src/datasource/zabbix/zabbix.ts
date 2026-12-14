@@ -348,7 +348,8 @@ export class Zabbix implements ZabbixConnector {
       ...options,
       hostTags: options.hostTags ?? (isMetrics ? target.hostTags : undefined),
       evaltype: options.evaltype ?? (isMetrics ? target.evaltype : undefined),
-      itemTagsEvalType: target.itemTagsEvalType,
+      // The Text editor has no AND/OR switch, so a value left over from Metrics must not apply
+      itemTagsEvalType: isMetrics ? target.itemTagsEvalType : undefined,
     });
   }
 

@@ -1293,6 +1293,56 @@ describe('ZabbixDatasource', () => {
         expect(interpolate([{ tag: '$itemtag', value: '', operator: '1' }])).toEqual([]);
       });
 
+      it('should keep the raw migrated row when its variable has nothing selected, so it matches nothing', () => {
+        mockTemplateSrv({ itemtag: [] });
+        const rows = [{ tag: '$itemtag', value: '', operator: '1' }];
+        expect(interpolate(rows)).toEqual(rows);
+      });
+
+      it('should keep the raw migrated row when its single-value variable is empty', () => {
+        mockTemplateSrv({ itemtag: '' });
+        const rows = [{ tag: '$itemtag', value: '', operator: '1' }];
+        expect(interpolate(rows)).toEqual(rows);
+      });
+
+      it('should keep the raw rows under AND/OR when a migrated row has nothing selected', () => {
+        mockTemplateSrv({ itemtag: [] });
+        const rows = [
+          { tag: '$itemtag', value: '', operator: '1' },
+          { tag: 'team', value: 'ops', operator: '1' },
+        ];
+        expect(interpolate(rows, '0')).toEqual(rows);
+      });
+
+      it('should keep the other rows under OR when a migrated row has nothing selected', () => {
+        mockTemplateSrv({ itemtag: [] });
+        const rows = [
+          { tag: '$itemtag', value: '', operator: '1' },
+          { tag: 'team', value: 'ops', operator: '1' },
+        ];
+        expect(interpolate(rows, '2')).toEqual([{ tag: 'team', value: 'ops', operator: '1' }]);
+      });
+
+      it('should treat an unset AND/OR as OR, as the builder shows it', () => {
+        mockTemplateSrv({ itemtag: [] });
+        const rows = [
+          { tag: '$itemtag', value: '', operator: '1' },
+          { tag: 'team', value: 'ops', operator: '1' },
+        ];
+        expect(ctx.ds.interpolateVariablesInQueries([{ refId: 'A', itemTags: rows } as any], {})[0].itemTags).toEqual([
+          { tag: 'team', value: 'ops', operator: '1' },
+        ]);
+      });
+
+      it('should treat AND/OR as OR while a regex row is present', () => {
+        mockTemplateSrv({ itemtag: [] });
+        const rows = [
+          { tag: '$itemtag', value: '', operator: '1' },
+          { tag: '/^team/', value: '', operator: '1' },
+        ];
+        expect(interpolate(rows, '0')).toEqual([{ tag: '/^team/', value: '', operator: '1' }]);
+      });
+
       it('should keep a regex row for expansion at query time', () => {
         mockTemplateSrv({});
         expect(interpolate([{ tag: '/^component/', value: '', operator: '1' }])).toEqual([

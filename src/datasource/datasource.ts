@@ -1172,6 +1172,7 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
       return undefined;
     }
     const rows: ItemTagFilter[] = [];
+    let emptyVariable = false;
     for (const filter of filters) {
       if (utils.isRegex(filter.tag)) {
         rows.push({ ...filter, tag: utils.replaceTemplateVars(this.templateSrv, filter.tag, scopedVars) });
@@ -1188,12 +1189,21 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
       if (utils.referencesAllValue(this.templateSrv, filter.tag, scopedVars)) {
         continue;
       }
+      const before = rows.length;
       for (const text of utils.expandMultiValueTemplateVar(this.templateSrv, filter.tag, scopedVars)) {
         rows.push(...utils.parseLegacyItemTags(text).map((row) => ({ ...row, operator: filter.operator })));
       }
+      emptyVariable ||= rows.length === before;
     }
+    // What the query sends: OR when unset, as the builder shows, and forced by a regex row
+    const effective = !evaltype || filters.some((f) => utils.isRegex(f.tag)) ? ZabbixTagEvalType.Or : evaltype;
     // Regex rows hold no variables any more and pass through unchanged
-    return this.interpolateHostTagFilters(rows, evaltype, scopedVars);
+    const result = this.interpolateHostTagFilters(rows, effective, scopedVars);
+    // A variable with nothing selected matches nothing, as for host tags: under OR other rows can still match
+    if (emptyVariable && (effective !== ZabbixTagEvalType.Or || !result?.length)) {
+      return null;
+    }
+    return result;
   }
 
   interpolateVariablesInQueries(queries: ZabbixMetricsQuery[], scopedVars: ScopedVars): ZabbixMetricsQuery[] {
