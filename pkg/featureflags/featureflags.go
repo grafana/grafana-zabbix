@@ -58,7 +58,8 @@ func newClient() *client {
 var defaultClient = newClient()
 
 // IsEnabled returns the cached answer for flag and the tenant of ctx, or defaultValue for a disabled flag or when
-// there is no answer. Only the first query for a key waits for an answer, and only until ctx ends.
+// there is no answer. A query waits only when nothing is cached for the key or the cached answer is past its stale
+// limit, and only until ctx ends.
 func IsEnabled(ctx context.Context, flag string, defaultValue bool) bool {
 	return defaultClient.isEnabled(ctx, flag, defaultValue)
 }
@@ -96,12 +97,13 @@ func (c *client) isEnabled(ctx context.Context, flag string, defaultValue bool) 
 }
 
 // cached returns the entry for key and whether it was already cached, starting one refresh when the entry is missing
-// or expired. With no entry, it waits for that refresh until ctx is done.
+// or expired. With no entry, or an answer past its stale limit, it waits for that refresh until ctx is done.
 func (c *client) cached(ctx context.Context, logger log.Logger, key, flag string, of config.OpenFeatureConfig, evalCtx openfeature.FlattenedContext) (cacheEntry, bool) {
 	c.mu.Lock()
+	now := time.Now()
 	entry, ok := c.cache[key]
 	done, refreshing := c.refreshing[key]
-	if (!ok || !time.Now().Before(entry.expires)) && !refreshing {
+	if (!ok || !now.Before(entry.expires)) && !refreshing {
 		done = make(chan struct{})
 		c.refreshing[key] = done
 		// The refresh outlives the query that starts it, and its answer serves every query in the TTL window.
@@ -109,7 +111,7 @@ func (c *client) cached(ctx context.Context, logger log.Logger, key, flag string
 		c.refreshes.Go(func() { c.refresh(refreshCtx, logger, key, flag, of, evalCtx) })
 	}
 	c.mu.Unlock()
-	if ok {
+	if ok && (entry.staleUntil.IsZero() || now.Before(entry.staleUntil)) {
 		return entry, true
 	}
 
