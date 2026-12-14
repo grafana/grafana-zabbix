@@ -312,3 +312,75 @@
     color: $input-color;
   }
 }
+
+// Scope wrapping to the data grid. Keep the original styles for fixed layouts.
+.react-table-v8.zbx-auto-columns {
+  table-layout: auto;
+  width: 100%;
+
+  > thead > tr > th,
+  > tbody > tr.odd-row > td,
+  > tbody > tr.even-row > td {
+    padding: 0.45em 0.6em;
+    vertical-align: middle;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    overflow: visible;
+    text-align: left;
+  }
+
+  > thead > tr > th {
+    white-space: normal;
+  }
+
+  > tbody > tr:is(.odd-row, .even-row) > td {
+    &.custom-expander {
+      padding: 0;
+      width: 1%;
+    }
+
+    &.problem-severity {
+      padding: 0;
+      height: 1px;
+
+      .severity-cell {
+        position: static;
+        box-sizing: border-box;
+        min-height: 100%;
+        padding: 0.45em 0.6em;
+      }
+    }
+
+    &.problem-tags .zbx-tag {
+      display: inline-block;
+      max-width: 100%;
+      box-sizing: border-box;
+      margin: 2px 0;
+      height: auto;
+      line-height: 1.4;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      vertical-align: middle;
+      text-align: left;
+
+      + .zbx-tag {
+        margin-left: 0.25em;
+        max-width: calc(100% - 0.25em);
+      }
+    }
+
+    // The links have inline truncation styles in the fixed layouts.
+    &.zbx-data-links a {
+      white-space: normal !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+  }
+
+  .problem-details-container {
+    contain: inline-size;
+  }
+}
