@@ -285,13 +285,23 @@ describe('ZabbixDatasource', () => {
 
   describe('When querying annotations', () => {
     const problems = [
-      { name: 'High CPU', value: '1', timestamp: 100, hosts: [{ name: 'web01' }], acknowledges: [] },
+      { name: 'High CPU', value: '1', timestamp: 100, hosts: [{ name: 'web01' }], acknowledged: '0', acknowledges: [] },
       {
         name: 'Disk full',
         value: '1',
         timestamp: 200,
+        acknowledged: '1',
         hosts: [{ name: 'db01' }],
         acknowledges: [{ clock: 150, username: 'Admin', name: 'Zabbix', surname: 'Administrator', message: 'On it' }],
+      },
+      {
+        name: 'Ping loss',
+        value: '1',
+        timestamp: 300,
+        hosts: [{ name: 'sw01' }],
+        // Commented but not acknowledged: must stay visible.
+        acknowledged: '0',
+        acknowledges: [{ clock: 250, username: 'Admin', name: 'Zabbix', surname: 'Administrator', message: 'Looking' }],
       },
     ];
     const buildAnnotationTarget = (options: any = {}) => ({
@@ -309,13 +319,13 @@ describe('ZabbixDatasource', () => {
     });
 
     it('hides acknowledged events when options.hideAcknowledged is set', async () => {
-      expect((await run()).map((a) => a.time)).toEqual([100000, 200000]);
-      expect((await run({ hideAcknowledged: true })).map((a) => a.time)).toEqual([100000]);
+      expect((await run()).map((a) => a.time)).toEqual([100000, 200000, 300000]);
+      expect((await run({ hideAcknowledged: true })).map((a) => a.time)).toEqual([100000, 300000]);
     });
 
     it('adds host names as tags when options.showHostname is set', async () => {
-      expect((await run()).map((a) => a.tags)).toEqual([[], []]);
-      expect((await run({ showHostname: true })).map((a) => a.tags)).toEqual([['web01'], ['db01']]);
+      expect((await run()).map((a) => a.tags)).toEqual([[], [], []]);
+      expect((await run({ showHostname: true })).map((a) => a.tags)).toEqual([['web01'], ['db01'], ['sw01']]);
     });
 
     it('shows the acknowledging user login', async () => {

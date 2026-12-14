@@ -901,9 +901,8 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
 
         // Hide acknowledged events if option enabled
         if (annotation.options.hideAcknowledged) {
-          problems = _.filter(problems, (p) => {
-            return !p.acknowledges?.length;
-          });
+          // A problem can have ack history (e.g. a comment or unacknowledge) and still be unacknowledged.
+          problems = _.filter(problems, (p) => p.acknowledged !== '1');
         }
 
         return _.map(problems, (p) => {
