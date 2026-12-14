@@ -70,3 +70,20 @@ test.describe('Query editor with fixture data', () => {
     expect(res.status()).toBe(200);
   });
 });
+
+test.describe('Query editor dropdowns', () => {
+  // #2656: typing a filter that leaves fewer options than the selected option's position,
+  // then pressing Enter, used to send `undefined` to onChange and crash the editor.
+  test('pressing Enter after filtering a dropdown keeps the editor working', async ({ page }) => {
+    await page.goto(exploreUrl(problemsQuery));
+    const queryType = page.getByText('Query type', { exact: true }).locator('xpath=following::input[1]');
+    await expect(queryType).toHaveValue('Problems');
+
+    await queryType.click();
+    await queryType.pressSequentially('Metrics');
+    await queryType.press('Enter');
+
+    await expect(page.getByText('An unexpected error happened')).toHaveCount(0);
+    await expect(page.getByText('Group', { exact: true })).toBeVisible();
+  });
+});
