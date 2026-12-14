@@ -14,7 +14,8 @@ export const MODE_ITEMID = '3';
 export const MODE_TRIGGERS = '4';
 export const MODE_PROBLEMS = '5';
 export const MODE_MACROS = '6';
-// '7' and '8' are reserved: legacy triggers count/macros modes remapped by migrations (schema < 11)
+export const MODE_MULTIMETRIC_TABLE = '7';
+// '8' is skipped: a legacy macros mode remapped by migrations for queries without schema (< 11)
 export const MODE_LOGS = '9';
 
 // Logs query data sources

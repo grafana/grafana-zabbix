@@ -1,6 +1,6 @@
 import _ from 'lodash';
 import * as utils from '../utils';
-import { replaceTemplateVars, zabbixTemplateFormat } from '../utils';
+import { replaceTemplateVars, zabbixTemplateFormat, mapValueWithZabbixMapping } from '../utils';
 
 describe('Utils', () => {
   describe('expandItemName()', () => {
@@ -227,6 +227,136 @@ describe('Utils', () => {
       let expected_result = '/^(backend01|backend02)$/';
 
       testReplacingVariable(target, template_var_value, expected_result, done);
+    });
+  });
+
+  describe('replaceTemplateVarsInPattern()', () => {
+    const templateSrvWith = (varValue: string | string[]): any => ({
+      replace: jest.fn((target: string, _scopedVars: unknown, format: (value: string | string[]) => string) =>
+        target.replace(/\$iface/g, () => format(varValue))
+      ),
+    });
+
+    it('escapes the literal text of a plain key so it still matches the key exactly', () => {
+      const result = utils.replaceTemplateVarsInPattern(templateSrvWith('eth0'), 'net.if.in[$iface]', {});
+
+      expect(result).toBe('/^net\\.if\\.in\\[eth0\\]$/');
+      const re = new RegExp(result.slice(1, -1));
+      expect(re.test('net.if.in[eth0]')).toBe(true);
+      expect(re.test('net.if.ine')).toBe(false);
+    });
+
+    it('turns a multi-value variable into an alternation of escaped values', () => {
+      const result = utils.replaceTemplateVarsInPattern(templateSrvWith(['eth0', 'eth0.100']), 'net.if.in[$iface]', {});
+
+      expect(result).toBe('/^net\\.if\\.in\\[(eth0|eth0\\.100)\\]$/');
+    });
+
+    it('keeps a pattern without variables as an exact match', () => {
+      expect(utils.replaceTemplateVarsInPattern(templateSrvWith('eth0'), 'net.if.in[eth0]', {})).toBe(
+        'net.if.in[eth0]'
+      );
+    });
+
+    it('leaves the text of a regex pattern as written', () => {
+      const result = utils.replaceTemplateVarsInPattern(templateSrvWith('eth0'), '/^Interface $iface: .*/', {});
+
+      expect(result).toBe('/^Interface eth0: .*/');
+    });
+
+    it('keeps a custom All value as a regex, since Grafana inserts it without formatting', () => {
+      const templateSrv: any = {
+        replace: jest.fn((target: string) => target.replace(/\$iface/g, '.*')),
+      };
+
+      const result = utils.replaceTemplateVarsInPattern(templateSrv, 'net.if.in[$iface]', {});
+
+      expect(result).toBe('/^net\\.if\\.in\\[.*\\]$/');
+      expect(new RegExp(result.slice(1, -1)).test('net.if.in[eth9]')).toBe(true);
+    });
+
+    it('supports the ${var} syntax', () => {
+      const templateSrv: any = {
+        replace: jest.fn((target: string, _scopedVars: unknown, format: (value: string) => string) =>
+          target.replace('${iface}', () => format('eth0'))
+        ),
+      };
+
+      expect(utils.replaceTemplateVarsInPattern(templateSrv, 'net.if.in[${iface}]', {})).toBe(
+        '/^net\\.if\\.in\\[eth0\\]$/'
+      );
+    });
+
+    it('keeps a reference to an unknown variable as literal text', () => {
+      expect(utils.replaceTemplateVarsInPattern(templateSrvWith('eth0'), 'net.if.in[$other]', {})).toBe(
+        'net.if.in[$other]'
+      );
+      expect(utils.replaceTemplateVarsInPattern(templateSrvWith('eth0'), 'net.if.$other[$iface]', {})).toBe(
+        '/^net\\.if\\.\\$other\\[eth0\\]$/'
+      );
+    });
+
+    it('keeps a pattern that is only a variable with a regex value as that regex', () => {
+      // A custom All value of /.*/ (the match-all value in the docs) and a ${var:raw} regex value are
+      // inserted without formatting; wrapping them again would only match names in slashes.
+      const customAll: any = { replace: jest.fn((target: string) => target.replace('$iface', '/.*/')) };
+      const rawRegex: any = {
+        replace: jest.fn((target: string) => target.replace('${iface:raw}', '/^net\\.if\\.in\\[eth[01]\\]$/')),
+      };
+
+      expect(utils.replaceTemplateVarsInPattern(customAll, '$iface', {})).toBe('/.*/');
+      expect(utils.replaceTemplateVarsInPattern(rawRegex, '${iface:raw}', {})).toBe('/^net\\.if\\.in\\[eth[01]\\]$/');
+    });
+  });
+
+  describe('getValueMapping()', () => {
+    it('should key the options by the raw value', () => {
+      const valueMappings = [
+        {
+          valuemapid: '7',
+          mappings: [
+            { type: '0', value: '1', newvalue: 'Up' },
+            { type: '0', value: '0', newvalue: 'Down' },
+          ],
+        },
+      ];
+      expect(utils.getValueMapping({ valuemapid: '7' }, valueMappings)).toEqual([
+        { type: 'value', options: { '1': { text: 'Up' } } },
+        { type: 'value', options: { '0': { text: 'Down' } } },
+      ]);
+    });
+
+    it('should return null when the item has no mapping', () => {
+      expect(utils.getValueMapping({ valuemapid: '9' }, [])).toBeNull();
+    });
+  });
+
+  describe('mapValueWithZabbixMapping()', () => {
+    const mappings = [
+      {
+        valuemapid: '7',
+        mappings: [
+          { type: '0', value: '10.0.0.1', newvalue: 'gateway' },
+          { type: '4', value: '^10\\.', newvalue: 'lan' },
+        ],
+      },
+    ];
+
+    it('should return the mapped text for an exact match', () => {
+      expect(mapValueWithZabbixMapping({ valuemapid: '7' }, mappings, '10.0.0.1')).toBe('gateway');
+    });
+
+    it('should return the value unchanged when there is no matching entry', () => {
+      expect(mapValueWithZabbixMapping({ valuemapid: '7' }, mappings, '10.0.0.2')).toBe('10.0.0.2');
+    });
+
+    it('should return the value unchanged when the item has no mapping', () => {
+      expect(mapValueWithZabbixMapping({ valuemapid: '0' }, mappings, '10.0.0.1')).toBe('10.0.0.1');
+      expect(mapValueWithZabbixMapping({ valuemapid: '7' }, undefined, '10.0.0.1')).toBe('10.0.0.1');
+    });
+
+    it('should keep a null value as null', () => {
+      expect(mapValueWithZabbixMapping({ valuemapid: '7' }, mappings, null)).toBeNull();
     });
   });
 

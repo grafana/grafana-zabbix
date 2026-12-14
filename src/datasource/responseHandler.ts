@@ -317,6 +317,10 @@ export function isConvertibleToWide(data: DataFrame[]): boolean {
 
   for (let i = 1; i < data.length; i++) {
     const timeField = data[i].fields.find((f) => f.type === FieldType.time);
+    // A frame without a time field, such as a Multi-metric Table, can't join a wide time series.
+    if (!timeField) {
+      return false;
+    }
 
     for (let j = 0; j < Math.min(data.length, 2); j++) {
       if (timeField.values.get(j) !== first.values.get(j)) {
@@ -644,7 +648,7 @@ export function handleLogs(history: any[], items: any[], target: ZabbixMetricsQu
   return frame;
 }
 
-function handleHistoryAsTable(history, items, target) {
+function handleHistoryAsTable(history, items, target, valueMappings?: any[]) {
   const hosts: string[] = [];
   const itemNames: string[] = [];
   const keys: string[] = [];
@@ -663,6 +667,11 @@ function handleHistoryAsTable(history, items, target) {
     // Regex-based extractor
     if (target.textFilter) {
       lastValue = extractText(lastValue, target.textFilter, target.useCaptureGroups);
+    }
+
+    // Table rows come from different items, so a single field mapping can't be used: map the text here
+    if (target.options?.useZabbixValueMapping) {
+      lastValue = utils.mapValueWithZabbixMapping(item, valueMappings, lastValue);
     }
 
     let host: any = _.first(item.hosts);
