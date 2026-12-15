@@ -1,0 +1,503 @@
+{
+  "$schema": "https://raw.githubusercontent.com/grafana/dsconfig/refs/tags/dsconfig/v0.0.14/dsconfig/schema.json",
+  "schemaVersion": "v1",
+  "pluginType": "alexanderzobnin-zabbix-datasource",
+  "pluginName": "Zabbix",
+  "docURL": "https://grafana.com/docs/plugins/alexanderzobnin-zabbix-app/latest/configure/",
+  "baseFields": [
+    {
+      "from": "plugin_sdk_settings",
+      "exclude": ["plugin_sdk_settings.sigV4Auth"],
+      "patch": {
+        "plugin_sdk_settings.url": {
+          "label": "URL",
+          "description": "Full URL of the Zabbix JSON-RPC API endpoint, including the /api_jsonrpc.php path (for example, http://zabbix.example.com/api_jsonrpc.php or http://localhost/zabbix/api_jsonrpc.php). Requests are posted directly to this URL; api_jsonrpc.php is not appended automatically.",
+          "placeholder": "http://localhost/zabbix/api_jsonrpc.php"
+        },
+        "plugin_sdk_settings.access": {
+          "description": "Routing mode for requests. Zabbix is a backend data source and only supports proxy (Server) mode; always keep the default value of proxy."
+        },
+        "plugin_sdk_settings.keepCookies": {
+          "description": "Exposed by the shared advanced HTTP settings editor, but the Zabbix backend HTTP client does not enable HTTP header forwarding, so cookies are not forwarded to Zabbix."
+        },
+        "plugin_sdk_settings.timeout": {
+          "label": "Timeout",
+          "description": "Zabbix API HTTP request timeout in whole seconds (integer) for individual API calls. Defaults to 30 seconds when omitted or empty; setting 0 disables the HTTP client timeout.",
+          "placeholder": "30",
+          "defaultValue": 30
+        },
+        "plugin_sdk_settings.basicAuth": {
+          "description": "Enable HTTP Basic authentication for an HTTP reverse proxy in front of Zabbix (distinct from Zabbix user login credentials). Not supported for Zabbix 7.2 and later."
+        },
+        "plugin_sdk_settings.oauthPassThru": {
+          "description": "Exposed by the shared HTTP auth editor, but the Zabbix backend HTTP client does not enable HTTP header forwarding, so OAuth identity tokens are not forwarded to Zabbix. Configure Zabbix authType credentials (and optionally perUserAuth) instead."
+        }
+      }
+    }
+  ],
+  "fields": [
+    {
+      "id": "auth.authType",
+      "key": "authType",
+      "label": "Auth type",
+      "description": "Zabbix API authentication method. Choose userLogin to authenticate with a Zabbix username and password, or token to authenticate with a Zabbix API token (Zabbix 5.4 and later). Defaults to userLogin.",
+      "valueType": "string",
+      "target": "jsonData",
+      "role": "auth.discriminator",
+      "defaultValue": "userLogin",
+      "validations": [
+        {
+          "type": "allowedValues",
+          "values": ["userLogin", "token"]
+        }
+      ],
+      "ui": {
+        "component": "select",
+        "options": [
+          {
+            "label": "User and password",
+            "value": "userLogin"
+          },
+          {
+            "label": "API token",
+            "value": "token"
+          }
+        ]
+      }
+    },
+    {
+      "id": "auth.username",
+      "key": "username",
+      "label": "Username",
+      "description": "Zabbix user account name used for userLogin authentication.",
+      "valueType": "string",
+      "target": "jsonData",
+      "dependsOn": "auth.authType == 'userLogin' || auth.authType == ''",
+      "requiredWhen": "auth.authType == 'userLogin' || auth.authType == ''",
+      "ui": {
+        "component": "input",
+        "placeholder": "Username"
+      }
+    },
+    {
+      "id": "auth.password",
+      "key": "password",
+      "label": "Password",
+      "description": "Zabbix user password used for userLogin authentication.",
+      "valueType": "string",
+      "target": "secureJsonData",
+      "dependsOn": "auth.authType == 'userLogin' || auth.authType == ''",
+      "requiredWhen": "auth.authType == 'userLogin' || auth.authType == ''",
+      "ui": {
+        "component": "input",
+        "placeholder": "Password"
+      }
+    },
+    {
+      "id": "auth.apiToken",
+      "key": "apiToken",
+      "label": "API Token",
+      "description": "Zabbix API token used for token authentication (supported in Zabbix 5.4 and later).",
+      "valueType": "string",
+      "target": "secureJsonData",
+      "role": "auth.bearer.token",
+      "dependsOn": "auth.authType == 'token'",
+      "requiredWhen": "auth.authType == 'token'",
+      "ui": {
+        "component": "input",
+        "placeholder": "API token"
+      }
+    },
+    {
+      "id": "zabbix.cacheTTL",
+      "key": "cacheTTL",
+      "label": "Cache TTL",
+      "description": "How long the plugin caches Zabbix metric names and metadata in memory. Backend accepts date units (d, w, M, y) or Go duration strings (including ms, us, ns, and decimals like 1.5h); for frontend compatibility, prefer a positive whole number with a single unit from s, m, h, d, w, M, or y (for example, 30s, 15m, 1h). Defaults to 1h.",
+      "valueType": "string",
+      "target": "jsonData",
+      "defaultValue": "1h",
+      "ui": {
+        "component": "input",
+        "placeholder": "1h"
+      }
+    },
+    {
+      "id": "zabbix.queryTimeout",
+      "key": "queryTimeout",
+      "label": "Query Timeout",
+      "description": "Maximum execution time in whole seconds (integer) for an entire query initiated by the plugin (which may span multiple API calls). Queries exceeding this limit are terminated automatically. Values less than or equal to 0 fall back to the default of 60 seconds.",
+      "valueType": "number",
+      "target": "jsonData",
+      "defaultValue": 60,
+      "ui": {
+        "component": "input",
+        "placeholder": "60"
+      }
+    },
+    {
+      "id": "trends.enabled",
+      "key": "trends",
+      "label": "Enable Trends",
+      "description": "Query Zabbix trends data (hourly aggregated min, avg, max) instead of raw history for older or wider time ranges. Defaults to false when omitted at runtime or in provisioning; the Grafana UI enables it (true) by default for new data sources.",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "defaultValue": false,
+      "ui": {
+        "component": "switch"
+      }
+    },
+    {
+      "id": "trends.from",
+      "key": "trendsFrom",
+      "label": "After",
+      "description": "Time age after which trends are queried instead of history. Set this to your Zabbix history storage period (for example, 7d or 30d). Backend accepts date units (d, w, M, y) or Go duration strings (including ms, us, ns, and decimals like 1.5h); for frontend compatibility, prefer a positive whole number with a single unit from s, m, h, d, w, M, or y (for example, 24h, 7d). Defaults to 7d.",
+      "valueType": "string",
+      "target": "jsonData",
+      "defaultValue": "7d",
+      "dependsOn": "trends.enabled == true",
+      "ui": {
+        "component": "input",
+        "placeholder": "7d"
+      }
+    },
+    {
+      "id": "trends.range",
+      "key": "trendsRange",
+      "label": "Range",
+      "description": "Time range width above which trends are queried instead of history (recommended 4d to 7d to prevent loading large amounts of history data). Backend accepts date units (d, w, M, y) or Go duration strings (including ms, us, ns, and decimals like 1.5h); for frontend compatibility, prefer a positive whole number with a single unit from s, m, h, d, w, M, or y (for example, 96h, 4d). Defaults to 4d.",
+      "valueType": "string",
+      "target": "jsonData",
+      "defaultValue": "4d",
+      "dependsOn": "trends.enabled == true",
+      "ui": {
+        "component": "input",
+        "placeholder": "4d"
+      }
+    },
+    {
+      "id": "dbConnection.enable",
+      "key": "dbConnectionEnable",
+      "label": "Enable Direct DB Connection",
+      "description": "Query Zabbix history and trends directly from an existing Grafana MySQL, PostgreSQL, InfluxDB, or ClickHouse data source instead of the Zabbix API.",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "defaultValue": false,
+      "tags": ["frontend-only"],
+      "ui": {
+        "component": "switch"
+      }
+    },
+    {
+      "id": "dbConnection.datasourceUID",
+      "key": "dbConnectionDatasourceUID",
+      "label": "Data Source UID",
+      "description": "UID of an existing Grafana MySQL, PostgreSQL, InfluxDB, or ClickHouse data source pointing to the Zabbix database. Preferred over dbConnectionDatasourceName. For ClickHouse, set the ClickHouse data source default database to the Zabbix history database (trends are not stored in ClickHouse).",
+      "valueType": "string",
+      "target": "jsonData",
+      "dependsOn": "dbConnection.enable == true",
+      "requiredWhen": "dbConnection.enable == true && dbConnection.datasourceName == ''",
+      "tags": ["frontend-only"],
+      "ui": {
+        "component": "input",
+        "placeholder": "zabbix-postgres-uid"
+      }
+    },
+    {
+      "id": "dbConnection.datasourceName",
+      "key": "dbConnectionDatasourceName",
+      "label": "Data Source Name",
+      "description": "Name of an existing Grafana MySQL, PostgreSQL, InfluxDB, or ClickHouse data source for Direct DB Connection. Resolved to a UID at runtime when dbConnectionDatasourceUID is not set; prefer dbConnectionDatasourceUID for new configurations.",
+      "valueType": "string",
+      "target": "jsonData",
+      "dependsOn": "dbConnection.enable == true",
+      "tags": ["frontend-only"],
+      "ui": {
+        "component": "input",
+        "placeholder": "MySQL Zabbix"
+      }
+    },
+    {
+      "id": "dbConnection.retentionPolicy",
+      "key": "dbConnectionRetentionPolicy",
+      "label": "Retention Policy",
+      "description": "InfluxDB retention policy name for fetching long-term stored data when using an InfluxDB Direct DB Connection. Leave empty to use the default retention policy.",
+      "valueType": "string",
+      "target": "jsonData",
+      "dependsOn": "dbConnection.enable == true",
+      "tags": ["frontend-only"],
+      "ui": {
+        "component": "input",
+        "placeholder": "Retention policy name"
+      }
+    },
+    {
+      "id": "severityOverrides",
+      "key": "severityOverrides",
+      "label": "Problem severity overrides",
+      "description": "Global overrides for problem severity display names and colors used by Problems panels querying this data source. Entries only need to set the fields they override; unset fields keep plugin defaults, and panels with their own custom name or color keep them.",
+      "valueType": "array",
+      "target": "jsonData",
+      "tags": ["frontend-only"],
+      "item": {
+        "valueType": "object",
+        "fields": [
+          {
+            "id": "severityOverrides.item.priority",
+            "key": "priority",
+            "label": "Priority",
+            "description": "Zabbix severity priority as a whole number (integer) from 0 to 5: 0 = Not classified, 1 = Information, 2 = Warning, 3 = Average, 4 = High, 5 = Disaster.",
+            "valueType": "number",
+            "isItemField": true,
+            "required": true,
+            "validations": [
+              {
+                "type": "range",
+                "min": 0,
+                "max": 5
+              }
+            ]
+          },
+          {
+            "id": "severityOverrides.item.name",
+            "key": "name",
+            "label": "Name",
+            "description": "Custom display name for this severity level. Omit or leave empty to keep the plugin default.",
+            "valueType": "string",
+            "isItemField": true
+          },
+          {
+            "id": "severityOverrides.item.color",
+            "key": "color",
+            "label": "Color",
+            "description": "Custom display color for this severity level (for example, rgb(220, 40, 40) or a hex color). Omit or leave empty to keep the plugin default.",
+            "valueType": "string",
+            "isItemField": true
+          }
+        ]
+      },
+      "validations": [
+        {
+          "type": "itemCount",
+          "max": 6
+        }
+      ]
+    },
+    {
+      "id": "other.disableReadOnlyUsersAck",
+      "key": "disableReadOnlyUsersAck",
+      "label": "Disable acknowledges for read-only users",
+      "description": "Prevent read-only (Viewer) Grafana users from acknowledging Zabbix problems.",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "defaultValue": false,
+      "ui": {
+        "component": "switch"
+      }
+    },
+    {
+      "id": "other.disableDataAlignment",
+      "key": "disableDataAlignment",
+      "label": "Disable data alignment",
+      "description": "Disable automatic alignment of time series points to the start of their item update interval. Data alignment is required for stacked graphs; disable it to preserve exact Zabbix timestamps.",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "defaultValue": false,
+      "ui": {
+        "component": "switch"
+      }
+    },
+    {
+      "id": "perUserAuth.enabled",
+      "key": "perUserAuth",
+      "label": "Enable per-user authentication",
+      "description": "Map each signed-in Grafana user to a Zabbix user to enforce Zabbix RBAC (supported in Zabbix 5.4 and later). The stored shared credentials are used to look up users and generate per-user API tokens (cached in memory for 24 hours); anonymous requests and users with an empty identity field are rejected.",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "defaultValue": false,
+      "ui": {
+        "component": "switch"
+      }
+    },
+    {
+      "id": "perUserAuth.field",
+      "key": "perUserAuthField",
+      "label": "User identity field",
+      "description": "Grafana user attribute used to look up the matching Zabbix user when per-user authentication is enabled. Defaults to username.",
+      "valueType": "string",
+      "target": "jsonData",
+      "defaultValue": "username",
+      "dependsOn": "perUserAuth.enabled == true",
+      "validations": [
+        {
+          "type": "allowedValues",
+          "values": ["username", "email"]
+        }
+      ],
+      "ui": {
+        "component": "select",
+        "options": [
+          {
+            "label": "Username",
+            "value": "username"
+          },
+          {
+            "label": "Email",
+            "value": "email"
+          }
+        ]
+      }
+    },
+    {
+      "id": "perUserAuth.excludeUsers",
+      "key": "perUserAuthExcludeUsers",
+      "label": "Exclude users from per-user authentication",
+      "description": "Grafana user identities (matched case-insensitively against the selected identity field) that bypass per-user authentication and always use the shared Zabbix credentials. Defaults to [\"admin\"] when omitted.",
+      "valueType": "array",
+      "target": "jsonData",
+      "defaultValue": ["admin"],
+      "dependsOn": "perUserAuth.enabled == true",
+      "item": {
+        "valueType": "string"
+      },
+      "ui": {
+        "component": "list",
+        "placeholder": "admin"
+      }
+    },
+    {
+      "id": "pdc.enableSecureSocksProxy",
+      "key": "enableSecureSocksProxy",
+      "label": "Enable Secure Socks Proxy",
+      "description": "Route requests to the Zabbix server through Grafana's secure SOCKS proxy for Private Data Source Connect (PDC).",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "defaultValue": false,
+      "ui": {
+        "component": "switch"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "id": "connection",
+      "title": "Connection",
+      "description": "Zabbix JSON-RPC API endpoint.",
+      "ui": {
+        "icon": "plug"
+      },
+      "order": 1,
+      "fieldRefs": ["plugin_sdk_settings.url"]
+    },
+    {
+      "id": "http_auth",
+      "title": "Authentication & TLS",
+      "description": "Optional HTTP reverse-proxy authentication, TLS/SSL certificates, and custom HTTP headers.",
+      "ui": {
+        "icon": "shield"
+      },
+      "order": 2,
+      "optional": true,
+      "fieldRefs": [
+        "plugin_sdk_settings.basicAuth",
+        "plugin_sdk_settings.basicAuthUser",
+        "plugin_sdk_settings.basicAuthPassword",
+        "plugin_sdk_settings.withCredentials",
+        "plugin_sdk_settings.oauthPassThru",
+        "plugin_sdk_settings.tlsAuthWithCACert",
+        "plugin_sdk_settings.tlsCACert",
+        "plugin_sdk_settings.tlsAuth",
+        "plugin_sdk_settings.serverName",
+        "plugin_sdk_settings.tlsClientCert",
+        "plugin_sdk_settings.tlsClientKey",
+        "plugin_sdk_settings.tlsSkipVerify",
+        "plugin_sdk_settings.httpHeaders"
+      ]
+    },
+    {
+      "id": "zabbix_connection",
+      "title": "Zabbix Connection",
+      "description": "Credentials for authenticating with the Zabbix JSON-RPC API.",
+      "ui": {
+        "icon": "lock"
+      },
+      "order": 3,
+      "fieldRefs": ["auth.authType", "auth.username", "auth.password", "auth.apiToken"]
+    },
+    {
+      "id": "zabbix_api",
+      "title": "Zabbix API & Query Options",
+      "description": "Caching, timeouts, and advanced HTTP settings.",
+      "ui": {
+        "icon": "sliders-v-alt"
+      },
+      "order": 4,
+      "optional": true,
+      "fieldRefs": [
+        "plugin_sdk_settings.keepCookies",
+        "zabbix.cacheTTL",
+        "plugin_sdk_settings.timeout",
+        "zabbix.queryTimeout"
+      ]
+    },
+    {
+      "id": "trends",
+      "title": "Trends",
+      "description": "Configure when Zabbix trends are queried instead of raw history.",
+      "order": 5,
+      "optional": true,
+      "fieldRefs": ["trends.enabled", "trends.from", "trends.range"]
+    },
+    {
+      "id": "direct_db",
+      "title": "Direct DB Connection",
+      "description": "Query Zabbix history and trends directly from a configured SQL, InfluxDB, or ClickHouse data source.",
+      "ui": {
+        "icon": "database"
+      },
+      "order": 6,
+      "optional": true,
+      "fieldRefs": [
+        "dbConnection.enable",
+        "dbConnection.datasourceUID",
+        "dbConnection.datasourceName",
+        "dbConnection.retentionPolicy"
+      ]
+    },
+    {
+      "id": "severity_overrides",
+      "title": "Problem Severity",
+      "description": "Global severity display name and color overrides for Problems panels.",
+      "order": 7,
+      "optional": true,
+      "fieldRefs": ["severityOverrides"]
+    },
+    {
+      "id": "other",
+      "title": "Other & Per-User Authentication",
+      "description": "Problem acknowledgment permissions, data alignment, per-user Zabbix RBAC, and Private Data Source Connect.",
+      "order": 8,
+      "optional": true,
+      "fieldRefs": [
+        "other.disableReadOnlyUsersAck",
+        "other.disableDataAlignment",
+        "perUserAuth.enabled",
+        "perUserAuth.field",
+        "perUserAuth.excludeUsers",
+        "pdc.enableSecureSocksProxy"
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "type": "datasourceReference",
+      "fields": ["dbConnection.datasourceUID"],
+      "description": "References an existing Grafana MySQL, PostgreSQL, InfluxDB, or ClickHouse data source pointing to the Zabbix database."
+    }
+  ],
+  "instructions": [
+    {
+      "msg": "Always provide the full Zabbix JSON-RPC API URL including /api_jsonrpc.php in root url (it is not appended automatically). Authenticate with Zabbix using jsonData.authType: either 'userLogin' (default, using jsonData.username and secureJsonData.password) or 'token' (Zabbix 5.4+, using secureJsonData.apiToken). Root basicAuth is only for an HTTP reverse proxy in front of Zabbix and is unsupported on Zabbix 7.2+. When perUserAuth is enabled, the configured shared Zabbix credentials are still required to look up Zabbix users and generate per-user API tokens.",
+      "tags": ["llm", "auth"]
+    }
+  ]
+}
