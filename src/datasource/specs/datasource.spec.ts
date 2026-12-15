@@ -365,6 +365,57 @@ describe('ZabbixDatasource', () => {
     });
   });
 
+  describe('When querying annotations', () => {
+    const problems = [
+      { name: 'High CPU', value: '1', timestamp: 100, hosts: [{ name: 'web01' }], acknowledged: '0', acknowledges: [] },
+      {
+        name: 'Disk full',
+        value: '1',
+        timestamp: 200,
+        acknowledged: '1',
+        hosts: [{ name: 'db01' }],
+        acknowledges: [{ clock: 150, username: 'Admin', name: 'Zabbix', surname: 'Administrator', message: 'On it' }],
+      },
+      {
+        name: 'Ping loss',
+        value: '1',
+        timestamp: 300,
+        hosts: [{ name: 'sw01' }],
+        // Commented but not acknowledged: must stay visible.
+        acknowledged: '0',
+        acknowledges: [{ clock: 250, username: 'Admin', name: 'Zabbix', surname: 'Administrator', message: 'Looking' }],
+      },
+    ];
+    const buildAnnotationTarget = (options: any = {}) => ({
+      group: { filter: '' },
+      host: { filter: '' },
+      application: { filter: '' },
+      trigger: { filter: '' },
+      options: { minSeverity: 0, showOkEvents: false, hideAcknowledged: false, showHostname: false, ...options },
+    });
+    const run = (options: any = {}) =>
+      ctx.ds.annotationQueryLegacy({ range: ctx.options.range, targets: [buildAnnotationTarget(options)] });
+
+    beforeEach(() => {
+      ctx.ds.zabbix.getProblemsHistory = jest.fn().mockResolvedValue(problems);
+    });
+
+    it('hides acknowledged events when options.hideAcknowledged is set', async () => {
+      expect((await run()).map((a) => a.time)).toEqual([100000, 200000, 300000]);
+      expect((await run({ hideAcknowledged: true })).map((a) => a.time)).toEqual([100000, 300000]);
+    });
+
+    it('adds host names as tags when options.showHostname is set', async () => {
+      expect((await run()).map((a) => a.tags)).toEqual([[], [], []]);
+      expect((await run({ showHostname: true })).map((a) => a.tags)).toEqual([['web01'], ['db01'], ['sw01']]);
+    });
+
+    it('shows the acknowledging user login', async () => {
+      const [, acked] = await run();
+      expect(acked.text).toContain('Admin (Zabbix Administrator)');
+    });
+  });
+
   describe('When resolving items by tag regex', () => {
     it('returns no items without making an unfiltered request when no tags match', async () => {
       ctx.ds.zabbix.getHosts = jest.fn().mockResolvedValue([{ hostid: '10001' }]);
