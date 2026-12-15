@@ -101,3 +101,36 @@ test.describe('Query editor with fixture data', () => {
     expect(resultStr).not.toContain('e2e-untagged-host');
   });
 });
+
+test.describe('Triggers query editor with a Zabbix 7.0 proxy', () => {
+  // Zabbix 7.0 returns proxies with `name` instead of `host`. The fixture seeds
+  // one proxy, so counting triggers by problems must list it by name.
+  const PROXY = 'e2e-proxy';
+
+  test('lists proxies by name when counting by problems', async ({ page }) => {
+    const proxyGetResponse = page.waitForResponse(
+      (res) => isZabbixApi(res.request().url()) && (res.request().postData() || '').includes('"proxy.get"'),
+      { timeout: 20000 }
+    );
+
+    await page.goto(
+      exploreUrl({
+        queryType: '4',
+        countTriggersBy: 'problems',
+        group: { filter: '' },
+        host: { filter: '' },
+        proxy: { filter: '' },
+        application: { filter: '' },
+        trigger: { filter: '' },
+        tags: { filter: '' },
+        itemTag: { filter: '' },
+        options: { minSeverity: 0 },
+      })
+    );
+    expect((await proxyGetResponse).status()).toBe(200);
+
+    const proxyPicker = page.getByPlaceholder('Proxy name');
+    await proxyPicker.click();
+    await expect(page.getByRole('option', { name: PROXY, exact: true })).toBeVisible();
+  });
+});
