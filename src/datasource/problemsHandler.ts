@@ -15,6 +15,7 @@ export function joinTriggersWithProblems(problems: ZBXProblem[], triggers: ZBXTr
     if (t) {
       const problemDTO: ProblemDTO = {
         timestamp: Number(p.clock),
+        ns: p.ns,
         triggerid: p.objectid,
         eventid: p.eventid,
         name: p.name,
@@ -69,6 +70,7 @@ export function joinTriggersWithEvents(
       const problemDTO: ProblemDTO = {
         value: valueFromEvent ? e.value : t.value,
         timestamp: Number(e.clock),
+        ns: e.ns,
         triggerid: e.objectid,
         eventid: e.eventid,
         name: e.name,

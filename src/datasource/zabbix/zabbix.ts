@@ -687,12 +687,28 @@ export class Zabbix implements ZabbixConnector {
       needsUserMacros ? this.zabbixAPI.getGlobalMacros() : Promise.resolve([]),
     ]);
 
-    const historyByItem = _.groupBy(history, 'itemid');
+    // Match on (clock, ns). A "Multiple PROBLEM events" trigger can open several problems
+    // in one second, and values Zabbix receives in one request can be 1 ns apart, so ns
+    // must be compared at full precision. clock and ns stay separate numbers because
+    // combined nanoseconds exceed Number.MAX_SAFE_INTEGER. history.get only orders by
+    // clock, so sort by both. Strings from the API are converted once here.
+    const historyByItem = _.mapValues(_.groupBy(history, 'itemid'), (itemHistory) =>
+      _.sortBy(
+        itemHistory.map((h) => ({ value: h.value, clock: Number(h.clock), ns: Number(h.ns ?? 0) })),
+        ['clock', 'ns']
+      )
+    );
 
     return problems.map((problem) => {
+      const problemClock = Number(problem.timestamp);
+      const problemNs = Number(problem.ns ?? 0);
       const itemResolutions = (problem.items || []).map((item) => {
         const itemHistory = historyByItem[item.itemid] || [];
-        const atTime = _.findLast(itemHistory, (h) => Number(h.clock) <= problem.timestamp);
+        // A problem event has the same clock/ns as the value that triggered it, hence <=.
+        const atTime = _.findLast(
+          itemHistory,
+          (h) => h.clock < problemClock || (h.clock === problemClock && h.ns <= problemNs)
+        );
         return {
           originalLastvalue: item.lastvalue,
           historicalValue: atTime?.value,
