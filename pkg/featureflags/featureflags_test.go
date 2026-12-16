@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -376,6 +377,43 @@ func TestIsEnabledServesExpiredAnswerDuringOneRefresh(t *testing.T) {
 	release()
 	c.refreshes.Wait()
 	require.Equal(t, int64(2), srv.requests.Load())
+}
+
+func TestIsEnabledPastStaleLimitWaitsForRefresh(t *testing.T) {
+	tests := []struct {
+		name         string
+		status       int
+		body         map[string]any
+		defaultValue bool
+	}{
+		{name: "a new answer", status: http.StatusOK, body: flagValue(testFlag, true), defaultValue: false},
+		{name: "a server error", status: http.StatusInternalServerError, body: map[string]any{"errorDetails": "boom"}, defaultValue: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := newOFREPServer(t, http.StatusOK, flagValue(testFlag, false))
+			ctx := requestContext(srv.URL, "ofrep", "stacks-1", nil)
+			c := newClient()
+			require.False(t, isEnabledAfterRefresh(ctx, c, testFlag, true))
+
+			srv.respond(tt.status, tt.body)
+			release := srv.hold(t)
+			ageEntries(c, time.Hour)
+
+			var queries sync.WaitGroup
+			results := make([]bool, 8)
+			for i := range results {
+				queries.Go(func() { results[i] = c.isEnabled(ctx, testFlag, tt.defaultValue) })
+			}
+			require.Eventually(t, func() bool { return srv.requests.Load() == 2 }, time.Second, time.Millisecond)
+			release()
+			queries.Wait()
+
+			require.Equal(t, slices.Repeat([]bool{true}, 8), results)
+			require.Equal(t, int64(2), srv.requests.Load())
+		})
+	}
 }
 
 func TestIsEnabledFailedRefreshReturnsDefault(t *testing.T) {
