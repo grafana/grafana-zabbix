@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import moment from 'moment/moment';
 import { GrafanaTheme2, TimeRange } from '@grafana/data';
@@ -56,15 +56,29 @@ export const ProblemDetails = ({
   const [alerts, setAletrs] = useState([]);
   const [show, setShow] = useState(false);
 
+  // The parent recreates the fetch callbacks on every render. Reading them from a ref keeps a
+  // re-render from re-running event.get/alert.get (#2468). `original` only changes when the
+  // panel data refreshes, so the details still re-fetch once per refresh.
+  const fetchers = useRef({ getProblemEvents, getProblemAlerts });
   useEffect(() => {
+    fetchers.current = { getProblemEvents, getProblemAlerts };
+  });
+
+  useEffect(() => {
+    let cancelled = false;
     const fetchData = async () => {
       const problem = original;
+      const { getProblemEvents, getProblemAlerts } = fetchers.current;
       if (showTimeline) {
         const eventsData = await getProblemEvents(problem);
-        setEvents(eventsData);
+        if (!cancelled) {
+          setEvents(eventsData);
+        }
       }
       const alertsData = await getProblemAlerts(problem);
-      setAletrs(alertsData);
+      if (!cancelled) {
+        setAletrs(alertsData);
+      }
     };
 
     fetchData();
@@ -72,7 +86,10 @@ export const ProblemDetails = ({
     requestAnimationFrame(() => {
       setShow(true);
     });
-  }, [original, showTimeline, getProblemEvents, getProblemAlerts]);
+    return () => {
+      cancelled = true;
+    };
+  }, [original, showTimeline]);
 
   const handleTagClick = (tag: ZBXTag, datasource: DataSourceRef | string, ctrlKey?: boolean, shiftKey?: boolean) => {
     if (onTagClick) {
