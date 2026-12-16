@@ -1,7 +1,7 @@
 import { test, expect } from '@grafana/plugin-e2e';
 
 // The proxy.sql fixture puts problems A and B behind proxy "e2e-proxy" and problem C on a host without a proxy.
-// The dashboard filters by that proxy, shows the Proxy column and sorts the query by severity.
+// The dashboard filters by that proxy, shows the Proxy column and keeps the panel's default sort by last change.
 const PANEL = 'Problems via proxy';
 
 test('filters problems by proxy and shows the proxy name', async ({
@@ -19,7 +19,7 @@ test('filters problems by proxy and shows the proxy name', async ({
   await expect(panel.getByText('E2E direct problem C')).toHaveCount(0);
 });
 
-test('orders problems of the same severity by event ID as numbers', async ({
+test('orders problems of the same severity and start time by event ID as numbers', async ({
   gotoDashboardPage,
   readProvisionedDashboard,
   page,

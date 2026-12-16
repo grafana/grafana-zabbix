@@ -74,7 +74,7 @@
       ],
       "options": {
         "hostProxy": true,
-        "sortProblems": "default"
+        "sortProblems": "lastchange"
       }
     }
   ]

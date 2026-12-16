@@ -223,12 +223,13 @@ function filterTriggers(triggers, triggerFilter) {
   return _.filter(triggers, (trigger) => utils.matchesProblemName(trigger.name ?? '', triggerFilter));
 }
 
+export const numericEventId = (problem: ProblemDTO) => Number(problem.eventid);
+
 export function sortProblems(problems: ProblemDTO[], target) {
-  const eventId = (problem: ProblemDTO) => Number(problem.eventid);
   if (target.options?.sortProblems === 'severity') {
-    problems = _.orderBy(problems, ['severity', eventId], ['desc', 'desc']);
+    problems = _.orderBy(problems, ['severity', numericEventId], ['desc', 'desc']);
   } else if (target.options?.sortProblems === 'lastchange') {
-    problems = _.orderBy(problems, ['timestamp', eventId], ['desc', 'desc']);
+    problems = _.orderBy(problems, ['timestamp', numericEventId], ['desc', 'desc']);
   }
   return problems;
 }

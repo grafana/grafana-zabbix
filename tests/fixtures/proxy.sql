@@ -3,8 +3,8 @@
 -- Group "E2E Proxy" holds two hosts:
 --   * e2e-proxy-host, monitored by proxy "e2e-proxy", with problems A and B,
 --   * e2e-direct-host, monitored by the server, with problem C.
--- A and B have the same severity and event IDs of different lengths (1000001, 900001),
--- so a severity sort shows whether event IDs compare as numbers.
+-- A and B have the same severity, the same start time and event IDs of different lengths (1000001, 900001),
+-- so the severity and last change sorts show whether event IDs compare as numbers.
 
 BEGIN;
 
