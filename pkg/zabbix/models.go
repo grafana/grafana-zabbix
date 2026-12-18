@@ -2,8 +2,59 @@ package zabbix
 
 import (
 	"encoding/json"
+	"fmt"
+	"strconv"
 	"time"
 )
+
+type StringInt string
+
+func (s *StringInt) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" || len(data) == 0 {
+		return nil
+	}
+	var str string
+	if err := json.Unmarshal(data, &str); err == nil {
+		if str == "" {
+			*s = ""
+			return nil
+		}
+		if _, err := strconv.ParseInt(str, 10, 64); err != nil {
+			return fmt.Errorf("invalid integer string %q: %w", str, err)
+		}
+		*s = StringInt(str)
+		return nil
+	}
+	var num int64
+	if err := json.Unmarshal(data, &num); err == nil {
+		*s = StringInt(strconv.FormatInt(num, 10))
+		return nil
+	}
+	var f float64
+	if err := json.Unmarshal(data, &f); err == nil {
+		if f == float64(int64(f)) {
+			*s = StringInt(strconv.FormatInt(int64(f), 10))
+			return nil
+		}
+		return fmt.Errorf("invalid integer value %v", f)
+	}
+	return fmt.Errorf("cannot unmarshal %s into StringInt: expected integer or numeric string", string(data))
+}
+
+func (s StringInt) Int() int {
+	i, _ := strconv.Atoi(string(s))
+	return i
+}
+
+func (s StringInt) String() string {
+	return string(s)
+}
+
+type HostTagFilter struct {
+	Tag      string    `json:"tag"`
+	Value    string    `json:"value"`
+	Operator StringInt `json:"operator"`
+}
 
 type ZabbixDatasourceSettingsDTO struct {
 	Trends      bool   `json:"trends"`
@@ -51,7 +102,11 @@ type Item struct {
 	Delay      string     `json:"delay,omitempty"`
 	Units      string     `json:"units,omitempty"`
 	ValueMapID string     `json:"valuemapid,omitempty"`
-	Tags       []Tag  	  `json:"tags,omitempty"`
+	Tags       []Tag      `json:"tags,omitempty"`
+	LastValue  *string    `json:"lastvalue,omitempty"`
+	// LastClock is the time of the last collected value. Zabbix reports lastvalue "0" for items that never
+	// received a value, and only lastclock (0 = never updated) tells those apart from a genuine zero.
+	LastClock int64 `json:"lastclock,omitempty,string"`
 }
 
 type ItemHost struct {
@@ -90,10 +145,10 @@ type Group struct {
 }
 
 type Host struct {
-	Name string    `json:"name"`
-	Host string    `json:"host"`
-	ID   string    `json:"hostid"`
-	Tags []Tag 	   `json:"tags,omitempty"`
+	Name string `json:"name"`
+	Host string `json:"host"`
+	ID   string `json:"hostid"`
+	Tags []Tag  `json:"tags,omitempty"`
 }
 
 type Application struct {
@@ -110,4 +165,14 @@ type ValueMap struct {
 type ValueMapping struct {
 	Value    string `json:"value"`
 	NewValue string `json:"newvalue"`
+}
+
+// CollectedLastValue returns the item's last value, or nil when the item has never received a value.
+// Zabbix returns lastvalue "0" with lastclock 0 in that case, so lastclock is the only reliable
+// discriminator between "no data" and a genuine zero.
+func (i *Item) CollectedLastValue() *string {
+	if i.LastValue == nil || i.LastClock == 0 {
+		return nil
+	}
+	return i.LastValue
 }

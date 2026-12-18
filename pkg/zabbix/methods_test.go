@@ -2,6 +2,7 @@ package zabbix
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -53,7 +54,7 @@ func TestGetHistory(t *testing.T) {
 			historyCalls = append(historyCalls, int(payload.Params["history"].(float64)))
 			return `{"result":[{"itemid":"1","clock":"1","value":"1.2","ns":"0"}]}`
 		}
-		if payload.Method ==  "apiinfo.version" {
+		if payload.Method == "apiinfo.version" {
 			return `{"result":"6.4.0"}`
 		}
 		return `{"result":null}`
@@ -86,7 +87,7 @@ func TestGetTrend(t *testing.T) {
 			return `{"result":[{"itemid":"1","clock":"1","value_min":"0","value_avg":"1","value_max":"2"}]}`
 		}
 
-		if payload.Method ==  "apiinfo.version" {
+		if payload.Method == "apiinfo.version" {
 			return `{"result":"6.4.0"}`
 		}
 		return `{"result":null}`
@@ -120,7 +121,7 @@ func TestGetItems(t *testing.T) {
 		"apiinfo.version": `{"result":"6.4.0"}`,
 	})
 
-	items, err := client.GetItems(context.Background(), "Servers", "web01", "", "/CPU/", "num", false)
+	items, err := client.GetItems(context.Background(), "Servers", "web01", "", "/CPU/", "num", false, nil, "")
 	require.NoError(t, err)
 	if assert.Len(t, items, 1) {
 		assert.Equal(t, "100", items[0].ID)
@@ -177,7 +178,7 @@ func TestGetItemsWithRegexItemTagFilterNoMatch(t *testing.T) {
 
 	// Use a regex itemTagFilter that won't match any tags
 	// Use itemFilter "/.*/" which matches all items, so we can detect if bug returns all items
-	items, err := client.GetItems(context.Background(), "Servers", "web01", "/^NonExistentTag/", "/.*/", "num", false)
+	items, err := client.GetItems(context.Background(), "Servers", "web01", "/^NonExistentTag/", "/.*/", "num", false, nil, "")
 	require.NoError(t, err)
 	
 	// With fix: Should return empty list (0 items) because no tags matched
@@ -216,7 +217,7 @@ func TestGetItemsBefore54(t *testing.T) {
 		"apiinfo.version": `{"result":"5.0.0"}`,
 	})
 
-	items, err := client.GetItemsBefore54(context.Background(), "Servers", "web01", "Databases", "/DB/", "num", false)
+	items, err := client.GetItemsBefore54(context.Background(), "Servers", "web01", "Databases", "/DB/", "num", false, nil, "")
 	require.NoError(t, err)
 	if assert.Len(t, items, 1) {
 		assert.Equal(t, "500", items[0].ID)
@@ -229,12 +230,12 @@ func TestFilterItemsByQuery(t *testing.T) {
 		{Name: "Memory usage"},
 	}
 
-	filtered, err := filterItemsByQuery(items, "/CPU/")
+	filtered, err := filterItemsByQuery(context.Background(), items, "/CPU/")
 	require.NoError(t, err)
 	assert.Len(t, filtered, 1)
 	assert.Equal(t, "CPU usage", filtered[0].Name)
 
-	filtered, err = filterItemsByQuery(items, "Memory usage")
+	filtered, err = filterItemsByQuery(context.Background(), items, "Memory usage")
 	require.NoError(t, err)
 	assert.Len(t, filtered, 1)
 	assert.Equal(t, "Memory usage", filtered[0].Name)
@@ -253,7 +254,7 @@ func TestGetApps(t *testing.T) {
 		"apiinfo.version": `{"result":"6.4.0"}`,
 	})
 
-	apps, err := client.GetApps(context.Background(), "Servers", "web01", "/^API/")
+	apps, err := client.GetApps(context.Background(), "Servers", "web01", "/^API/", nil, "")
 	require.NoError(t, err)
 	if assert.Len(t, apps, 1) {
 		assert.Equal(t, "50", apps[0].ID)
@@ -266,12 +267,12 @@ func TestFilterAppsByQuery(t *testing.T) {
 		{Name: "DB"},
 	}
 
-	filtered, err := filterAppsByQuery(apps, "/^A/")
+	filtered, err := filterAppsByQuery(context.Background(), apps, "/^A/")
 	require.NoError(t, err)
 	assert.Len(t, filtered, 1)
 	assert.Equal(t, "API", filtered[0].Name)
 
-	filtered, err = filterAppsByQuery(apps, "DB")
+	filtered, err = filterAppsByQuery(context.Background(), apps, "DB")
 	require.NoError(t, err)
 	assert.Len(t, filtered, 1)
 	assert.Equal(t, "DB", filtered[0].Name)
@@ -290,7 +291,7 @@ func TestGetItemTags(t *testing.T) {
 		"apiinfo.version": `{"result":"6.4.0"}`,
 	})
 
-	tags, err := client.GetItemTags(context.Background(), "Servers", "web01", "/^Env/")
+	tags, err := client.GetItemTags(context.Background(), "Servers", "web01", "/^Env/", nil, "")
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []Tag{
 		{Tag: "Env", Value: "prod"},
@@ -304,12 +305,12 @@ func TestFilterTags(t *testing.T) {
 		{Tag: "Application", Value: "api"},
 	}
 
-	filtered, err := filterTags(tags, "/^Env/")
+	filtered, err := filterTags(context.Background(), tags, "/^Env/")
 	require.NoError(t, err)
 	assert.Len(t, filtered, 1)
 	assert.Equal(t, "Env", filtered[0].Tag)
 
-	filtered, err = filterTags(tags, "Application: api")
+	filtered, err = filterTags(context.Background(), tags, "Application: api")
 	require.NoError(t, err)
 	assert.Len(t, filtered, 1)
 	assert.Equal(t, "Application", filtered[0].Tag)
@@ -327,7 +328,7 @@ func TestGetHosts(t *testing.T) {
 		"apiinfo.version": `{"result":"6.4.0"}`,
 	})
 
-	hosts, err := client.GetHosts(context.Background(), "Servers", "/web/")
+	hosts, err := client.GetHosts(context.Background(), "Servers", "/web/", nil, "")
 	require.NoError(t, err)
 	if assert.Len(t, hosts, 1) {
 		assert.Equal(t, "web01", hosts[0].Name)
@@ -340,12 +341,12 @@ func TestFilterHostsByQuery(t *testing.T) {
 		{Name: "db01"},
 	}
 
-	filtered, err := filterHostsByQuery(hosts, "/^web/")
+	filtered, err := filterHostsByQuery(context.Background(), hosts, "/^web/")
 	require.NoError(t, err)
 	assert.Len(t, filtered, 1)
 	assert.Equal(t, "web01", filtered[0].Name)
 
-	filtered, err = filterHostsByQuery(hosts, "db01")
+	filtered, err = filterHostsByQuery(context.Background(), hosts, "db01")
 	require.NoError(t, err)
 	assert.Len(t, filtered, 1)
 	assert.Equal(t, "db01", filtered[0].Name)
@@ -353,7 +354,7 @@ func TestFilterHostsByQuery(t *testing.T) {
 
 func TestGetGroups(t *testing.T) {
 	client := NewZabbixClientWithResponses(t, map[string]string{
-		"hostgroup.get": `{"result":[{"groupid":"1","name":"Servers"},{"groupid":"2","name":"Apps"}]}`,
+		"hostgroup.get":   `{"result":[{"groupid":"1","name":"Servers"},{"groupid":"2","name":"Apps"}]}`,
 		"apiinfo.version": `{"result":"6.4.0"}`,
 	})
 
@@ -370,12 +371,12 @@ func TestFilterGroupsByQuery(t *testing.T) {
 		{Name: "Apps"},
 	}
 
-	filtered, err := filterGroupsByQuery(groups, "/Apps/")
+	filtered, err := filterGroupsByQuery(context.Background(), groups, "/Apps/")
 	require.NoError(t, err)
 	assert.Len(t, filtered, 1)
 	assert.Equal(t, "Apps", filtered[0].Name)
 
-	filtered, err = filterGroupsByQuery(groups, "Servers")
+	filtered, err = filterGroupsByQuery(context.Background(), groups, "Servers")
 	require.NoError(t, err)
 	assert.Len(t, filtered, 1)
 	assert.Equal(t, "Servers", filtered[0].Name)
@@ -389,7 +390,7 @@ func TestGetAllItemsBuildsParams(t *testing.T) {
 			return `{"result":[{"itemid":"1","name":"CPU $1","key_":"system.cpu[user]","value_type":"0","hosts":[{"hostid":"10","name":"web"}]}]}`
 		}
 
-		if payload.Method ==  "apiinfo.version" {
+		if payload.Method == "apiinfo.version" {
 			return `{"result":"6.4.0"}`
 		}
 
@@ -403,6 +404,7 @@ func TestGetAllItemsBuildsParams(t *testing.T) {
 		"num",
 		false,
 		"Env: prod, Application: api",
+		false, // do not select last value
 	)
 	require.NoError(t, err)
 	if assert.Len(t, items, 1) {
@@ -432,7 +434,7 @@ func TestGetItemsByIDs(t *testing.T) {
 			return `{"result":[{"itemid":"1","name":"CPU"}]}`
 		}
 
-		if payload.Method ==  "apiinfo.version" {
+		if payload.Method == "apiinfo.version" {
 			return `{"result":"6.4.0"}`
 		}
 
@@ -459,11 +461,11 @@ func TestGetAllApps(t *testing.T) {
 
 func TestGetAllHosts(t *testing.T) {
 	client := NewZabbixClientWithResponses(t, map[string]string{
-		"host.get": `{"result":[{"hostid":"10","name":"web01"}]}`,
+		"host.get":        `{"result":[{"hostid":"10","name":"web01"}]}`,
 		"apiinfo.version": `{"result":"6.4.0"}`,
 	})
 
-	hosts, err := client.GetAllHosts(context.Background(), []string{"1"})
+	hosts, err := client.GetAllHosts(context.Background(), []string{"1"}, nil, "")
 	require.NoError(t, err)
 	assert.Len(t, hosts, 1)
 	assert.Equal(t, "web01", hosts[0].Name)
@@ -471,7 +473,7 @@ func TestGetAllHosts(t *testing.T) {
 
 func TestGetAllGroups(t *testing.T) {
 	client := NewZabbixClientWithResponses(t, map[string]string{
-		"hostgroup.get": `{"result":[{"groupid":"1","name":"Servers"}]}`,
+		"hostgroup.get":   `{"result":[{"groupid":"1","name":"Servers"}]}`,
 		"apiinfo.version": `{"result":"6.4.0"}`,
 	})
 
@@ -499,4 +501,94 @@ func TestGetValueMappings(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, valueMaps, 1)
 	assert.Equal(t, "Status", valueMaps[0].Name)
+}
+
+func TestGetAllHosts_WithHostTags(t *testing.T) {
+	var capturedParams map[string]interface{}
+	client := NewZabbixClientWithHandler(t, func(payload ApiRequestPayload) string {
+		if payload.Method == "host.get" {
+			capturedParams = payload.Params
+			return `{"result":[{"hostid":"10","name":"web01"}]}`
+		}
+		if payload.Method == "apiinfo.version" {
+			return `{"result":"6.4.0"}`
+		}
+		return `{"result":null}`
+	})
+
+	hostTags := []HostTagFilter{
+		{Tag: "product", Value: "A", Operator: "1"},
+		{Tag: "", Value: "ignored", Operator: "0"},
+	}
+	hosts, err := client.GetAllHosts(context.Background(), []string{"1"}, hostTags, "0")
+	require.NoError(t, err)
+	assert.Len(t, hosts, 1)
+	assert.Equal(t, "web01", hosts[0].Name)
+
+	require.NotNil(t, capturedParams)
+	assert.EqualValues(t, 0, capturedParams["evaltype"])
+	assert.Equal(t, true, capturedParams["inheritedTags"])
+	tagsList, ok := capturedParams["tags"].([]interface{})
+	require.True(t, ok)
+	require.Len(t, tagsList, 1)
+	tagMap, ok := tagsList[0].(map[string]interface{})
+	require.True(t, ok)
+	assert.Equal(t, "product", tagMap["tag"])
+	assert.Equal(t, "A", tagMap["value"])
+	assert.EqualValues(t, 1, tagMap["operator"])
+}
+
+func TestGetItems_WithHostTags(t *testing.T) {
+	var hostGetParams map[string]interface{}
+	client := NewZabbixClientWithHandler(t, func(payload ApiRequestPayload) string {
+		if payload.Method == "hostgroup.get" {
+			return `{"result":[{"groupid":"1","name":"Servers"}]}`
+		}
+		if payload.Method == "host.get" {
+			hostGetParams = payload.Params
+			return `{"result":[{"hostid":"10","name":"web01"}]}`
+		}
+		if payload.Method == "item.get" {
+			return `{"result":[{"itemid":"100","name":"CPU usage"}]}`
+		}
+		if payload.Method == "apiinfo.version" {
+			return `{"result":"6.4.0"}`
+		}
+		return `{"result":null}`
+	})
+
+	hostTags := []HostTagFilter{
+		{Tag: "env", Value: "prod", Operator: "1"},
+	}
+	items, err := client.GetItems(context.Background(), "Servers", "web01", "", "/CPU/", "num", false, hostTags, "2")
+	require.NoError(t, err)
+	assert.Len(t, items, 1)
+	assert.Equal(t, "100", items[0].ID)
+
+	require.NotNil(t, hostGetParams)
+	assert.EqualValues(t, 2, hostGetParams["evaltype"])
+	assert.Equal(t, true, hostGetParams["inheritedTags"])
+}
+
+func TestFiltersStopAtQueryDeadline(t *testing.T) {
+	ctx, cancel := context.WithCancelCause(context.Background())
+	cancel(errors.New("test: query deadline passed"))
+
+	tests := []struct {
+		name   string
+		filter func() error
+	}{
+		{name: "items", filter: func() error { _, err := filterItemsByQuery(ctx, []*Item{{Name: "CPU"}}, "/CPU/"); return err }},
+		{name: "applications", filter: func() error { _, err := filterAppsByQuery(ctx, []Application{{Name: "CPU"}}, "/CPU/"); return err }},
+		{name: "item tags", filter: func() error { _, err := filterTags(ctx, []Tag{{Tag: "CPU"}}, "/CPU/"); return err }},
+		{name: "hosts", filter: func() error { _, err := filterHostsByQuery(ctx, []Host{{Name: "CPU"}}, "/CPU/"); return err }},
+		{name: "host groups", filter: func() error { _, err := filterGroupsByQuery(ctx, []Group{{Name: "CPU"}}, "/CPU/"); return err }},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.filter(); !errors.Is(err, context.Canceled) {
+				t.Errorf("filter with a cancelled context: error = %v, want %v", err, context.Canceled)
+			}
+		})
+	}
 }
