@@ -1,13 +1,17 @@
 import {
   addTriggerHostIps,
+  addTriggerHostProxy,
   expandItemMacros,
   expandUserMacros,
   filterTriggersPre,
   hasUserMacro,
   joinTriggersWithEvents,
+  joinTriggersWithProblems,
   setActionCapabilities,
+  setMaintenanceStatus,
+  sortProblems,
 } from './problemsHandler';
-import { ZBXHost } from './types';
+import { ProblemDTO, ZBXHost } from './types';
 
 describe('addTriggerHostIps', () => {
   const problem = (hostid?: string): { hosts: ZBXHost[] } => ({
@@ -315,6 +319,26 @@ describe('filterTriggersPre', () => {
   });
 });
 
+describe('suppressed problems', () => {
+  const target = (hostsInMaintenance: boolean) => ({ trigger: { filter: '' }, options: { hostsInMaintenance } });
+  const problems = (): any[] => [
+    // Manual suppression (Zabbix 6.2+): suppression_data carries the user, no maintenance.
+    { name: 'Manually suppressed', suppressed: '1', suppression_data: [{ maintenanceid: '0', userid: '1' }] },
+    { name: 'Maintenance', suppressed: '1', suppression_data: [{ maintenanceid: '3', userid: '0' }] },
+    { name: 'Normal', suppressed: '0', suppression_data: [] },
+  ];
+
+  it('hides every suppressed problem when the option is off', () => {
+    const result = filterTriggersPre(setMaintenanceStatus(problems()), target(false));
+    expect(result.map((p) => p.name)).toEqual(['Normal']);
+  });
+
+  it('shows suppressed problems when the option is on', () => {
+    const result = filterTriggersPre(setMaintenanceStatus(problems()), target(true));
+    expect(result.map((p) => p.name)).toEqual(['Manually suppressed', 'Maintenance', 'Normal']);
+  });
+});
+
 describe('setActionCapabilities', () => {
   it('stamps the action capabilities on every problem', () => {
     const problems: any[] = [{ eventid: '1' }, { eventid: '2' }];
@@ -341,5 +365,54 @@ describe('joinTriggersWithEvents', () => {
 
     expect(result).toHaveLength(1);
     expect(result[0].suppression_data).toEqual(suppressionData);
+  });
+
+  it('carries ns so events in the same second can be matched to their own item value', () => {
+    const events: any[] = [{ eventid: '10', objectid: '1', clock: '1700000000', ns: '500000001' }];
+    const triggers: any = { 1: { description: 'High CPU load' } };
+
+    const result = joinTriggersWithEvents(events, triggers, {});
+
+    expect(result[0].ns).toBe('500000001');
+  });
+});
+
+describe('joinTriggersWithProblems', () => {
+  it('carries ns so problems in the same second can be matched to their own item value', () => {
+    const problems: any[] = [{ eventid: '10', objectid: '1', clock: '1700000000', ns: '500000001' }];
+    const triggers: any = { 1: { description: 'High CPU load' } };
+
+    const result = joinTriggersWithProblems(problems, triggers);
+
+    expect(result[0].ns).toBe('500000001');
+  });
+});
+
+describe('addTriggerHostProxy', () => {
+  it.each([
+    ['before Zabbix 7.0', { proxy_hostid: '10101' }, { proxyid: '10101', host: 'proxy-eu' }],
+    ['from Zabbix 7.0', { proxyid: '10101' }, { proxyid: '10101', name: 'proxy-eu' }],
+  ])('sets the proxy name %s', (_name, hostProxy, proxy) => {
+    const triggers = [{ hosts: [{ hostid: '1', name: 'web-01', ...hostProxy }] }];
+
+    addTriggerHostProxy(triggers, { '10101': proxy });
+
+    expect(triggers[0].hosts[0]).toMatchObject({ proxy: 'proxy-eu' });
+  });
+});
+
+describe('sortProblems', () => {
+  const problem = (eventid: string, severity: string, timestamp: number): ProblemDTO => ({
+    eventid,
+    severity,
+    timestamp,
+  });
+
+  it.each(['severity', 'lastchange'])('orders event IDs of different lengths as numbers when sorting by %s', (sort) => {
+    const sorted = sortProblems([problem('998', '3', 100), problem('1002', '3', 100)], {
+      options: { sortProblems: sort },
+    });
+
+    expect(sorted.map((p) => p.eventid)).toEqual(['1002', '998']);
   });
 });

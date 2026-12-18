@@ -54,7 +54,6 @@ export class ZabbixAPIConnector {
     };
 
     this.getTrend = this.getTrend_ZBXNEXT1193;
-    //getTrend = getTrend_30;
 
     this.initVersion();
   }
@@ -367,7 +366,7 @@ export class ZabbixAPIConnector {
       }
     }
 
-    return this.request('item.get', params).then(utils.expandItems);
+    return this.request('item.get', params).then(sortItemsByNameTieBreak).then(utils.expandItems);
   }
 
   getItemsByIDs(itemids) {
@@ -481,46 +480,24 @@ export class ZabbixAPIConnector {
    * @return {Array}  Array of Zabbix trend objects
    */
   getTrend_ZBXNEXT1193(items, timeFrom, timeTill) {
-    // Group items by value type and perform request for each value type
-    const grouped_items = _.groupBy(items, 'value_type');
-    const promises = _.map(grouped_items, (items, value_type) => {
-      const itemids = _.map(items, 'itemid');
-      const params: any = {
-        output: 'extend',
-        trend: value_type,
-        itemids: itemids,
-        sortfield: 'clock',
-        sortorder: 'ASC',
-        time_from: timeFrom,
-      };
+    if (!items?.length) {
+      return Promise.resolve([]);
+    }
 
-      // Relative queries (e.g. last hour) don't include an end time
-      if (timeTill) {
-        params.time_till = timeTill;
-      }
-
-      return this.request('trend.get', params);
-    });
-
-    return Promise.all(promises).then(_.flatten);
-  }
-
-  getTrend_30(items, time_from, time_till, value_type) {
-    const self = this;
-    const itemids = _.map(items, 'itemid');
-
+    // trend.get takes no `trend`, `sortfield` or `sortorder` parameters and Zabbix 8.0 rejects them.
+    // The API resolves the trend table from each item's value type, and the caller sorts the points.
     const params: any = {
-      output: ['itemid', 'clock', value_type],
-      itemids: itemids,
-      time_from: time_from,
+      output: 'extend',
+      itemids: _.map(items, 'itemid'),
+      time_from: timeFrom,
     };
 
     // Relative queries (e.g. last hour) don't include an end time
-    if (time_till) {
-      params.time_till = time_till;
+    if (timeTill) {
+      params.time_till = timeTill;
     }
 
-    return self.request('trend.get', params);
+    return this.request('trend.get', params);
   }
 
   getITService(serviceids?: any[]) {
@@ -1127,7 +1104,9 @@ export class ZabbixAPIConnector {
     });
   }
 
-  getProxies() {
+  async getProxies() {
+    // The params depend on the version, which initVersion() sets asynchronously (see getHosts)
+    await this.initVersion();
     const params = {
       output: ['proxyid'],
     };
@@ -1253,4 +1232,50 @@ function getParamsKeyByVersion(
     default:
       return '';
   }
+}
+
+/**
+ * Compares Zabbix object IDs (decimal strings) numerically.
+ */
+function compareIDs(a: string, b: string): number {
+  const idA = String(a ?? '');
+  const idB = String(b ?? '');
+  if (idA.length !== idB.length) {
+    return idA.length - idB.length;
+  }
+  return idA < idB ? -1 : idA > idB ? 1 : 0;
+}
+
+/**
+ * Makes the order of items that share a name deterministic.
+ * The items are expected to be sorted by name already (item.get with sortfield "name"), and that order is kept
+ * as is, so the name collation stays the one of the Zabbix database. Zabbix before 8.0 returned items with equal
+ * names in itemid order, but Zabbix 8.0 returns them in arbitrary order, so each run of equal names is ordered
+ * by host name, then by itemid.
+ */
+export function sortItemsByNameTieBreak<T extends { itemid: string; name: string; hosts?: Array<{ name: string }> }>(
+  items: T[]
+): T[] {
+  if (!Array.isArray(items)) {
+    return items;
+  }
+  const compare = (a: T, b: T) => {
+    const hostA = a.hosts?.[0]?.name ?? '';
+    const hostB = b.hosts?.[0]?.name ?? '';
+    if (hostA !== hostB) {
+      return hostA < hostB ? -1 : 1;
+    }
+    return compareIDs(a.itemid, b.itemid);
+  };
+  return items
+    .reduce<T[][]>((runs, item) => {
+      const run = runs.at(-1);
+      if (run?.[0].name === item.name) {
+        run.push(item);
+      } else {
+        runs.push([item]);
+      }
+      return runs;
+    }, [])
+    .flatMap((run) => run.sort(compare));
 }
