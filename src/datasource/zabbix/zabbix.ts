@@ -730,16 +730,12 @@ export class Zabbix implements ZabbixConnector {
   }
 
   /**
-   * Expands the macros of the problems' trigger URLs. Pass only the rows that will be shown:
+   * Expands the macros of the problems' trigger URLs and drops unusable links. Pass only the rows that will be shown:
    * user macros cost at most MAX_TEMPLATE_DEPTH sequential host.get calls plus two usermacro.get.
-   * If those lookups fail, the rows are kept and their user macros stay as written.
+   * If those lookups fail, the rows are kept and only links left without a usable URL are dropped.
    */
   async expandProblemUrls(problems: ProblemDTO[]): Promise<ProblemDTO[]> {
-    const hasMacros = (p: ProblemDTO) => !!p.url?.includes('{');
-    const withMacros = problems.filter(hasMacros);
-    if (!withMacros.length) {
-      return problems;
-    }
+    const withMacros = problems.filter((p) => !!p.url?.includes('{'));
     const hostidsOf = (p: ProblemDTO) => (p.hosts || []).map((h: ZBXHost) => h.hostid).filter(Boolean);
 
     let hostMacros = [];
@@ -776,9 +772,10 @@ export class Zabbix implements ZabbixConnector {
       return ordered;
     };
 
-    return problems.map((p) =>
-      hasMacros(p) ? { ...p, url: expandTriggerUrl(p, hostMacros, globalMacros, macroHostidsOf(p)) } : p
-    );
+    return problems.map((p) => {
+      const url = p.url && expandTriggerUrl(p, hostMacros, globalMacros, macroHostidsOf(p));
+      return url === p.url ? p : { ...p, url };
+    });
   }
 
   getProblems(groupFilter, hostFilter, appFilter, proxyFilter?, options?): Promise<ProblemDTO[]> {

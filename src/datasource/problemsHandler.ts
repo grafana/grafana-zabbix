@@ -279,6 +279,8 @@ export interface UserMacro {
   macro: string;
   value?: string;
   hostid?: string;
+  /** 0 text, 1 secret (no value returned), 2 vault (value is the vault path). */
+  type?: string;
 }
 
 const USER_MACRO_PATTERN = /\{\$[A-Z0-9_.]+\}/g;
@@ -288,6 +290,24 @@ export function hasUserMacro(text: string): boolean {
     return false;
   }
   return /\{\$[A-Z0-9_.]+\}/.test(text);
+}
+
+/** The definition Zabbix would use: hostids are in priority order (hosts, then templates nearest first), then global. */
+function findUserMacro(
+  macroName: string,
+  hostMacros: UserMacro[],
+  globalMacros: UserMacro[],
+  hostids: string[]
+): UserMacro | undefined {
+  return (
+    hostids.map((hostid) => hostMacros.find((m) => m.macro === macroName && m.hostid === hostid)).find(Boolean) ??
+    globalMacros.find((m) => m.macro === macroName)
+  );
+}
+
+/** Secret and vault macros must never be shown, nor replaced by a lower-priority definition. */
+function isProtectedMacro(macro: UserMacro): boolean {
+  return macro.type === '1' || macro.type === '2' || macro.value == null;
 }
 
 export function expandUserMacros(
@@ -300,26 +320,29 @@ export function expandUserMacros(
     return text;
   }
   return text.replace(USER_MACRO_PATTERN, (macroName) => {
-    // hostids are in priority order (hosts, then their templates nearest first): the first definition wins.
-    const hostMacro = hostids
-      .map((hostid) => hostMacros.find((m) => m.macro === macroName && m.hostid === hostid))
-      .find(Boolean);
-    if (hostMacro && hostMacro.value != null) {
-      return hostMacro.value;
-    }
-    const globalMacro = globalMacros.find((m) => m.macro === macroName);
-    if (globalMacro && globalMacro.value != null) {
-      return globalMacro.value;
-    }
-    return macroName;
+    const macro = findUserMacro(macroName, hostMacros, globalMacros, hostids);
+    return macro && !isProtectedMacro(macro) ? macro.value! : macroName;
   });
 }
 
 const TRIGGER_URL_MACRO_PATTERN = /\{(?:TRIGGER\.ID|EVENT\.ID|HOST\.ID|HOST\.HOST|HOST\.NAME|\$[A-Z0-9_.]+)\}/g;
 
+// Zabbix's default validate_uri_schemes.
+const ALLOWED_URL_SCHEMES = ['http:', 'https:', 'ftp:', 'file:', 'mailto:', 'tel:', 'ssh:'];
+
+function isUsableUrl(url: string): boolean {
+  try {
+    return ALLOWED_URL_SCHEMES.includes(new URL(url).protocol);
+  } catch {
+    // Not absolute (e.g. an unresolved {$WIKI}): rendered as a link it would point back to Grafana.
+    return false;
+  }
+}
+
 /**
  * Expands the macros of a trigger URL that the problem data and user macros can resolve.
  * macroHostids lists the trigger hosts, then their templates nearest first.
+ * Returns '' (no link) when a secret or vault macro wins or the result is not an absolute URL with an allowed scheme.
  */
 export function expandTriggerUrl(
   problem: ProblemDTO,
@@ -327,6 +350,9 @@ export function expandTriggerUrl(
   globalMacros: UserMacro[],
   macroHostids: string[]
 ): string {
+  if (!problem.url) {
+    return '';
+  }
   // shortcut: {HOST.*} use the first trigger host, which is right for single-host triggers;
   // numbered macros ({HOST.HOST2}) and multi-host ordering need the trigger expression.
   const host = problem.hosts?.[0];
@@ -337,12 +363,20 @@ export function expandTriggerUrl(
     '{HOST.HOST}': host?.host,
     '{HOST.NAME}': host?.name,
   };
+  let hasProtectedMacro = false;
   // One pass, so a resolved value is never expanded again.
-  return problem.url!.replace(TRIGGER_URL_MACRO_PATTERN, (macro) =>
-    macro.startsWith('{$')
-      ? expandUserMacros(macro, hostMacros, globalMacros, macroHostids)
-      : (builtins[macro] ?? macro)
-  );
+  const url = problem.url.replace(TRIGGER_URL_MACRO_PATTERN, (macro) => {
+    if (!macro.startsWith('{$')) {
+      return builtins[macro] ?? macro;
+    }
+    const definition = findUserMacro(macro, hostMacros, globalMacros, macroHostids);
+    if (definition && isProtectedMacro(definition)) {
+      hasProtectedMacro = true;
+      return macro;
+    }
+    return definition?.value ?? macro;
+  });
+  return !hasProtectedMacro && isUsableUrl(url) ? url : '';
 }
 
 const problemsHandler = {

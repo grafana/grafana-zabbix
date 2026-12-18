@@ -918,8 +918,32 @@ describe('Zabbix', () => {
       const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
       zabbix.zabbixAPI.getMacros = jest.fn().mockRejectedValue(new Error('Permission denied'));
       const result = await zabbix.expandProblemUrls([problem('{$WIKI}?t={TRIGGER.ID}'), problem('https://plain')]);
-      expect(result.map((p) => p.url)).toEqual(['{$WIKI}?t=500', 'https://plain']);
+      expect(result.map((p) => p.url)).toEqual(['', 'https://plain']);
       warn.mockRestore();
+    });
+
+    it('drops links that would not be absolute URLs with an allowed scheme, keeping the rows (#1608)', async () => {
+      const result = await zabbix.expandProblemUrls([
+        problem('{$UNDEFINED}'),
+        problem('zabbix.php?action=problem.view'),
+        problem('javascript:alert(1)'),
+        problem('https://example.com/{$UNDEFINED}'),
+      ]);
+      expect(result).toHaveLength(4);
+      expect(result.map((p) => p.url)).toEqual(['', '', '', 'https://example.com/{$UNDEFINED}']);
+    });
+
+    it('drops the link when a secret or vault macro wins, without falling back to a global macro', async () => {
+      zabbix.zabbixAPI.getMacros = jest.fn().mockResolvedValue([
+        { macro: '{$WIKI}', hostid: '10', type: '1' },
+        { macro: '{$VAULT}', value: 'secret/zabbix:url', hostid: '20', type: '2' },
+      ]);
+      zabbix.zabbixAPI.getGlobalMacros = jest.fn().mockResolvedValue([
+        { macro: '{$WIKI}', value: 'https://global.example.com', type: '0' },
+        { macro: '{$VAULT}', value: 'https://global.example.com', type: '0' },
+      ]);
+      const result = await zabbix.expandProblemUrls([problem('{$WIKI}'), problem('https://x/?v={$VAULT}')]);
+      expect(result.map((p) => p.url)).toEqual(['', '']);
     });
 
     it('stops walking templates after a bounded number of levels', async () => {
