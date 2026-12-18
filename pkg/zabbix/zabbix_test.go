@@ -189,7 +189,8 @@ func TestItemTagCache(t *testing.T) {
 		nil,
 		"num",
 		false,
-		"Application: test, interface: test",
+		ParseLegacyItemTags("Application: test, interface: test"),
+		"",
 		false, // do not select last value
 	)
 
@@ -214,7 +215,8 @@ func TestItemTagCache(t *testing.T) {
 		"num",
 		false,
 		// change tag order
-		"interface: test, Application: test",
+		ParseLegacyItemTags("interface: test, Application: test"),
+		"",
 		false, // do not select last value
 	)
 
@@ -245,7 +247,7 @@ func TestGetItemsWithLastValue_WithHostTags(t *testing.T) {
 	})
 
 	hostTags := []HostTagFilter{{Tag: "env", Value: "prod", Operator: "1"}}
-	items, err := client.GetItemsWithLastValue(context.Background(), "Servers", "/.*/", "", "", "/CPU/", "num", hostTags, "2")
+	items, err := client.GetItemsWithLastValue(context.Background(), "Servers", "/.*/", "", nil, "/CPU/", "num", hostTags, "2")
 	require.NoError(t, err)
 	require.Len(t, items, 1)
 

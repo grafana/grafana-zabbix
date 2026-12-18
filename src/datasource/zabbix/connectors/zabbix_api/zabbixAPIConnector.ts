@@ -2,12 +2,12 @@ import _ from 'lodash';
 import semver from 'semver';
 import * as utils from '../../../utils';
 import { MIN_SLA_INTERVAL, ZBX_ACK_ACTION_ADD_MESSAGE, ZBX_ACK_ACTION_NONE } from '../../../constants';
-import { HostTagFilter, ShowProblemTypes, ZabbixTagEvalType } from '../../../types/query';
+import { HostTagFilter, ItemTagFilter, ShowProblemTypes, ZabbixTagEvalType } from '../../../types/query';
 import { ZBXProblem, ZBXTrigger } from '../../../types';
 import { APIExecuteScriptResponse, GetItemsOptions, JSONRPCError, ZBXScript } from './types';
 import { BackendSrvRequest } from '@grafana/runtime';
 import { rangeUtil } from '@grafana/data';
-import { parseItemTag } from '../../../utils';
+import { itemTagsToQueryParam } from '../../../utils';
 import { zabbixMethodName } from 'datasource/zabbix/types';
 
 const DEFAULT_ZABBIX_VERSION = '3.0.0';
@@ -320,7 +320,7 @@ export class ZabbixAPIConnector {
    *                           substrings (or an unexpanded macro); selectTags: false to skip item tags
    * @return {[type]}          array of items
    */
-  getItems(hostids, appids, itemtype, itemTagFilter?: string, options: GetItemsOptions = {}): Promise<any[]> {
+  getItems(hostids, appids, itemtype, itemTags?: ItemTagFilter[], options: GetItemsOptions = {}): Promise<any[]> {
     const params: any = {
       output: ['itemid', 'name', 'key_', 'value_type', 'hostid', 'status', 'state', 'units', 'valuemapid', 'delay'],
       sortfield: 'name',
@@ -353,16 +353,11 @@ export class ZabbixAPIConnector {
       if (options.selectTags !== false) {
         params.selectTags = 'extend';
       }
-      if (itemTagFilter) {
-        const allTags = itemTagFilter.split(',');
-        let tagsParam = [];
-        for (let i = 0; i < allTags.length; i++) {
-          const tag = parseItemTag(allTags[i]);
-          tagsParam.push({ tag: tag.tag, value: tag.value, operator: '1' });
-        }
+      const tagsParam = itemTagsToQueryParam(itemTags ?? []);
+      if (tagsParam.length) {
         params.tags = tagsParam;
-        // Use OR eval type
-        params.evaltype = 2;
+        // OR by default; AND/OR requires every distinct tag name to match
+        params.evaltype = options.itemTagsEvalType === ZabbixTagEvalType.AndOr ? 0 : 2;
       }
     }
 

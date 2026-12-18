@@ -1312,6 +1312,122 @@ describe('ZabbixDatasource', () => {
       expect(result.hostTags).toBeUndefined();
     });
 
+    describe('item tag filters', () => {
+      const mockTemplateSrv = (vars: Record<string, string | string[]>, allVars: string[] = []) => {
+        ctx.ds.templateSrv.getVariables = jest
+          .fn()
+          .mockReturnValue(allVars.map((name) => ({ name, current: { value: ['$__all'] } })));
+        ctx.ds.templateSrv.replace = jest.fn().mockImplementation((str: string, _scoped: any, format?: Function) =>
+          str.replace(/\$(\w+)/g, (_m, name: string) => {
+            const value = vars[name];
+            if (format) {
+              return format(value, { name });
+            }
+            return Array.isArray(value) ? `{${value.join(',')}}` : value;
+          })
+        );
+      };
+      const interpolate = (itemTags: any[], itemTagsEvalType = '2') =>
+        ctx.ds.interpolateVariablesInQueries([{ refId: 'A', itemTags, itemTagsEvalType } as any], {})[0].itemTags;
+
+      it('should expand a multi-value variable in the value into one row per value', () => {
+        mockTemplateSrv({ env: ['prod', 'dev'] });
+        expect(interpolate([{ tag: 'env', value: '$env', operator: '1' }])).toEqual([
+          { tag: 'env', value: 'prod', operator: '1' },
+          { tag: 'env', value: 'dev', operator: '1' },
+        ]);
+      });
+
+      it('should drop a row whose value references the All value', () => {
+        mockTemplateSrv({ env: ['prod', 'dev'] }, ['env']);
+        expect(interpolate([{ tag: 'env', value: '$env', operator: '1' }])).toEqual([]);
+      });
+
+      it('should split "tag: value" texts of a variable in the tag of a migrated row', () => {
+        mockTemplateSrv({ itemtag: ['component: cpu', 'env: prod'] });
+        expect(interpolate([{ tag: '$itemtag', value: '', operator: '1' }])).toEqual([
+          { tag: 'component', value: 'cpu', operator: '1' },
+          { tag: 'env', value: 'prod', operator: '1' },
+        ]);
+      });
+
+      it('should drop a migrated row whose variable has All selected', () => {
+        mockTemplateSrv({ itemtag: ['component: cpu'] }, ['itemtag']);
+        expect(interpolate([{ tag: '$itemtag', value: '', operator: '1' }])).toEqual([]);
+      });
+
+      it('should keep the raw migrated row when its variable has nothing selected, so it matches nothing', () => {
+        mockTemplateSrv({ itemtag: [] });
+        const rows = [{ tag: '$itemtag', value: '', operator: '1' }];
+        expect(interpolate(rows)).toEqual(rows);
+      });
+
+      it('should keep the raw migrated row when its single-value variable is empty', () => {
+        mockTemplateSrv({ itemtag: '' });
+        const rows = [{ tag: '$itemtag', value: '', operator: '1' }];
+        expect(interpolate(rows)).toEqual(rows);
+      });
+
+      it('should keep the raw rows under AND/OR when a migrated row has nothing selected', () => {
+        mockTemplateSrv({ itemtag: [] });
+        const rows = [
+          { tag: '$itemtag', value: '', operator: '1' },
+          { tag: 'team', value: 'ops', operator: '1' },
+        ];
+        expect(interpolate(rows, '0')).toEqual(rows);
+      });
+
+      it('should keep the other rows under OR when a migrated row has nothing selected', () => {
+        mockTemplateSrv({ itemtag: [] });
+        const rows = [
+          { tag: '$itemtag', value: '', operator: '1' },
+          { tag: 'team', value: 'ops', operator: '1' },
+        ];
+        expect(interpolate(rows, '2')).toEqual([{ tag: 'team', value: 'ops', operator: '1' }]);
+      });
+
+      it('should treat an unset AND/OR as OR, as the builder shows it', () => {
+        mockTemplateSrv({ itemtag: [] });
+        const rows = [
+          { tag: '$itemtag', value: '', operator: '1' },
+          { tag: 'team', value: 'ops', operator: '1' },
+        ];
+        expect(ctx.ds.interpolateVariablesInQueries([{ refId: 'A', itemTags: rows } as any], {})[0].itemTags).toEqual([
+          { tag: 'team', value: 'ops', operator: '1' },
+        ]);
+      });
+
+      it('should treat AND/OR as OR while a regex row is present', () => {
+        mockTemplateSrv({ itemtag: [] });
+        const rows = [
+          { tag: '$itemtag', value: '', operator: '1' },
+          { tag: '/^team/', value: '', operator: '1' },
+        ];
+        expect(interpolate(rows, '0')).toEqual([{ tag: '/^team/', value: '', operator: '1' }]);
+      });
+
+      it('should keep a regex row for expansion at query time', () => {
+        mockTemplateSrv({});
+        expect(interpolate([{ tag: '/^component/', value: '', operator: '1' }])).toEqual([
+          { tag: '/^component/', value: '', operator: '1' },
+        ]);
+      });
+
+      it('should keep the raw rows when an AND/OR row expands to no values', () => {
+        mockTemplateSrv({ env: [] });
+        const rows = [
+          { tag: 'env', value: '$env', operator: '1' },
+          { tag: 'team', value: 'ops', operator: '1' },
+        ];
+        expect(interpolate(rows, '0')).toEqual(rows);
+      });
+
+      it('should leave queries without item tag rows untouched', () => {
+        const [result] = ctx.ds.interpolateVariablesInQueries([{ refId: 'A' } as any], {});
+        expect(result.itemTags).toBeUndefined();
+      });
+    });
+
     describe('problem tag filters', () => {
       // Mimics Grafana: a multi-value variable is passed to the formatter as an array.
       const mockTemplateSrv = (vars: Record<string, string | string[]>, allVars: string[] = []) => {

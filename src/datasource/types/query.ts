@@ -40,6 +40,10 @@ export type ZabbixMetricsQuery = {
   triggers?: { minSeverity: number; acknowledged: number; count: boolean };
   countTriggersBy?: 'problems' | 'items' | '';
   evaltype?: ZabbixTagEvalType;
+  // Item tag builder rows (replace the free-text `itemTag.filter` since query schema 14) and how
+  // they combine. Kept apart from `evaltype`, which belongs to the host tag builder.
+  itemTags?: ItemTagFilter[];
+  itemTagsEvalType?: ZabbixTagEvalType;
   functions?: MetricFunc[];
   options?: ZabbixQueryOptions;
   // Mutli-metric table
@@ -176,3 +180,6 @@ export interface ProblemTagFilter {
   value: string;
   operator: TagOperatorValue;
 }
+
+// A tag wrapped in slashes is a regex matched against the hosts' "tag: value" item tags.
+export type ItemTagFilter = ProblemTagFilter;
