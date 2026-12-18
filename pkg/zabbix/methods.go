@@ -2,6 +2,7 @@ package zabbix
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -89,9 +90,11 @@ func (ds *Zabbix) GetItems(
 	itemFilter string,
 	itemType string,
 	showDisabled bool,
+	hostTagFilters []HostTagFilter,
+	evalType string,
 ) ([]*Item, error) {
 	var allItems []*Item
-	hosts, err := ds.GetHosts(ctx, groupFilter, hostFilter)
+	hosts, err := ds.GetHosts(ctx, groupFilter, hostFilter, hostTagFilters, evalType)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +109,7 @@ func (ds *Zabbix) GetItems(
 
 	if isRegex(itemTagFilter) {
 		ds.logger.Debug("Processing regex item tag filter", "filterPattern", itemTagFilter, "hostCount", len(hostids))
-		tags, err := ds.GetItemTags(ctx, groupFilter, hostFilter, itemTagFilter)
+		tags, err := ds.GetItemTags(ctx, groupFilter, hostFilter, itemTagFilter, hostTagFilters, evalType)
 		if err != nil {
 			return nil, err
 		}
@@ -123,12 +126,12 @@ func (ds *Zabbix) GetItems(
 		itemTagFilter = strings.Join(tagStrs, ",")
 	}
 	ds.logger.Debug("Fetching items with filters", "hostCount", len(hostids), "itemType", itemType, "showDisabled", showDisabled, "hasItemTagFilter", len(itemTagFilter) > 0)
-	allItems, err = ds.GetAllItems(ctx, hostids, nil, itemType, showDisabled, itemTagFilter)
+	allItems, err = ds.GetAllItems(ctx, hostids, nil, itemType, showDisabled, itemTagFilter, false)
 	if err != nil {
 		return nil, err
 	}
 
-	return filterItemsByQuery(allItems, itemFilter)
+	return filterItemsByQuery(ctx, allItems, itemFilter)
 }
 
 func (ds *Zabbix) GetItemsBefore54(
@@ -139,17 +142,22 @@ func (ds *Zabbix) GetItemsBefore54(
 	itemFilter string,
 	itemType string,
 	showDisabled bool,
+	hostTagFilters []HostTagFilter,
+	evalType string,
 ) ([]*Item, error) {
-	hosts, err := ds.GetHosts(ctx, groupFilter, hostFilter)
+	hosts, err := ds.GetHosts(ctx, groupFilter, hostFilter, hostTagFilters, evalType)
 	if err != nil {
 		return nil, err
+	}
+	if len(hosts) == 0 {
+		return []*Item{}, nil
 	}
 	hostids := make([]string, 0)
 	for _, host := range hosts {
 		hostids = append(hostids, host.ID)
 	}
 
-	apps, err := ds.GetApps(ctx, groupFilter, hostFilter, appFilter)
+	apps, err := ds.GetApps(ctx, groupFilter, hostFilter, appFilter, hostTagFilters, evalType)
 	if err != nil {
 		return nil, err
 	}
@@ -161,18 +169,18 @@ func (ds *Zabbix) GetItemsBefore54(
 
 	var allItems []*Item
 	if len(appids) > 0 {
-		allItems, err = ds.GetAllItems(ctx, nil, appids, itemType, showDisabled, "")
+		allItems, err = ds.GetAllItems(ctx, nil, appids, itemType, showDisabled, "", false)
 	} else if appFilter == "" && len(hostids) > 0 {
-		allItems, err = ds.GetAllItems(ctx, hostids, nil, itemType, showDisabled, "")
+		allItems, err = ds.GetAllItems(ctx, hostids, nil, itemType, showDisabled, "", false)
 	}
 	if err != nil {
 		return nil, err
 	}
 
-	return filterItemsByQuery(allItems, itemFilter)
+	return filterItemsByQuery(ctx, allItems, itemFilter)
 }
 
-func filterItemsByQuery(items []*Item, filter string) ([]*Item, error) {
+func filterItemsByQuery(ctx context.Context, items []*Item, filter string) ([]*Item, error) {
 	re, err := parseFilter(filter)
 	if err != nil {
 		return nil, err
@@ -180,6 +188,9 @@ func filterItemsByQuery(items []*Item, filter string) ([]*Item, error) {
 
 	filteredItems := make([]*Item, 0)
 	for _, i := range items {
+		if err := ctx.Err(); err != nil {
+			return nil, fmt.Errorf("filter items: %w", err)
+		}
 		name := i.Name
 		if re != nil {
 			match, err := re.MatchString(name)
@@ -198,10 +209,13 @@ func filterItemsByQuery(items []*Item, filter string) ([]*Item, error) {
 	return filteredItems, nil
 }
 
-func (ds *Zabbix) GetApps(ctx context.Context, groupFilter string, hostFilter string, appFilter string) ([]Application, error) {
-	hosts, err := ds.GetHosts(ctx, groupFilter, hostFilter)
+func (ds *Zabbix) GetApps(ctx context.Context, groupFilter string, hostFilter string, appFilter string, hostTagFilters []HostTagFilter, evalType string) ([]Application, error) {
+	hosts, err := ds.GetHosts(ctx, groupFilter, hostFilter, hostTagFilters, evalType)
 	if err != nil {
 		return nil, err
+	}
+	if len(hosts) == 0 {
+		return []Application{}, nil
 	}
 	hostids := make([]string, 0)
 	for _, host := range hosts {
@@ -212,10 +226,10 @@ func (ds *Zabbix) GetApps(ctx context.Context, groupFilter string, hostFilter st
 		return nil, err
 	}
 
-	return filterAppsByQuery(allApps, appFilter)
+	return filterAppsByQuery(ctx, allApps, appFilter)
 }
 
-func filterAppsByQuery(items []Application, filter string) ([]Application, error) {
+func filterAppsByQuery(ctx context.Context, items []Application, filter string) ([]Application, error) {
 	re, err := parseFilter(filter)
 	if err != nil {
 		return nil, err
@@ -223,6 +237,9 @@ func filterAppsByQuery(items []Application, filter string) ([]Application, error
 
 	filteredItems := make([]Application, 0)
 	for _, i := range items {
+		if err := ctx.Err(); err != nil {
+			return nil, fmt.Errorf("filter applications: %w", err)
+		}
 		name := i.Name
 		if re != nil {
 			match, err := re.MatchString(name)
@@ -241,10 +258,13 @@ func filterAppsByQuery(items []Application, filter string) ([]Application, error
 	return filteredItems, nil
 }
 
-func (ds *Zabbix) GetItemTags(ctx context.Context, groupFilter string, hostFilter string, tagFilter string) ([]Tag, error) {
-	hosts, err := ds.GetHosts(ctx, groupFilter, hostFilter)
+func (ds *Zabbix) GetItemTags(ctx context.Context, groupFilter string, hostFilter string, tagFilter string, hostTagFilters []HostTagFilter, evalType string) ([]Tag, error) {
+	hosts, err := ds.GetHosts(ctx, groupFilter, hostFilter, hostTagFilters, evalType)
 	if err != nil {
 		return nil, err
+	}
+	if len(hosts) == 0 {
+		return []Tag{}, nil
 	}
 	hostids := make([]string, 0)
 	for _, host := range hosts {
@@ -255,7 +275,7 @@ func (ds *Zabbix) GetItemTags(ctx context.Context, groupFilter string, hostFilte
 	itemType := "num"
 	showDisabled := false
 
-	allItems, err = ds.GetAllItems(ctx, hostids, nil, itemType, showDisabled, "")
+	allItems, err = ds.GetAllItems(ctx, hostids, nil, itemType, showDisabled, "", false)
 	if err != nil {
 		return nil, err
 	}
@@ -272,10 +292,10 @@ func (ds *Zabbix) GetItemTags(ctx context.Context, groupFilter string, hostFilte
 		allTags = append(allTags, t)
 	}
 
-	return filterTags(allTags, tagFilter)
+	return filterTags(ctx, allTags, tagFilter)
 }
 
-func filterTags(items []Tag, filter string) ([]Tag, error) {
+func filterTags(ctx context.Context, items []Tag, filter string) ([]Tag, error) {
 	re, err := parseFilter(filter)
 	if err != nil {
 		return nil, err
@@ -283,6 +303,9 @@ func filterTags(items []Tag, filter string) ([]Tag, error) {
 
 	filteredItems := make([]Tag, 0)
 	for _, i := range items {
+		if err := ctx.Err(); err != nil {
+			return nil, fmt.Errorf("filter item tags: %w", err)
+		}
 		tagStr := itemTagToString(i)
 		if re != nil {
 			match, err := re.MatchString(tagStr)
@@ -301,7 +324,7 @@ func filterTags(items []Tag, filter string) ([]Tag, error) {
 	return filteredItems, nil
 }
 
-func (ds *Zabbix) GetHosts(ctx context.Context, groupFilter string, hostFilter string) ([]Host, error) {
+func (ds *Zabbix) GetHosts(ctx context.Context, groupFilter string, hostFilter string, hostTagFilters []HostTagFilter, evalType string) ([]Host, error) {
 	groups, err := ds.GetGroups(ctx, groupFilter)
 	if err != nil {
 		return nil, err
@@ -310,15 +333,15 @@ func (ds *Zabbix) GetHosts(ctx context.Context, groupFilter string, hostFilter s
 	for _, group := range groups {
 		groupids = append(groupids, group.ID)
 	}
-	allHosts, err := ds.GetAllHosts(ctx, groupids)
+	allHosts, err := ds.GetAllHosts(ctx, groupids, hostTagFilters, evalType)
 	if err != nil {
 		return nil, err
 	}
 
-	return filterHostsByQuery(allHosts, hostFilter)
+	return filterHostsByQuery(ctx, allHosts, hostFilter)
 }
 
-func filterHostsByQuery(items []Host, filter string) ([]Host, error) {
+func filterHostsByQuery(ctx context.Context, items []Host, filter string) ([]Host, error) {
 	re, err := parseFilter(filter)
 	if err != nil {
 		return nil, err
@@ -326,6 +349,9 @@ func filterHostsByQuery(items []Host, filter string) ([]Host, error) {
 
 	filteredItems := make([]Host, 0)
 	for _, i := range items {
+		if err := ctx.Err(); err != nil {
+			return nil, fmt.Errorf("filter hosts: %w", err)
+		}
 		name := i.Name
 		if re != nil {
 			match, err := re.MatchString(name)
@@ -350,10 +376,10 @@ func (ds *Zabbix) GetGroups(ctx context.Context, groupFilter string) ([]Group, e
 		return nil, err
 	}
 
-	return filterGroupsByQuery(allGroups, groupFilter)
+	return filterGroupsByQuery(ctx, allGroups, groupFilter)
 }
 
-func filterGroupsByQuery(items []Group, filter string) ([]Group, error) {
+func filterGroupsByQuery(ctx context.Context, items []Group, filter string) ([]Group, error) {
 	re, err := parseFilter(filter)
 	if err != nil {
 		return nil, err
@@ -361,6 +387,9 @@ func filterGroupsByQuery(items []Group, filter string) ([]Group, error) {
 
 	filteredItems := make([]Group, 0)
 	for _, i := range items {
+		if err := ctx.Err(); err != nil {
+			return nil, fmt.Errorf("filter host groups: %w", err)
+		}
 		name := i.Name
 		if re != nil {
 			match, err := re.MatchString(name)
@@ -379,9 +408,16 @@ func filterGroupsByQuery(items []Group, filter string) ([]Group, error) {
 	return filteredItems, nil
 }
 
-func (ds *Zabbix) GetAllItems(ctx context.Context, hostids []string, appids []string, itemtype string, showDisabled bool, itemTagFilter string) ([]*Item, error) {
+func (ds *Zabbix) GetAllItems(ctx context.Context, hostids []string, appids []string, itemtype string, showDisabled bool, itemTagFilter string, withLastValue bool) ([]*Item, error) {
+	output := []string{"itemid", "name", "key_", "value_type", "hostid", "status", "state", "units", "valuemapid", "delay"}
+
+	// Add lastvalue if requested
+	if withLastValue {
+		output = append(output, "lastvalue", "lastclock")
+	}
+
 	params := ZabbixAPIParams{
-		"output":         []string{"itemid", "name", "key_", "value_type", "hostid", "status", "state", "units", "valuemapid", "delay"},
+		"output":         output,
 		"sortfield":      "name",
 		"webitems":       true,
 		"filter":         map[string]interface{}{},
@@ -428,7 +464,14 @@ func (ds *Zabbix) GetAllItems(ctx context.Context, hostids []string, appids []st
 		params["monitored"] = true
 	}
 
-	result, err := ds.Request(ctx, &ZabbixAPIRequest{Method: "item.get", Params: params})
+	// lastvalue/lastclock are live metric values, so a request asking for them must not be served
+	// from (or stored in) the response cache that item.get otherwise uses for item metadata.
+	request := ds.Request
+	if withLastValue {
+		request = ds.requestUncached
+	}
+
+	result, err := request(ctx, &ZabbixAPIRequest{Method: "item.get", Params: params})
 	if err != nil {
 		return nil, err
 	}
@@ -439,6 +482,7 @@ func (ds *Zabbix) GetAllItems(ctx context.Context, hostids []string, appids []st
 		return nil, err
 	}
 
+	sortItemsByNameTieBreak(items)
 	items = expandItems(items)
 	return items, err
 }
@@ -487,11 +531,38 @@ func (ds *Zabbix) GetAllApps(ctx context.Context, hostids []string) ([]Applicati
 	return apps, err
 }
 
-func (ds *Zabbix) GetAllHosts(ctx context.Context, groupids []string) ([]Host, error) {
+func (ds *Zabbix) GetAllHosts(ctx context.Context, groupids []string, hostTagFilters []HostTagFilter, evalType string) ([]Host, error) {
 	params := ZabbixAPIParams{
 		"output":    []string{"hostid", "name", "host"},
 		"sortfield": "name",
 		"groupids":  groupids,
+	}
+
+	activeFilters := make([]map[string]interface{}, 0)
+	for _, f := range hostTagFilters {
+		if f.Tag != "" {
+			activeFilters = append(activeFilters, map[string]interface{}{
+				"tag":      f.Tag,
+				"value":    f.Value,
+				"operator": f.Operator.Int(),
+			})
+		}
+	}
+
+	if len(activeFilters) > 0 {
+		eval := 0
+		if evalType == "2" {
+			eval = 2
+		}
+		params["evaltype"] = eval
+		params["tags"] = activeFilters
+
+		version, err := ds.GetVersion(ctx)
+		if err != nil {
+			ds.logger.Warn("Failed to detect Zabbix version for inheritedTags", "error", err)
+		} else if version >= 50 {
+			params["inheritedTags"] = true
+		}
 	}
 
 	result, err := ds.Request(ctx, &ZabbixAPIRequest{Method: "host.get", Params: params})
@@ -519,6 +590,49 @@ func (ds *Zabbix) GetAllGroups(ctx context.Context) ([]Group, error) {
 	var groups []Group
 	err = convertTo(result, &groups)
 	return groups, err
+}
+
+// GetHostGroupNames returns, per host ID, the names of the groups matching groupFilter that the
+// host belongs to, sorted by name.
+func (ds *Zabbix) GetHostGroupNames(ctx context.Context, groupFilter string) (map[string][]string, error) {
+	groups, err := ds.GetGroups(ctx, groupFilter)
+	if err != nil {
+		return nil, err
+	}
+	names := make(map[string][]string)
+	if len(groups) == 0 {
+		return names, nil
+	}
+	groupids := make([]string, 0, len(groups))
+	for _, group := range groups {
+		groupids = append(groupids, group.ID)
+	}
+
+	result, err := ds.Request(ctx, &ZabbixAPIRequest{Method: "hostgroup.get", Params: ZabbixAPIParams{
+		"output":      []string{"name", "groupid"},
+		"groupids":    groupids,
+		"selectHosts": []string{"hostid"},
+		"sortfield":   "name",
+	}})
+	if err != nil {
+		return nil, err
+	}
+
+	var groupsWithHosts []struct {
+		Name  string `json:"name"`
+		Hosts []struct {
+			ID string `json:"hostid"`
+		} `json:"hosts"`
+	}
+	if err := convertTo(result, &groupsWithHosts); err != nil {
+		return nil, err
+	}
+	for _, group := range groupsWithHosts {
+		for _, host := range group.Hosts {
+			names[host.ID] = append(names[host.ID], group.Name)
+		}
+	}
+	return names, nil
 }
 
 func (ds *Zabbix) GetValueMappings(ctx context.Context) ([]ValueMap, error) {

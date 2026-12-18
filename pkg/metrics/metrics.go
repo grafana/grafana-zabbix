@@ -15,6 +15,12 @@ var (
 
 	// CacheHitTotal is metric counter for getting total number of cache hits for requests
 	CacheHitTotal *prometheus.CounterVec
+
+	// FeatureFlagEvaluationsTotal counts feature flag evaluations by flag and outcome.
+	FeatureFlagEvaluationsTotal *prometheus.CounterVec
+
+	// FeatureFlagRequestDurationSeconds observes the duration of OFREP feature flag requests by flag.
+	FeatureFlagRequestDurationSeconds *prometheus.HistogramVec
 )
 
 func init() {
@@ -45,9 +51,30 @@ func init() {
 		[]string{"method"},
 	)
 
+	FeatureFlagEvaluationsTotal = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name:      "feature_flag_evaluations_total",
+			Help:      "Total number of feature flag evaluations by flag and outcome (hit, miss, error, unconfigured).",
+			Namespace: "zabbix_datasource",
+		},
+		[]string{"flag", "outcome"},
+	)
+
+	FeatureFlagRequestDurationSeconds = prometheus.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Name:      "feature_flag_request_duration_seconds",
+			Help:      "Duration of OFREP feature flag requests in seconds.",
+			Namespace: "zabbix_datasource",
+			Buckets:   []float64{.0005, .001, .0025, .005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5},
+		},
+		[]string{"flag"},
+	)
+
 	prometheus.MustRegister(
 		DataSourceQueryTotal,
 		ZabbixAPIQueryTotal,
 		CacheHitTotal,
+		FeatureFlagEvaluationsTotal,
+		FeatureFlagRequestDurationSeconds,
 	)
 }

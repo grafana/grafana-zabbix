@@ -52,7 +52,7 @@ jest.mock('@grafana/plugin-compat/datasources', () => ({
 describe('Zabbix', () => {
   let consoleSpy: jest.SpyInstance;
   const ctx = {
-    uid: 'test-ds-uid',
+    resourceClient: { postResource: jest.fn().mockResolvedValue({ result: '' }) },
     cacheTTL: '1h',
     dbConnectionEnable: true,
     dbConnectionDatasourceUID: 'test-ds-uid',
@@ -222,6 +222,15 @@ describe('Zabbix', () => {
         done();
       });
     });
+
+    it('should match proxies by the name field of Zabbix 7.0', async () => {
+      zabbix.zabbixAPI.getProxies = jest.fn().mockResolvedValue([
+        { name: 'proxy-foo', proxyid: '10101' },
+        { name: 'proxy-bar', proxyid: '10102' },
+      ]);
+
+      await expect(zabbix.getFilteredProxies('proxy-bar')).resolves.toMatchObject([{ proxyid: '10102' }]);
+    });
   });
 
   describe('When filtering triggers by proxy', () => {
@@ -358,7 +367,7 @@ describe('Zabbix', () => {
 
   describe('getProblemsHistory', () => {
     const ctx = {
-      uid: 'test-ds-uid',
+      resourceClient: { postResource: jest.fn().mockResolvedValue({ result: '' }) },
       cacheTTL: '1h',
       dbConnectionEnable: true,
       dbConnectionDatasourceUID: 'test-ds-uid',
@@ -495,6 +504,38 @@ describe('Zabbix', () => {
       expect(result[1].items[0].lastvalue).toBe('Second test');
     });
 
+    // A problem event has the same clock/ns as the value that triggered it. Values Zabbix
+    // receives in one request are 1 ns apart (zabbix_sender -T, history.push without ns)
+    // or a few microseconds apart (one zabbix_sender -i batch), all within one millisecond.
+    it.each([
+      ['1 ns apart', ['500000000', '500000001', '500000002']],
+      ['5 us apart', ['500000000', '500005000', '500010000']],
+    ])('gives each problem its own historical value when values in one request are %s', async (_spacing, ns) => {
+      const problems: any[] = ns.map((n) => makeProblem(1000, { ns: n, items: [makeItem({ lastvalue: '6' })] }));
+      zabbix.zabbixAPI.getHistory = jest.fn().mockResolvedValue([
+        { itemid: '601', clock: '1000', ns: ns[0], value: '9' },
+        { itemid: '601', clock: '1000', ns: ns[1], value: '2' },
+        { itemid: '601', clock: '1000', ns: ns[2], value: '6' },
+      ]);
+
+      const result = await (zabbix as any).enrichProblemsWithItemHistory(problems);
+
+      expect(result.map((r: any) => r.items[0].lastvalue)).toEqual(['9', '2', '6']);
+    });
+
+    it('sorts history records by (clock, ns) before matching, even if the API returns them out of ns order', async () => {
+      const problems: any[] = [makeProblem(1000, { ns: '250000000', items: [makeItem({ lastvalue: '6' })] })];
+      // Both records are at or before the problem, returned out of ns order.
+      zabbix.zabbixAPI.getHistory = jest.fn().mockResolvedValue([
+        { itemid: '601', clock: '1000', ns: '200000000', value: 'correct' },
+        { itemid: '601', clock: '1000', ns: '100000000', value: 'older' },
+      ]);
+
+      const result = await (zabbix as any).enrichProblemsWithItemHistory(problems);
+
+      expect(result[0].items[0].lastvalue).toBe('correct');
+    });
+
     it('falls back to lastvalue when no history record exists at or before timestamp', async () => {
       const problems: any[] = [makeProblem(1000, { items: [makeItem({ lastvalue: 'fallback' })] })];
       zabbix.zabbixAPI.getHistory = jest
@@ -523,6 +564,37 @@ describe('Zabbix', () => {
 
       expect(result[0].description).toBe('Value: 12, Last: 99');
       expect(result[0].comments).toBe('Value received: 12 / Last value received: 99');
+    });
+
+    it('expands {ITEM.VALUE} per problem in Description, matching the support escalation repro (traps 9, 2, 6 in the same second)', async () => {
+      const problems: any[] = [
+        makeProblem(1000, {
+          ns: '500000000',
+          comments: 'Value received: {ITEM.VALUE} / Last value received: {ITEM.LASTVALUE}',
+          items: [makeItem({ lastvalue: '6' })],
+        }),
+        makeProblem(1000, {
+          ns: '500000001',
+          comments: 'Value received: {ITEM.VALUE} / Last value received: {ITEM.LASTVALUE}',
+          items: [makeItem({ lastvalue: '6' })],
+        }),
+        makeProblem(1000, {
+          ns: '500000002',
+          comments: 'Value received: {ITEM.VALUE} / Last value received: {ITEM.LASTVALUE}',
+          items: [makeItem({ lastvalue: '6' })],
+        }),
+      ];
+      zabbix.zabbixAPI.getHistory = jest.fn().mockResolvedValue([
+        { itemid: '601', clock: '1000', ns: '500000000', value: '9' },
+        { itemid: '601', clock: '1000', ns: '500000001', value: '2' },
+        { itemid: '601', clock: '1000', ns: '500000002', value: '6' },
+      ]);
+
+      const result = await (zabbix as any).enrichProblemsWithItemHistory(problems);
+
+      expect(result[0].comments).toBe('Value received: 9 / Last value received: 6');
+      expect(result[1].comments).toBe('Value received: 2 / Last value received: 6');
+      expect(result[2].comments).toBe('Value received: 6 / Last value received: 6');
     });
 
     it('expands {ITEM.VALUE} in opdata using historical value', async () => {
@@ -721,6 +793,143 @@ describe('Zabbix', () => {
       expect(zabbix.zabbixAPI.getSLA).toHaveBeenCalledWith(['1'], [0, 10], {}, 'auto');
       expect(responseHandler.handleSLAResponse).toHaveBeenCalledWith(itservices[0], 'sla', { sla: [] });
       expect(result).toEqual([{ serviceid: '1' }]);
+    });
+  });
+
+  describe('getItemsFromTarget', () => {
+    it('forwards hostTags and evaltype from target into getItems options', async () => {
+      zabbix.getItems = jest.fn().mockResolvedValue([{ itemid: '1' }]);
+      const hostTags = [{ tag: 'product', value: 'A', operator: '1' as any }];
+      const target = {
+        group: { filter: 'Servers' },
+        host: { filter: '.*' },
+        application: { filter: '' },
+        itemTag: { filter: '' },
+        item: { filter: 'CPU' },
+        hostTags,
+        evaltype: '2' as any,
+      };
+
+      const result = await zabbix.getItemsFromTarget(target, { itemtype: 'num', showDisabledItems: false });
+      expect(zabbix.getItems).toHaveBeenCalledWith('Servers', '.*', '', '', 'CPU', {
+        itemtype: 'num',
+        showDisabledItems: false,
+        hostTags,
+        evaltype: '2',
+      });
+      expect(result).toEqual([{ itemid: '1' }]);
+    });
+
+    it('does not forward hostTags and evaltype when queryType is non-Metrics (e.g. Text)', async () => {
+      zabbix.getItems = jest.fn().mockResolvedValue([{ itemid: '1' }]);
+      const hostTags = [{ tag: 'product', value: 'A', operator: '1' as any }];
+      const target = {
+        queryType: '2',
+        group: { filter: 'Servers' },
+        host: { filter: '.*' },
+        application: { filter: '' },
+        itemTag: { filter: '' },
+        item: { filter: 'Logs' },
+        hostTags,
+        evaltype: '2' as any,
+      };
+
+      await zabbix.getItemsFromTarget(target, { itemtype: 'text' });
+      expect(zabbix.getItems).toHaveBeenCalledWith('Servers', '.*', '', '', 'Logs', {
+        itemtype: 'text',
+        hostTags: undefined,
+        evaltype: undefined,
+      });
+    });
+  });
+
+  describe('getHostsFromICTarget and getHostsApsFromTarget', () => {
+    it('forwards hostTags and evaltype to getHosts, getApps, and getItems', async () => {
+      zabbix.getHosts = jest.fn().mockResolvedValue([{ hostid: '10', name: 'host01' }]);
+      zabbix.getApps = jest.fn().mockResolvedValue([{ applicationid: '100', name: 'App' }]);
+      zabbix.getItems = jest.fn().mockResolvedValue([{ itemid: '1', name: 'CPU' }]);
+
+      const hostTags = [{ tag: 'env', value: 'prod', operator: '1' as any }];
+      const target = {
+        group: { filter: 'Servers' },
+        host: { filter: 'host01' },
+        application: { filter: 'App' },
+        itemTag: { filter: '' },
+        item: { filter: 'CPU' },
+        hostTags,
+        evaltype: '0' as any,
+      };
+
+      const [hosts, apps, items] = await zabbix.getHostsFromICTarget(target, { itemtype: 'num' });
+
+      expect(zabbix.getHosts).toHaveBeenCalledWith('Servers', 'host01', hostTags, '0');
+      expect(zabbix.getApps).toHaveBeenCalledWith('Servers', 'host01', 'App', hostTags, '0');
+      expect(zabbix.getItems).toHaveBeenCalledWith('Servers', 'host01', 'App', '', 'CPU', {
+        itemtype: 'num',
+        hostTags,
+        evaltype: '0',
+      });
+      expect(hosts).toEqual([{ hostid: '10', name: 'host01' }]);
+      expect(apps).toEqual([{ applicationid: '100', name: 'App' }]);
+      expect(items).toEqual([{ itemid: '1', name: 'CPU' }]);
+    });
+
+    it('does not forward hostTags and evaltype when queryType is non-Metrics (e.g. Triggers)', async () => {
+      zabbix.getHosts = jest.fn().mockResolvedValue([{ hostid: '10', name: 'host01' }]);
+      zabbix.getApps = jest.fn().mockResolvedValue([{ applicationid: '100', name: 'App' }]);
+      zabbix.getItems = jest.fn().mockResolvedValue([{ itemid: '1', name: 'CPU' }]);
+
+      const hostTags = [{ tag: 'env', value: 'prod', operator: '1' as any }];
+      const target = {
+        queryType: '4',
+        group: { filter: 'Servers' },
+        host: { filter: 'host01' },
+        application: { filter: 'App' },
+        itemTag: { filter: '' },
+        item: { filter: 'CPU' },
+        hostTags,
+        evaltype: '0' as any,
+      };
+
+      await zabbix.getHostsFromICTarget(target, { itemtype: 'num' });
+
+      expect(zabbix.getHosts).toHaveBeenCalledWith('Servers', 'host01', undefined, undefined);
+      expect(zabbix.getApps).toHaveBeenCalledWith('Servers', 'host01', 'App', undefined, undefined);
+      expect(zabbix.getItems).toHaveBeenCalledWith('Servers', 'host01', 'App', '', 'CPU', {
+        itemtype: 'num',
+        hostTags: undefined,
+        evaltype: undefined,
+      });
+    });
+  });
+
+  describe('getAllItems host tag handling', () => {
+    it('returns empty array when getHosts returns empty array (e.g. tag filter matches 0 hosts)', async () => {
+      zabbix.version = '6.4.0';
+      zabbix.getHosts = jest.fn().mockResolvedValue([]);
+      zabbix.zabbixAPI.getItems = jest.fn();
+
+      const hostTags = [{ tag: 'product', value: 'nonexistent', operator: '1' as any }];
+      const items = await zabbix.getAllItems('Servers', '.*', '', '', { hostTags, evaltype: '0' });
+
+      expect(zabbix.getHosts).toHaveBeenCalledWith('Servers', '.*', hostTags, '0');
+      expect(zabbix.zabbixAPI.getItems).not.toHaveBeenCalled();
+      expect(items).toEqual([]);
+    });
+
+    it('returns empty array in getAllItemsBefore54 when getApps returns empty hostids', async () => {
+      zabbix.version = '5.0.0';
+      const emptyApps: any = [];
+      emptyApps.hostids = [];
+      emptyApps.appFilterEmpty = true;
+      zabbix.getApps = jest.fn().mockResolvedValue(emptyApps);
+      zabbix.zabbixAPI.getItems = jest.fn();
+
+      const hostTags = [{ tag: 'product', value: 'nonexistent', operator: '1' as any }];
+      const items = await zabbix.getAllItemsBefore54('Servers', '.*', '', '', { hostTags, evaltype: '0' });
+
+      expect(zabbix.zabbixAPI.getItems).not.toHaveBeenCalled();
+      expect(items).toEqual([]);
     });
   });
 });
