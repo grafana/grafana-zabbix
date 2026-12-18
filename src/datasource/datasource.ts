@@ -928,17 +928,16 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
         }
 
         // Hide acknowledged events if option enabled
-        if (annotation.hideAcknowledged) {
-          problems = _.filter(problems, (p) => {
-            return !p.acknowledges?.length;
-          });
+        if (annotation.options.hideAcknowledged) {
+          // A problem can have ack history (e.g. a comment or unacknowledge) and still be unacknowledged.
+          problems = _.filter(problems, (p) => p.acknowledged !== '1');
         }
 
         return _.map(problems, (p) => {
           const formattedAcknowledges = utils.formatAcknowledges(p.acknowledges);
 
           let annotationTags: string[] = [];
-          if (annotation.showHostname) {
+          if (annotation.options.showHostname) {
             annotationTags = _.map(p.hosts, 'name');
           }
 
@@ -1229,7 +1228,7 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
           scopedVars,
           utils.zabbixItemIdsTemplateFormat
         ),
-        textFilter: utils.replaceTemplateVars(this.templateSrv, query.textFilter, scopedVars),
+        textFilter: utils.replaceTextFilterVars(this.templateSrv, query.textFilter, scopedVars),
         functions: utils.replaceVariablesInFuncParams(this.templateSrv, query.functions, scopedVars),
         tags: {
           ...query.tags,

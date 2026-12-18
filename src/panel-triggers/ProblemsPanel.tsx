@@ -13,6 +13,7 @@ import {
   resolveSeverity,
 } from './severityOverrides';
 import { ZabbixMetricsQuery } from '../datasource/types/query';
+import { numericEventId } from '../datasource/problemsHandler';
 import { TagOperatorValue } from '../datasource/components/QueryEditor/types';
 import { ProblemDTO, ZBXQueryUpdatedEvent, ZBXTag } from '../datasource/types';
 import { APIExecuteScriptResponse } from '../datasource/zabbix/connectors/zabbix_api/types';
@@ -118,9 +119,9 @@ export const ProblemsPanel = (props: ProblemsPanelProps) => {
 
   const sortTriggers = (problems: ProblemDTO[]) => {
     if (sortProblems === 'priority') {
-      problems = _.orderBy(problems, ['severity', 'timestamp', 'eventid'], ['desc', 'desc', 'desc']);
+      problems = _.orderBy(problems, ['severity', 'timestamp', numericEventId], ['desc', 'desc', 'desc']);
     } else if (sortProblems === 'lastchange') {
-      problems = _.orderBy(problems, ['timestamp', 'severity', 'eventid'], ['desc', 'desc', 'desc']);
+      problems = _.orderBy(problems, ['timestamp', 'severity', numericEventId], ['desc', 'desc', 'desc']);
     }
     return problems;
   };

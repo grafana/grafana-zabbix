@@ -246,5 +246,5 @@ func (z *Zabbix) GetItemsWithLastValue(ctx context.Context, groupFilter, hostFil
 		return nil, err
 	}
 
-	return filterItemsByQuery(allItems, itemFilter)
+	return filterItemsByQuery(ctx, allItems, itemFilter)
 }
