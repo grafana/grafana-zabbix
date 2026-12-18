@@ -1,5 +1,20 @@
 # Change Log
 
+## [6.13.1](https://github.com/grafana/grafana-zabbix/compare/v6.13.0...v6.13.1) (2026-12-18)
+
+
+### 🐛 Bug Fixes
+
+* **annotations:** make Hide acknowledged events and Show hostname options work ([#2647](https://github.com/grafana/grafana-zabbix/issues/2647)) ([65dbe0d](https://github.com/grafana/grafana-zabbix/commit/65dbe0d8a7ae5216046ef407f01775fd28588a18))
+* **query:** apply dashboard variables in the Text query filter ([#2651](https://github.com/grafana/grafana-zabbix/issues/2651)) ([4f4416e](https://github.com/grafana/grafana-zabbix/commit/4f4416eee785a6394aa8ce1289c1a92b7a2a5365))
+* **query:** stop group, host, item and tag filters at the query deadline ([#2683](https://github.com/grafana/grafana-zabbix/issues/2683)) ([03dd756](https://github.com/grafana/grafana-zabbix/commit/03dd7564a9e2880193f6063d1f86567baf5b70eb))
+* show Zabbix 7.0 proxies in problems and the triggers editor, and sort problems by event ID as numbers ([#2682](https://github.com/grafana/grafana-zabbix/issues/2682)) ([3e0deb9](https://github.com/grafana/grafana-zabbix/commit/3e0deb9dd7f2b2dcdab3402d8c681cd2f25a3b26))
+
+
+### 📝 Documentation
+
+* **annotations:** explain annotation filters and filtering by template variables ([#2648](https://github.com/grafana/grafana-zabbix/issues/2648)) ([13d0a38](https://github.com/grafana/grafana-zabbix/commit/13d0a381f29ab4860987b9b44edd1b483967e58d))
+
 ## [6.13.0](https://github.com/grafana/grafana-zabbix/compare/v6.12.0...v6.13.0) (2026-12-10)
 
 
