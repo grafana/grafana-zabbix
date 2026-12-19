@@ -1,22 +1,25 @@
 import React, { Fragment } from 'react';
 import { css } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
+import { TimeZone } from '@grafana/schema';
 import { useStyles2 } from '@grafana/ui';
 import { ZBXAcknowledge } from '../../../datasource/types';
+import { ACK_TIME_FORMAT, formatUnixTime } from '../../utils';
 
 interface AcknowledgesListProps {
   acknowledges: ZBXAcknowledge[];
+  timeZone?: TimeZone;
 }
 
 export default function AcknowledgesList(props: AcknowledgesListProps) {
-  const { acknowledges } = props;
+  const { acknowledges, timeZone } = props;
   const styles = useStyles2(getStyles);
 
   return (
     <div className={styles.list}>
       {acknowledges.map((ack) => (
         <Fragment key={ack.acknowledgeid}>
-          <span className={styles.time}>{ack.time}</span>
+          <span className={styles.time}>{formatUnixTime(ack.clock, ACK_TIME_FORMAT, timeZone)}</span>
           <span className={styles.user}>{formatUserName(ack)}</span>
           <span className={styles.message}>{formatAckMessage(ack)}</span>
         </Fragment>

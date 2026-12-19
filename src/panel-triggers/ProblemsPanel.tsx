@@ -13,6 +13,7 @@ import {
   resolveSeverity,
 } from './severityOverrides';
 import { ZabbixMetricsQuery } from '../datasource/types/query';
+import { numericEventId } from '../datasource/problemsHandler';
 import { TagOperatorValue } from '../datasource/components/QueryEditor/types';
 import { ProblemDTO, ZBXQueryUpdatedEvent, ZBXTag } from '../datasource/types';
 import { APIExecuteScriptResponse } from '../datasource/zabbix/connectors/zabbix_api/types';
@@ -27,7 +28,7 @@ const NO_SEVERITY_OVERRIDES: CollectedSeverityOverrides = { overrides: [], datas
 interface ProblemsPanelProps extends PanelProps<ProblemsPanelOptions> {}
 
 export const ProblemsPanel = (props: ProblemsPanelProps) => {
-  const { data, options, timeRange, onOptionsChange } = props;
+  const { data, options, timeRange, timeZone, onOptionsChange } = props;
   const { layout, showTriggers, sortProblems } = options;
   const panelContext = usePanelContext();
 
@@ -118,9 +119,9 @@ export const ProblemsPanel = (props: ProblemsPanelProps) => {
 
   const sortTriggers = (problems: ProblemDTO[]) => {
     if (sortProblems === 'priority') {
-      problems = _.orderBy(problems, ['severity', 'timestamp', 'eventid'], ['desc', 'desc', 'desc']);
+      problems = _.orderBy(problems, ['severity', 'timestamp', numericEventId], ['desc', 'desc', 'desc']);
     } else if (sortProblems === 'lastchange') {
-      problems = _.orderBy(problems, ['timestamp', 'severity', 'eventid'], ['desc', 'desc', 'desc']);
+      problems = _.orderBy(problems, ['timestamp', 'severity', numericEventId], ['desc', 'desc', 'desc']);
     }
     return problems;
   };
@@ -323,6 +324,7 @@ export const ProblemsPanel = (props: ProblemsPanelProps) => {
         // The list layout has no auto mode; fall back to a fixed size
         pageSize={typeof options.pageSize === 'number' ? options.pageSize : DEFAULT_PAGE_SIZE}
         fontSize={fontSizeProp}
+        timeZone={timeZone}
         onProblemAck={onProblemAck}
         onTagClick={onTagClick}
       />
@@ -340,6 +342,7 @@ export const ProblemsPanel = (props: ProblemsPanelProps) => {
         pageSize={options.pageSize}
         fontSize={fontSizeProp}
         timeRange={timeRange}
+        timeZone={timeZone}
         getProblemEvents={getProblemEvents}
         getProblemAlerts={getProblemAlerts}
         getScripts={getScripts}

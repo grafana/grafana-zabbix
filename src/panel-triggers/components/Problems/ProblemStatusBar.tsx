@@ -25,8 +25,8 @@ export default function ProblemStatusBar({ problem, alerts }: ProblemStatusBarPr
   const allFlags: Flag[] = [
     {
       icon: 'wrench',
-      label: 'Maintenance',
-      tooltip: 'Host in maintenance',
+      label: 'Suppressed',
+      tooltip: 'Suppressed (maintenance or manual)',
       active: !!(problem.maintenance || problem.hostInMaintenance),
     },
     { icon: 'external-link-alt', label: 'Link', tooltip: problem.url ?? '', active: !!problem.url, link: problem.url },
