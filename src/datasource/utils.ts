@@ -604,7 +604,8 @@ export function formatAcknowledges(acknowledges) {
           '<tr><td><i>' +
           timestamp.format('DD MMM YYYY HH:mm:ss') +
           '</i></td><td>' +
-          ack.alias +
+          // Zabbix 5.4 renamed the user login field from alias to username
+          (ack.username ?? ack.alias) +
           ' (' +
           ack.name +
           ' ' +
@@ -924,6 +925,18 @@ export function zabbixTemplateFormat(value) {
   return '(' + escapedValues.join('|') + ')';
 }
 
+/**
+ * Like zabbixTemplateFormat, but a multi-value variable becomes a non-capturing group (?:a|b), so it does
+ * not consume a capture group number in a pattern that extracts part of the text.
+ */
+export function zabbixTextFilterFormat(value) {
+  if (typeof value === 'string') {
+    return escapeRegex(value);
+  }
+
+  return '(?:' + _.map(value, escapeRegex).join('|') + ')';
+}
+
 export function zabbixItemIdsTemplateFormat(value) {
   if (typeof value === 'string') {
     return value;
@@ -950,6 +963,64 @@ export function replaceTemplateVars(
     replacedTarget = '/^' + replacedTarget + '$/';
   }
   return replacedTarget;
+}
+
+// Grafana's template variable syntax: $var, ${var}, ${var:format}, ${var.field}, [[var]] and [[var:format]].
+const templateVariablePattern = /\$(\w+)|\[\[(\w+?)(?::(\w+))?\]\]|\${(\w+)(?:\.([^:^}]+))?(?::([^}]+))?}/;
+
+/**
+ * Like replaceTemplateVars, but a plain (exact-match) pattern also gets the text around its variables
+ * regex-escaped: `net.if.in[$iface]` becomes `/^net\.if\.in\[eth0\]$/`, which still matches the key
+ * literally, where replaceTemplateVars would turn `[eth0]` into a character class. A `/regex/`
+ * pattern is left to replaceTemplateVars, since its text is already a regex.
+ *
+ * Each variable reference is replaced on its own, so its value keeps replaceTemplateVars' meaning:
+ * selected values are escaped, and a custom "All" value, which Grafana inserts without formatting,
+ * stays a regex (a custom All value of `.*` matches every key).
+ */
+export function replaceTemplateVarsInPattern(templateSrv: TemplateSrv, target: string, scopedVars: ScopedVars) {
+  if (!target || isRegex(target)) {
+    return replaceTemplateVars(templateSrv, target, scopedVars);
+  }
+  const references = new RegExp(templateVariablePattern.source, 'g');
+  let result = '';
+  let literalStart = 0;
+  let replaced = false;
+  let match: RegExpExecArray | null;
+  while ((match = references.exec(target)) !== null) {
+    const reference = match[0];
+    const value = templateSrv.replace(reference, scopedVars, zabbixTemplateFormat);
+    result += escapeRegex(target.slice(literalStart, match.index));
+    if (value === reference) {
+      // Not a variable of this dashboard: keep it as literal text.
+      result += escapeRegex(reference);
+    } else {
+      result += value;
+      replaced = true;
+    }
+    literalStart = match.index + reference.length;
+  }
+  if (!replaced) {
+    return target;
+  }
+  result += escapeRegex(target.slice(literalStart));
+  // As in replaceTemplateVars: a pattern that is only a variable whose value is already a regex,
+  // such as a custom All value of `/.*/` or a `${var:raw}` regex, is used as it is.
+  return isRegex(result) ? result : '/^' + result + '$/';
+}
+
+/**
+ * Interpolate template variables in a Text query filter. The filter is applied to the item value
+ * as a regular expression pattern (not a /.../ literal), so the result must not be wrapped in
+ * '/^...$/' the way replaceTemplateVars() does for the Zabbix API filters. Variable values are
+ * regex-escaped, and a multi-value variable becomes a non-capturing (?:a|b|c) group so the filter's own
+ * capture group numbering is preserved.
+ */
+export function replaceTextFilterVars(templateSrv: TemplateSrv, target: string, scopedVars: ScopedVars) {
+  if (!target) {
+    return target;
+  }
+  return templateSrv.replace(target, scopedVars, zabbixTextFilterFormat);
 }
 
 /**
