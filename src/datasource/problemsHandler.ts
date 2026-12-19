@@ -1,6 +1,6 @@
 import { DataFrame, dateTime, Field, FieldType } from '@grafana/data';
 import _ from 'lodash';
-import { ProblemDTO, ZBXEvent, ZBXProblem, ZBXTrigger } from './types';
+import { ProblemActionCapabilities, ProblemDTO, ZBXEvent, ZBXProblem, ZBXTrigger } from './types';
 import { ZabbixMetricsQuery } from './types/query';
 import * as utils from './utils';
 
@@ -15,6 +15,7 @@ export function joinTriggersWithProblems(problems: ZBXProblem[], triggers: ZBXTr
     if (t) {
       const problemDTO: ProblemDTO = {
         timestamp: Number(p.clock),
+        ns: p.ns,
         triggerid: p.objectid,
         eventid: p.eventid,
         name: p.name,
@@ -69,6 +70,7 @@ export function joinTriggersWithEvents(
       const problemDTO: ProblemDTO = {
         value: valueFromEvent ? e.value : t.value,
         timestamp: Number(e.clock),
+        ns: e.ns,
         triggerid: e.objectid,
         eventid: e.eventid,
         name: e.name,
@@ -77,6 +79,7 @@ export function joinTriggersWithEvents(
         acknowledges: e.acknowledges,
         tags: e.tags,
         suppressed: e.suppressed,
+        suppression_data: e.suppression_data,
         description: t.description,
         comments: t.comments,
         groups: t.groups,
@@ -117,6 +120,13 @@ export function setAckButtonStatus(triggers, showAckButton) {
   return triggers;
 }
 
+export function setActionCapabilities(triggers, actionCapabilities: ProblemActionCapabilities) {
+  _.each(triggers, (trigger) => {
+    trigger.actionCapabilities = actionCapabilities;
+  });
+  return triggers;
+}
+
 export function addTriggerDataSource(triggers, target) {
   _.each(triggers, (trigger) => {
     trigger.datasource = target.datasource;
@@ -132,7 +142,7 @@ export function addTriggerHostProxy(triggers, proxies) {
       const proxyId = host.proxyid || host.proxy_hostid;
       if (proxyId !== '0') {
         const hostProxy = proxies[proxyId];
-        host.proxy = hostProxy ? hostProxy.host : '';
+        host.proxy = hostProxy ? hostProxy.host || hostProxy.name || '' : '';
       }
     }
   });
@@ -215,11 +225,13 @@ function filterTriggers(triggers, triggerFilter) {
   return _.filter(triggers, (trigger) => utils.matchesProblemName(trigger.name ?? '', triggerFilter));
 }
 
+export const numericEventId = (problem: ProblemDTO) => Number(problem.eventid);
+
 export function sortProblems(problems: ProblemDTO[], target) {
   if (target.options?.sortProblems === 'severity') {
-    problems = _.orderBy(problems, ['severity', 'eventid'], ['desc', 'desc']);
+    problems = _.orderBy(problems, ['severity', numericEventId], ['desc', 'desc']);
   } else if (target.options?.sortProblems === 'lastchange') {
-    problems = _.orderBy(problems, ['timestamp', 'eventid'], ['desc', 'desc']);
+    problems = _.orderBy(problems, ['timestamp', numericEventId], ['desc', 'desc']);
   }
   return problems;
 }
@@ -313,6 +325,7 @@ const problemsHandler = {
   formatAcknowledges,
   setMaintenanceStatus,
   setAckButtonStatus,
+  setActionCapabilities,
   filterTriggersPre,
   sortProblems,
   toDataFrame,
