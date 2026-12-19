@@ -1092,7 +1092,9 @@ export class ZabbixAPIConnector {
     });
   }
 
-  getProxies() {
+  async getProxies() {
+    // The params depend on the version, which initVersion() sets asynchronously (see getHosts)
+    await this.initVersion();
     const params = {
       output: ['proxyid'],
     };
