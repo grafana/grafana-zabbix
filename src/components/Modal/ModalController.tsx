@@ -1,6 +1,5 @@
 import React, { FC } from 'react';
 import ReactDOM from 'react-dom';
-import { provideTheme } from '../ConfigProvider/ConfigProvider';
 
 interface ModalWrapperProps {
   showModal: <T>(component: React.ComponentType<T>, props: T) => void;
@@ -31,10 +30,7 @@ export class ModalController extends React.Component<Props, State> {
   }
 
   showModal = (component: React.ComponentType<any>, props: any) => {
-    this.setState({
-      component,
-      props,
-    });
+    this.setState({ component, props });
   };
 
   hideModal = () => {
@@ -52,7 +48,7 @@ export class ModalController extends React.Component<Props, State> {
     }
 
     this.modalRoot.appendChild(this.modalNode);
-    const modal = React.createElement(provideTheme(component), props);
+    const modal = React.createElement(component, props);
     return ReactDOM.createPortal(modal, this.modalNode) as React.ReactNode;
   }
 
