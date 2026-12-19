@@ -5,6 +5,44 @@ import { ZabbixTagEvalType } from 'datasource/types/query';
 describe('Zabbix API connector', () => {
   const postResource = jest.fn();
   const resourceClient = { postResource };
+
+  describe('item order', () => {
+    beforeAll(() => {
+      jest.spyOn(ZabbixAPIConnector.prototype, 'initVersion').mockResolvedValue('');
+    });
+
+    const hostsAndIDs = (items: any[]) => items.map((item) => `${item.hosts[0].name}:${item.itemid}`);
+
+    // Zabbix 8.0 returns items sharing a name in arbitrary order, so the tie has to be broken in the plugin.
+    it('should order items sharing a name by host name and then by itemid in getItems', async () => {
+      const zabbixAPIConnector = new ZabbixAPIConnector('admin', true, resourceClient);
+      zabbixAPIConnector.version = '8.0.0';
+      zabbixAPIConnector.request = jest.fn().mockResolvedValue([
+        { itemid: '9000271', name: 'CPU utilization', key_: 'system.cpu.util', hosts: [{ name: 'router-b' }] },
+        { itemid: '9000281', name: 'CPU utilization', key_: 'system.cpu.util', hosts: [{ name: 'vm-c' }] },
+        { itemid: '9000291', name: 'CPU utilization', key_: 'system.cpu.util', hosts: [{ name: 'router-a' }] },
+        { itemid: '1000', name: 'Memory', key_: 'vm.memory.size[used]', hosts: [{ name: 'router-a' }] },
+        { itemid: '999', name: 'Memory', key_: 'vm.memory.size[free]', hosts: [{ name: 'router-a' }] },
+        { itemid: '998', name: 'Memory', key_: 'vm.memory.size[available]', hosts: [{ name: 'router-a' }] },
+        { itemid: '5', name: 'memory', key_: 'vm.memory.size', hosts: [{ name: 'router-a' }] },
+        { itemid: '4', name: 'Uptime', key_: 'system.uptime', hosts: [{ name: 'vm-c' }] },
+      ]);
+
+      const items = await zabbixAPIConnector.getItems(['1', '2', '3'], undefined, 'num');
+
+      // The order of different names is kept as returned by the API ("memory" stays before "Uptime").
+      expect(hostsAndIDs(items)).toEqual([
+        'router-a:9000291',
+        'router-b:9000271',
+        'vm-c:9000281',
+        'router-a:998',
+        'router-a:999',
+        'router-a:1000',
+        'router-a:5',
+        'vm-c:4',
+      ]);
+    });
+  });
   describe('getProxies function', () => {
     beforeAll(() => {
       jest.spyOn(ZabbixAPIConnector.prototype, 'initVersion').mockResolvedValue('');
@@ -19,13 +57,25 @@ describe('Zabbix API connector', () => {
       expect(zabbixAPIConnector.request).toHaveBeenCalledWith('proxy.get', { output: ['proxyid', 'name'] });
     });
 
-    it('should send the host parameter when version is less than 7.0.0', () => {
+    it('should send the host parameter when version is less than 7.0.0', async () => {
       const zabbixAPIConnector = new ZabbixAPIConnector('admin', true, resourceClient);
       zabbixAPIConnector.version = '6.0.0';
       zabbixAPIConnector.request = jest.fn();
 
-      zabbixAPIConnector.getProxies();
+      await zabbixAPIConnector.getProxies();
       expect(zabbixAPIConnector.request).toHaveBeenCalledWith('proxy.get', { output: ['proxyid', 'host'] });
+    });
+
+    it('should wait for the version before it builds the params', async () => {
+      const zabbixAPIConnector = new ZabbixAPIConnector('admin', true, resourceClient);
+      zabbixAPIConnector.request = jest.fn();
+      jest.spyOn(zabbixAPIConnector, 'initVersion').mockImplementation(async () => {
+        zabbixAPIConnector.version = '7.0.0';
+        return '7.0.0';
+      });
+
+      await zabbixAPIConnector.getProxies();
+      expect(zabbixAPIConnector.request).toHaveBeenCalledWith('proxy.get', { output: ['proxyid', 'name'] });
     });
 
     it('should send the with_hosts parameter when version is 7.0+', () => {
@@ -554,6 +604,52 @@ describe('Zabbix API connector', () => {
       expect(params.selectTags).toBeUndefined();
       expect(params.selectInheritedTags).toBeUndefined();
       expect(result).toBe(hosts);
+    });
+  });
+
+  describe('getTrend', () => {
+    const items = [
+      { itemid: '1', value_type: '0' },
+      { itemid: '2', value_type: '3' },
+    ];
+
+    it('sends only the parameters trend.get accepts (Zabbix 8.0 rejects trend, sortfield and sortorder)', async () => {
+      const zabbixAPIConnector = new ZabbixAPIConnector('admin', true, resourceClient);
+      zabbixAPIConnector.version = '8.0.0';
+      const trends = [{ itemid: '1', clock: '100', value_avg: '1' }];
+      zabbixAPIConnector.request = jest.fn().mockResolvedValue(trends);
+
+      const result = await zabbixAPIConnector.getTrend(items, 100, 200);
+
+      expect(zabbixAPIConnector.request).toHaveBeenCalledTimes(1);
+      expect(zabbixAPIConnector.request).toHaveBeenCalledWith('trend.get', {
+        output: 'extend',
+        itemids: ['1', '2'],
+        time_from: 100,
+        time_till: 200,
+      });
+      expect(result).toEqual(trends);
+    });
+
+    it('omits time_till for relative queries', async () => {
+      const zabbixAPIConnector = new ZabbixAPIConnector('admin', true, resourceClient);
+      zabbixAPIConnector.request = jest.fn().mockResolvedValue([]);
+
+      await zabbixAPIConnector.getTrend(items, 100, undefined);
+
+      expect(zabbixAPIConnector.request).toHaveBeenCalledWith('trend.get', {
+        output: 'extend',
+        itemids: ['1', '2'],
+        time_from: 100,
+      });
+    });
+
+    it('does not call the API when there are no items', async () => {
+      const zabbixAPIConnector = new ZabbixAPIConnector('admin', true, resourceClient);
+      zabbixAPIConnector.request = jest.fn();
+
+      await expect(zabbixAPIConnector.getTrend([], 100, 200)).resolves.toEqual([]);
+      expect(zabbixAPIConnector.request).not.toHaveBeenCalled();
     });
   });
 
