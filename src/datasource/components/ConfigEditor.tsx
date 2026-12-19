@@ -35,6 +35,7 @@ import { gte } from 'semver';
 import { ConfigSubSection, convertLegacyAuthProps, CustomHeadersSettings, TLSSettings } from '@grafana/plugin-ui';
 import { css } from '@emotion/css';
 import { Divider } from './Divider';
+import { DeprecatedVersionWarning } from './DeprecatedVersionWarning';
 import { CONFIG_SECTION_HEADERS, LeftSidebar } from './LeftSidebar';
 import { getUIDFromID } from '../migrations';
 import { CLICKHOUSE_DS_ID } from '../zabbix/connectors/clickhouse/clickhouseConnector';
@@ -293,6 +294,8 @@ export const ConfigEditor = (props: Props) => {
       </div>
 
       <Box width="60%" flex="1 1 auto" minWidth={CONTAINER_MIN_WIDTH}>
+        <DeprecatedVersionWarning datasourceUid={options.uid} />
+
         <Box marginBottom={2}>
           <Text variant="bodySmall" color="secondary">
             Fields marked with * are required

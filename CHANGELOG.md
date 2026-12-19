@@ -1,5 +1,84 @@
 # Change Log
 
+## [6.13.0](https://github.com/grafana/grafana-zabbix/compare/v6.12.0...v6.13.0) (2026-12-10)
+
+
+### 🎉 Features
+
+* **config:** warn when the Zabbix server runs a version before 6.0 ([#2658](https://github.com/grafana/grafana-zabbix/issues/2658)) ([f1ee413](https://github.com/grafana/grafana-zabbix/commit/f1ee41302239f7d6e20389bae9d9da646ba1837f))
+* **query:** create new multi-metric table query type ([#2256](https://github.com/grafana/grafana-zabbix/issues/2256)) ([c8593ac](https://github.com/grafana/grafana-zabbix/commit/c8593ac70d7d805e638a72e66387db0cccab28ef))
+
+
+### 🐛 Bug Fixes
+
+* **deps:** bump cross-spawn to 7.1.2 for CVE-2026-137199 ([#2689](https://github.com/grafana/grafana-zabbix/issues/2689)) ([2b7c5f9](https://github.com/grafana/grafana-zabbix/commit/2b7c5f9f87654b623efd3cf2c285ee076091ea4e))
+* **problems:** label the option that hides suppressed problems ([#2655](https://github.com/grafana/grafana-zabbix/issues/2655)) ([7163350](https://github.com/grafana/grafana-zabbix/commit/71633506861331a0ec2d62210279f22013f8e3a2))
+* **problems:** resolve {ITEM.VALUE} per problem when events land in the same second ([#2571](https://github.com/grafana/grafana-zabbix/issues/2571)) ([14c49b0](https://github.com/grafana/grafana-zabbix/commit/14c49b08fc92f0f1471f838f7386faf594a78516))
+* **problems:** show times in the dashboard time zone ([#2653](https://github.com/grafana/grafana-zabbix/issues/2653)) ([0e348c4](https://github.com/grafana/grafana-zabbix/commit/0e348c400a85ed3b46614e0ff3f615063f6d7e8d))
+* **query:** apply Zabbix value mapping in Text queries ([#2652](https://github.com/grafana/grafana-zabbix/issues/2652)) ([b898492](https://github.com/grafana/grafana-zabbix/commit/b898492499355771e2de2f82e39ced3d7cb2d2d1))
+* **query:** keep multi-metric sparkline series in host order on Zabbix 8.0 ([#2697](https://github.com/grafana/grafana-zabbix/issues/2697)) ([4e0826c](https://github.com/grafana/grafana-zabbix/commit/4e0826cbca29d762b563f8b977d0cf61fbe88336))
+* **query:** keep text table rows for same-named items in stable order on Zabbix 8.0 ([#2624](https://github.com/grafana/grafana-zabbix/issues/2624)) ([511c796](https://github.com/grafana/grafana-zabbix/commit/511c796bc7487bc1e0d11a8d1a31dc7770bc822b))
+* **query:** trend queries through the Zabbix API failing on Zabbix 8.0 with Direct DB Connection ([#2626](https://github.com/grafana/grafana-zabbix/issues/2626)) ([1bdaaa4](https://github.com/grafana/grafana-zabbix/commit/1bdaaa47d24b887bfa506da03dbc8dd60025e867))
+* stop escaping regexp characters in problem tag filters ([#2675](https://github.com/grafana/grafana-zabbix/issues/2675)) ([ded2782](https://github.com/grafana/grafana-zabbix/commit/ded2782ba8913c3610d8b4c7d8a30c58a6281f7a)), closes [#2673](https://github.com/grafana/grafana-zabbix/issues/2673)
+* stop sending rejected params in frontend trend.get request ([1bdaaa4](https://github.com/grafana/grafana-zabbix/commit/1bdaaa47d24b887bfa506da03dbc8dd60025e867)), closes [#2615](https://github.com/grafana/grafana-zabbix/issues/2615)
+
+
+### 📝 Documentation
+
+* **contributing:** correct the version bump of docs, test and ci commits ([#2663](https://github.com/grafana/grafana-zabbix/issues/2663)) ([9f47dd0](https://github.com/grafana/grafana-zabbix/commit/9f47dd000ddc1480c75a00c169694c2eb145da79))
+* redirect the old versioned installation URLs to the docs home ([#2668](https://github.com/grafana/grafana-zabbix/issues/2668)) ([1683e3f](https://github.com/grafana/grafana-zabbix/commit/1683e3fc4617a14c54a2d30860d23f4c4cf783c8)), closes [#2394](https://github.com/grafana/grafana-zabbix/issues/2394)
+
+
+### ✅ Tests
+
+* **e2e:** add zabbix 8.0 host_template_cache rows to the host tag fixture ([#2661](https://github.com/grafana/grafana-zabbix/issues/2661)) ([beb8087](https://github.com/grafana/grafana-zabbix/commit/beb80877625c11f5e79e70c451ce2232588acec4))
+
+
+### 🤖 Continuous Integration
+
+* run the Playwright e2e suite against Zabbix 8.0 ([#2627](https://github.com/grafana/grafana-zabbix/issues/2627)) ([ab40e1b](https://github.com/grafana/grafana-zabbix/commit/ab40e1b5fd5fa668f5c4390b5f2054824cbbc050))
+
+## [6.12.0](https://github.com/grafana/grafana-zabbix/compare/v6.11.0...v6.12.0) (2026-11-20)
+
+
+### 🎉 Features
+
+* **problems:** add unacknowledge and suppress/unsuppress problem actions ([#2507](https://github.com/grafana/grafana-zabbix/issues/2507)) ([0bef2ec](https://github.com/grafana/grafana-zabbix/commit/0bef2ecbe24d6cf1e433fefc8ca1eeda79eda9f7))
+* **triggers:** add sound alerts for new problems by severity ([#2530](https://github.com/grafana/grafana-zabbix/issues/2530)) ([e3cb037](https://github.com/grafana/grafana-zabbix/commit/e3cb0373191ff6d85cf9f3417555f7580172dd89))
+
+
+### 🐛 Bug Fixes
+
+* **problems:** keep ack modal mounted across panel re-renders and fix action button accessibility ([#2644](https://github.com/grafana/grafana-zabbix/issues/2644)) ([1c43ab3](https://github.com/grafana/grafana-zabbix/commit/1c43ab382fce435a6fbe0da22b79f5f4bc8dce57))
+* route resource calls through DataSourceWithBackend.postResource ([#2665](https://github.com/grafana/grafana-zabbix/issues/2665)) ([fec4a69](https://github.com/grafana/grafana-zabbix/commit/fec4a69cfd10f9681ff0901b0bfe83be848ab005))
+
+
+### 🤖 Continuous Integration
+
+* enrol in release-please and conventional commits ([#2650](https://github.com/grafana/grafana-zabbix/issues/2650)) ([873641a](https://github.com/grafana/grafana-zabbix/commit/873641a9248d150c14e61ae4bc104050caaaa5ab))
+
+## 6.11.0
+
+### Minor Changes
+
+🚀 Add ClickHouse support for Direct DB Connection. Zabbix 8.0 can store item value history in ClickHouse, and the plugin can now query it directly: select a `grafana-clickhouse-datasource` data source in the Direct DB Connection settings (make sure its default database points to the Zabbix history database, `zabbix` by default). Since Zabbix stores only history data in ClickHouse (trends are not calculated or stored there), all queries - including wide time ranges that would normally switch to trends - are served from the history tables with server-side aggregation.
+🚀 Host tag filter in template variables: add a "Host tag" picker to the Host, Application, Item tag, Item and Item values variable query types so dashboards can filter hosts by tag (e.g. `class:database`, `platform:globalspec`) without per-host-group workarounds. Closes #1682.
+
+🚀 Host tag filtering now matches tags inherited from linked templates, not just directly-assigned host tags — applies to both the panel editor and the variable editor. The filter is sent to `host.get` with `inheritedTags: true` (Zabbix 5.0+), so matching stays on the server. A multi-value variable in a tag value expands to one filter per selected value.
+
+🚀 Tag-name and tag-value autocomplete in the host tag picker now suggests options observed across the host inventory (direct + inherited).
+
+🐛 Saved host-tag filters now repopulate the editor on reload, in both the panel editor and the variable editor.
+
+🐛 Template variables in host tag names and values are now interpolated in the panel editor's host tag filter.
+
+### Patch Changes
+
+🐛 Look up data sources with the async APIs from `@grafana/plugin-compat` instead of the deprecated `getDataSourceSrv()`, so the plugin keeps working once Grafana loads data sources lazily. Older Grafana versions fall back to the previous APIs.
+🐛 Fix: Problem name and item variable regex filters with an alternation inside a group (e.g. `/^CPU (user|system)$/`) no longer miss matches when narrowed on the Zabbix side
+🐛 Fix: Item and Item values template variables no longer fetch every item of the host (with tags) from Zabbix; the item name filter is pushed down to the Zabbix API
+🐛 Fix host tag filtering during Metrics query execution: queries configured with host tags now constrain returned series to matching hosts in both backend (Go) and direct DB connection execution paths. Closes #2594.
+
 ## 6.10.3
 
 ### Patch Changes
