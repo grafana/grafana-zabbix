@@ -2,6 +2,7 @@ package zabbix
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -53,7 +54,7 @@ func TestGetHistory(t *testing.T) {
 			historyCalls = append(historyCalls, int(payload.Params["history"].(float64)))
 			return `{"result":[{"itemid":"1","clock":"1","value":"1.2","ns":"0"}]}`
 		}
-		if payload.Method ==  "apiinfo.version" {
+		if payload.Method == "apiinfo.version" {
 			return `{"result":"6.4.0"}`
 		}
 		return `{"result":null}`
@@ -86,7 +87,7 @@ func TestGetTrend(t *testing.T) {
 			return `{"result":[{"itemid":"1","clock":"1","value_min":"0","value_avg":"1","value_max":"2"}]}`
 		}
 
-		if payload.Method ==  "apiinfo.version" {
+		if payload.Method == "apiinfo.version" {
 			return `{"result":"6.4.0"}`
 		}
 		return `{"result":null}`
@@ -203,12 +204,12 @@ func TestFilterItemsByQuery(t *testing.T) {
 		{Name: "Memory usage"},
 	}
 
-	filtered, err := filterItemsByQuery(items, "/CPU/")
+	filtered, err := filterItemsByQuery(context.Background(), items, "/CPU/")
 	require.NoError(t, err)
 	assert.Len(t, filtered, 1)
 	assert.Equal(t, "CPU usage", filtered[0].Name)
 
-	filtered, err = filterItemsByQuery(items, "Memory usage")
+	filtered, err = filterItemsByQuery(context.Background(), items, "Memory usage")
 	require.NoError(t, err)
 	assert.Len(t, filtered, 1)
 	assert.Equal(t, "Memory usage", filtered[0].Name)
@@ -241,12 +242,12 @@ func TestFilterTags(t *testing.T) {
 		{Tag: "Application", Value: "api"},
 	}
 
-	filtered, err := filterTags(tags, "/^Env/")
+	filtered, err := filterTags(context.Background(), tags, "/^Env/")
 	require.NoError(t, err)
 	assert.Len(t, filtered, 1)
 	assert.Equal(t, "Env", filtered[0].Tag)
 
-	filtered, err = filterTags(tags, "Application: api")
+	filtered, err = filterTags(context.Background(), tags, "Application: api")
 	require.NoError(t, err)
 	assert.Len(t, filtered, 1)
 	assert.Equal(t, "Application", filtered[0].Tag)
@@ -277,12 +278,12 @@ func TestFilterHostsByQuery(t *testing.T) {
 		{Name: "db01"},
 	}
 
-	filtered, err := filterHostsByQuery(hosts, "/^web/")
+	filtered, err := filterHostsByQuery(context.Background(), hosts, "/^web/")
 	require.NoError(t, err)
 	assert.Len(t, filtered, 1)
 	assert.Equal(t, "web01", filtered[0].Name)
 
-	filtered, err = filterHostsByQuery(hosts, "db01")
+	filtered, err = filterHostsByQuery(context.Background(), hosts, "db01")
 	require.NoError(t, err)
 	assert.Len(t, filtered, 1)
 	assert.Equal(t, "db01", filtered[0].Name)
@@ -290,7 +291,7 @@ func TestFilterHostsByQuery(t *testing.T) {
 
 func TestGetGroups(t *testing.T) {
 	client := NewZabbixClientWithResponses(t, map[string]string{
-		"hostgroup.get": `{"result":[{"groupid":"1","name":"Servers"},{"groupid":"2","name":"Apps"}]}`,
+		"hostgroup.get":   `{"result":[{"groupid":"1","name":"Servers"},{"groupid":"2","name":"Apps"}]}`,
 		"apiinfo.version": `{"result":"6.4.0"}`,
 	})
 
@@ -307,12 +308,12 @@ func TestFilterGroupsByQuery(t *testing.T) {
 		{Name: "Apps"},
 	}
 
-	filtered, err := filterGroupsByQuery(groups, "/Apps/")
+	filtered, err := filterGroupsByQuery(context.Background(), groups, "/Apps/")
 	require.NoError(t, err)
 	assert.Len(t, filtered, 1)
 	assert.Equal(t, "Apps", filtered[0].Name)
 
-	filtered, err = filterGroupsByQuery(groups, "Servers")
+	filtered, err = filterGroupsByQuery(context.Background(), groups, "Servers")
 	require.NoError(t, err)
 	assert.Len(t, filtered, 1)
 	assert.Equal(t, "Servers", filtered[0].Name)
@@ -326,7 +327,7 @@ func TestGetAllItemsBuildsParams(t *testing.T) {
 			return `{"result":[{"itemid":"1","name":"CPU $1","key_":"system.cpu[user]","value_type":"0","hosts":[{"hostid":"10","name":"web"}]}]}`
 		}
 
-		if payload.Method ==  "apiinfo.version" {
+		if payload.Method == "apiinfo.version" {
 			return `{"result":"6.4.0"}`
 		}
 
@@ -339,6 +340,7 @@ func TestGetAllItemsBuildsParams(t *testing.T) {
 		"num",
 		false,
 		"Env: prod, Application: api",
+		false, // do not select last value
 	)
 	require.NoError(t, err)
 	if assert.Len(t, items, 1) {
@@ -368,7 +370,7 @@ func TestGetItemsByIDs(t *testing.T) {
 			return `{"result":[{"itemid":"1","name":"CPU"}]}`
 		}
 
-		if payload.Method ==  "apiinfo.version" {
+		if payload.Method == "apiinfo.version" {
 			return `{"result":"6.4.0"}`
 		}
 
@@ -383,7 +385,7 @@ func TestGetItemsByIDs(t *testing.T) {
 
 func TestGetAllHosts(t *testing.T) {
 	client := NewZabbixClientWithResponses(t, map[string]string{
-		"host.get": `{"result":[{"hostid":"10","name":"web01"}]}`,
+		"host.get":        `{"result":[{"hostid":"10","name":"web01"}]}`,
 		"apiinfo.version": `{"result":"6.4.0"}`,
 	})
 
@@ -395,7 +397,7 @@ func TestGetAllHosts(t *testing.T) {
 
 func TestGetAllGroups(t *testing.T) {
 	client := NewZabbixClientWithResponses(t, map[string]string{
-		"hostgroup.get": `{"result":[{"groupid":"1","name":"Servers"}]}`,
+		"hostgroup.get":   `{"result":[{"groupid":"1","name":"Servers"}]}`,
 		"apiinfo.version": `{"result":"6.4.0"}`,
 	})
 
@@ -490,4 +492,26 @@ func TestGetItems_WithHostTags(t *testing.T) {
 	require.NotNil(t, hostGetParams)
 	assert.EqualValues(t, 2, hostGetParams["evaltype"])
 	assert.Equal(t, true, hostGetParams["inheritedTags"])
+}
+
+func TestFiltersStopAtQueryDeadline(t *testing.T) {
+	ctx, cancel := context.WithCancelCause(context.Background())
+	cancel(errors.New("test: query deadline passed"))
+
+	tests := []struct {
+		name   string
+		filter func() error
+	}{
+		{name: "items", filter: func() error { _, err := filterItemsByQuery(ctx, []*Item{{Name: "CPU"}}, "/CPU/"); return err }},
+		{name: "item tags", filter: func() error { _, err := filterTags(ctx, []Tag{{Tag: "CPU"}}, "/CPU/"); return err }},
+		{name: "hosts", filter: func() error { _, err := filterHostsByQuery(ctx, []Host{{Name: "CPU"}}, "/CPU/"); return err }},
+		{name: "host groups", filter: func() error { _, err := filterGroupsByQuery(ctx, []Group{{Name: "CPU"}}, "/CPU/"); return err }},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.filter(); !errors.Is(err, context.Canceled) {
+				t.Errorf("filter with a cancelled context: error = %v, want %v", err, context.Canceled)
+			}
+		})
+	}
 }

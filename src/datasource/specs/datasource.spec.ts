@@ -14,6 +14,8 @@ jest.mock(
     // Provide a custom query implementation that resolves backend + frontend + db + annotations
     // so tests relying on merged results receive expected data.
     if (actual && actual.DataSourceWithBackend && actual.DataSourceWithBackend.prototype) {
+      // Resource calls (zabbix-api, db-connection-post) go through postResource
+      actual.DataSourceWithBackend.prototype.postResource = jest.fn().mockResolvedValue({ result: '' });
       // @ts-ignore
       actual.DataSourceWithBackend.prototype.query = function (request: any) {
         const that: any = this;
@@ -196,6 +198,58 @@ describe('ZabbixDatasource', () => {
       });
     });
 
+    describe('with Zabbix value mapping', () => {
+      const valueMappings = [
+        { valuemapid: '7', mappings: [{ type: '0', value: 'Linux last', newvalue: 'Mapped last' }] },
+      ];
+
+      beforeEach(() => {
+        ctx.ds.zabbix.getValueMappings = jest.fn().mockResolvedValue(valueMappings);
+        ctx.ds.zabbix.getItemsFromTarget = jest.fn().mockResolvedValue([
+          {
+            hosts: [{ hostid: '10001', name: 'Zabbix server' }],
+            itemid: '10100',
+            name: 'System information',
+            key_: 'system.uname',
+            hostid: '10001',
+            valuemapid: '7',
+          },
+        ]);
+        ctx.options.targets[0].textFilter = '';
+        ctx.options.targets[0].options = { skipEmptyValues: false, useZabbixValueMapping: true };
+      });
+
+      it('should map the last value in table format', async () => {
+        const result = (await ctx.ds.frontendQuery(ctx.options)) as DataQueryResponse;
+        const lastValue = result.data[0].fields.find((f) => f.name === 'Last value');
+        expect(lastValue?.values[0]).toEqual('Mapped last');
+      });
+
+      it('should attach the mappings to the value field in time series format', async () => {
+        ctx.options.targets[0].resultFormat = 'time_series';
+        const result = (await ctx.ds.frontendQuery(ctx.options)) as DataQueryResponse;
+        const valueField = result.data[0].fields.find((f) => f.name !== 'Time');
+        expect(valueField?.config.mappings).toEqual([
+          { type: 'value', options: { 'Linux last': { text: 'Mapped last' } } },
+        ]);
+      });
+
+      it('should fall back to raw values when valuemap.get fails', async () => {
+        ctx.ds.zabbix.getValueMappings = jest.fn().mockRejectedValue(new Error('boom'));
+        const result = (await ctx.ds.frontendQuery(ctx.options)) as DataQueryResponse;
+        const lastValue = result.data[0].fields.find((f) => f.name === 'Last value');
+        expect(lastValue?.values[0]).toEqual('Linux last');
+      });
+
+      it('should not fetch or apply mappings when the option is off', async () => {
+        ctx.options.targets[0].options.useZabbixValueMapping = false;
+        const result = (await ctx.ds.frontendQuery(ctx.options)) as DataQueryResponse;
+        const lastValue = result.data[0].fields.find((f) => f.name === 'Last value');
+        expect(lastValue?.values[0]).toEqual('Linux last');
+        expect(ctx.ds.zabbix.getValueMappings).not.toHaveBeenCalled();
+      });
+    });
+
     it('should skip item when last value is empty', () => {
       ctx.ds.zabbix.getItemsFromTarget = jest.fn().mockReturnValue(
         Promise.resolve([
@@ -307,6 +361,57 @@ describe('ZabbixDatasource', () => {
         '',
         expect.objectContaining({ symptom: true, timeFrom: 100, timeTo: 200 })
       );
+    });
+  });
+
+  describe('When querying annotations', () => {
+    const problems = [
+      { name: 'High CPU', value: '1', timestamp: 100, hosts: [{ name: 'web01' }], acknowledged: '0', acknowledges: [] },
+      {
+        name: 'Disk full',
+        value: '1',
+        timestamp: 200,
+        acknowledged: '1',
+        hosts: [{ name: 'db01' }],
+        acknowledges: [{ clock: 150, username: 'Admin', name: 'Zabbix', surname: 'Administrator', message: 'On it' }],
+      },
+      {
+        name: 'Ping loss',
+        value: '1',
+        timestamp: 300,
+        hosts: [{ name: 'sw01' }],
+        // Commented but not acknowledged: must stay visible.
+        acknowledged: '0',
+        acknowledges: [{ clock: 250, username: 'Admin', name: 'Zabbix', surname: 'Administrator', message: 'Looking' }],
+      },
+    ];
+    const buildAnnotationTarget = (options: any = {}) => ({
+      group: { filter: '' },
+      host: { filter: '' },
+      application: { filter: '' },
+      trigger: { filter: '' },
+      options: { minSeverity: 0, showOkEvents: false, hideAcknowledged: false, showHostname: false, ...options },
+    });
+    const run = (options: any = {}) =>
+      ctx.ds.annotationQueryLegacy({ range: ctx.options.range, targets: [buildAnnotationTarget(options)] });
+
+    beforeEach(() => {
+      ctx.ds.zabbix.getProblemsHistory = jest.fn().mockResolvedValue(problems);
+    });
+
+    it('hides acknowledged events when options.hideAcknowledged is set', async () => {
+      expect((await run()).map((a) => a.time)).toEqual([100000, 200000, 300000]);
+      expect((await run({ hideAcknowledged: true })).map((a) => a.time)).toEqual([100000, 300000]);
+    });
+
+    it('adds host names as tags when options.showHostname is set', async () => {
+      expect((await run()).map((a) => a.tags)).toEqual([[], [], []]);
+      expect((await run({ showHostname: true })).map((a) => a.tags)).toEqual([['web01'], ['db01'], ['sw01']]);
+    });
+
+    it('shows the acknowledging user login', async () => {
+      const [, acked] = await run();
+      expect(acked.text).toContain('Admin (Zabbix Administrator)');
     });
   });
 
@@ -1124,9 +1229,156 @@ describe('ZabbixDatasource', () => {
       ]);
     });
 
+    it('should interpolate the text filter without wrapping it as /^...$/', () => {
+      ctx.ds.templateSrv.replace = jest
+        .fn()
+        .mockImplementation((str: string, _scoped: any, format?: Function) =>
+          str?.replace('$client', format ? format('E5:D9:EA') : 'E5:D9:EA')
+        );
+
+      const [result] = ctx.ds.interpolateVariablesInQueries([{ refId: 'A', textFilter: '.*$client.*' } as any], {});
+
+      expect(result.textFilter).toBe('.*E5:D9:EA.*');
+    });
+
     it('should leave queries without host tag filters untouched', () => {
       const [result] = ctx.ds.interpolateVariablesInQueries([{ refId: 'A' } as any], {});
       expect(result.hostTags).toBeUndefined();
+    });
+
+    describe('problem tag filters', () => {
+      // Mimics Grafana: a multi-value variable is passed to the formatter as an array.
+      const mockTemplateSrv = (vars: Record<string, string | string[]>, allVars: string[] = []) => {
+        ctx.ds.templateSrv.getVariables = jest
+          .fn()
+          .mockReturnValue(allVars.map((name) => ({ name, current: { value: ['$__all'] } })));
+        ctx.ds.templateSrv.replace = jest.fn().mockImplementation((str: string, _scoped: any, format?: Function) =>
+          str.replace(/\$(\w+)/g, (_m, name: string) => {
+            const value = vars[name];
+            if (format) {
+              return format(value, { name });
+            }
+            return Array.isArray(value) ? `{${value.join(',')}}` : value;
+          })
+        );
+      };
+      const interpolate = (problemTags: any[]) =>
+        ctx.ds.interpolateVariablesInQueries([{ refId: 'A', problemTags } as any], {})[0].problemTags;
+
+      it('should keep regexp characters in tag names and values as plain text', () => {
+        mockTemplateSrv({ name: 'a.b[0]', val: 'app[1].v2 (a|b) $x^y*+?{}\\' });
+        expect(interpolate([{ tag: '$name', value: '$val', operator: '1' }])).toEqual([
+          { tag: 'a.b[0]', value: 'app[1].v2 (a|b) $x^y*+?{}\\', operator: '1' },
+        ]);
+      });
+
+      it('should send plain values to Zabbix without regexp escaping or anchors', () => {
+        mockTemplateSrv({ val: 'app[1].v2' });
+        const filters = interpolate([{ tag: 'env', value: '$val', operator: '1' }]);
+        expect(utils.problemTagsToQueryParam(filters as any)).toEqual([
+          { tag: 'env', value: 'app[1].v2', operator: 1 },
+        ]);
+      });
+
+      it('should expand a multi-value variable into one filter per selected value', () => {
+        mockTemplateSrv({ val: ['a.b', 'c[d]'] });
+        expect(interpolate([{ tag: 'env', value: '$val', operator: '1' }])).toEqual([
+          { tag: 'env', value: 'a.b', operator: '1' },
+          { tag: 'env', value: 'c[d]', operator: '1' },
+        ]);
+      });
+
+      it('should drop filters that reference the All value', () => {
+        mockTemplateSrv({ val: ['a', 'b'] }, ['val']);
+        expect(interpolate([{ tag: 'env', value: '$val', operator: '1' }])).toEqual([]);
+      });
+
+      it('should keep the raw filter when a multi-value variable has nothing selected', () => {
+        mockTemplateSrv({ val: [] });
+        expect(interpolate([{ tag: 'env', value: '$val', operator: '1' }])).toEqual([
+          { tag: 'env', value: '$val', operator: '1' },
+        ]);
+      });
+
+      it('should not expand multi-value tag names, which would AND the names together, and join them with commas', () => {
+        mockTemplateSrv({ name: ['a.b', 'c'] });
+        expect(interpolate([{ tag: '$name', value: 'v', operator: '1' }])).toEqual([
+          { tag: 'a.b,c', value: 'v', operator: '1' },
+        ]);
+      });
+
+      it('should not expand multi-value variables for negative operators, which Zabbix would OR', () => {
+        mockTemplateSrv({ val: ['a.b', 'c'] });
+        expect(interpolate([{ tag: 'env', value: '$val', operator: '3' }])).toEqual([
+          { tag: 'env', value: 'a.b,c', operator: '3' },
+        ]);
+        expect(interpolate([{ tag: 'env', value: '$val', operator: '2' }])).toEqual([
+          { tag: 'env', value: 'a.b,c', operator: '2' },
+        ]);
+      });
+
+      it('should keep a single selected value as plain text for negative operators', () => {
+        mockTemplateSrv({ val: 'app[1].v2' });
+        expect(interpolate([{ tag: 'env', value: '$val', operator: '3' }])).toEqual([
+          { tag: 'env', value: 'app[1].v2', operator: '3' },
+        ]);
+      });
+
+      it('should drop a negative filter when its variable has nothing selected', () => {
+        mockTemplateSrv({ val: [] });
+        expect(interpolate([{ tag: 'env', value: '$val', operator: '3' }])).toEqual([]);
+        expect(interpolate([{ tag: 'env', value: '$val', operator: '2' }])).toEqual([]);
+      });
+
+      it('should interpolate a variable tag name when the value has nothing selected', () => {
+        mockTemplateSrv({ name: 'team.a', val: [] });
+        expect(interpolate([{ tag: '$name', value: '$val', operator: '1' }])).toEqual([
+          { tag: 'team.a', value: '$val', operator: '1' },
+        ]);
+      });
+
+      it('should expand a multi-value variable with surrounding text', () => {
+        mockTemplateSrv({ val: ['a.b', 'c'] });
+        expect(interpolate([{ tag: 'env', value: 'pre-$val-post', operator: '1' }])).toEqual([
+          { tag: 'env', value: 'pre-a.b-post', operator: '1' },
+          { tag: 'env', value: 'pre-c-post', operator: '1' },
+        ]);
+      });
+
+      it('should expand a multi-value variable for the Contains operator', () => {
+        mockTemplateSrv({ val: ['a.b', 'c'] });
+        expect(interpolate([{ tag: 'env', value: '$val', operator: '0' }])).toEqual([
+          { tag: 'env', value: 'a.b', operator: '0' },
+          { tag: 'env', value: 'c', operator: '0' },
+        ]);
+      });
+
+      it('should not send the value of Exists and Does not exist filters to Zabbix', () => {
+        mockTemplateSrv({ val: ['a', 'b'] });
+        const filters = interpolate([
+          { tag: 'env', value: '$val', operator: '4' },
+          { tag: 'team', value: '$val', operator: '5' },
+        ]);
+        expect(utils.problemTagsToQueryParam(filters as any)).toEqual([
+          { tag: 'env', operator: 4 },
+          { tag: 'team', operator: 5 },
+        ]);
+      });
+
+      it('should not expand the value for Exists and Does not exist operators', () => {
+        mockTemplateSrv({ val: ['a', 'b'] });
+        expect(interpolate([{ tag: 'env', value: '$val', operator: '4' }])).toEqual([
+          { tag: 'env', value: '$val', operator: '4' },
+        ]);
+      });
+
+      it('should leave filters without variables and queries without problem tags untouched', () => {
+        mockTemplateSrv({});
+        expect(interpolate([{ tag: 'env', value: 'prod', operator: '0' }])).toEqual([
+          { tag: 'env', value: 'prod', operator: '0' },
+        ]);
+        expect(interpolate(undefined as any)).toBeUndefined();
+      });
     });
   });
 });

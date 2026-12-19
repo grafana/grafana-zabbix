@@ -22,7 +22,7 @@ import { CLICKHOUSE_DS_ID, ClickHouseConnector } from './connectors/clickhouse/c
 import { InfluxDBConnector } from './connectors/influxdb/influxdbConnector';
 import { SQLConnector } from './connectors/sql/sqlConnector';
 import { InfluxDBConnectorOptions } from './connectors/types';
-import { ZabbixAPIConnector } from './connectors/zabbix_api/zabbixAPIConnector';
+import { ResourceClient, ZabbixAPIConnector } from './connectors/zabbix_api/zabbixAPIConnector';
 import { GetItemsOptions } from './connectors/zabbix_api/types';
 import { CachingProxy } from './proxy/cachingProxy';
 import { Host, ZabbixConnector } from './types';
@@ -106,8 +106,9 @@ const REQUESTS_TO_BIND = [
   'getHostInterfaces',
 ];
 
-type ZabbixOptions = Pick<DataSourceInstanceSettings<ZabbixDSOptions>, 'basicAuth' | 'withCredentials' | 'uid'> &
-  Pick<
+type ZabbixOptions = Pick<DataSourceInstanceSettings<ZabbixDSOptions>, 'basicAuth' | 'withCredentials'> & {
+  resourceClient: ResourceClient;
+} & Pick<
     ZabbixDSOptions,
     | 'cacheTTL'
     | 'dbConnectionEnable'
@@ -165,7 +166,7 @@ export class Zabbix implements ZabbixConnector {
       dbConnectionDatasourceId,
       dbConnectionDatasourceName,
       dbConnectionRetentionPolicy,
-      uid,
+      resourceClient,
     } = options;
 
     this.enableDirectDBConnection = dbConnectionEnable;
@@ -177,7 +178,7 @@ export class Zabbix implements ZabbixConnector {
     };
     this.cachingProxy = new CachingProxy(cacheOptions);
 
-    this.zabbixAPI = new ZabbixAPIConnector(basicAuth, withCredentials, uid);
+    this.zabbixAPI = new ZabbixAPIConnector(basicAuth, withCredentials, resourceClient);
 
     this.proxifyRequests();
     this.cacheRequests();
@@ -554,12 +555,28 @@ export class Zabbix implements ZabbixConnector {
       needsUserMacros ? this.zabbixAPI.getGlobalMacros() : Promise.resolve([]),
     ]);
 
-    const historyByItem = _.groupBy(history, 'itemid');
+    // Match on (clock, ns). A "Multiple PROBLEM events" trigger can open several problems
+    // in one second, and values Zabbix receives in one request can be 1 ns apart, so ns
+    // must be compared at full precision. clock and ns stay separate numbers because
+    // combined nanoseconds exceed Number.MAX_SAFE_INTEGER. history.get only orders by
+    // clock, so sort by both. Strings from the API are converted once here.
+    const historyByItem = _.mapValues(_.groupBy(history, 'itemid'), (itemHistory) =>
+      _.sortBy(
+        itemHistory.map((h) => ({ value: h.value, clock: Number(h.clock), ns: Number(h.ns ?? 0) })),
+        ['clock', 'ns']
+      )
+    );
 
     return problems.map((problem) => {
+      const problemClock = Number(problem.timestamp);
+      const problemNs = Number(problem.ns ?? 0);
       const itemResolutions = (problem.items || []).map((item) => {
         const itemHistory = historyByItem[item.itemid] || [];
-        const atTime = _.findLast(itemHistory, (h) => Number(h.clock) <= problem.timestamp);
+        // A problem event has the same clock/ns as the value that triggered it, hence <=.
+        const atTime = _.findLast(
+          itemHistory,
+          (h) => h.clock < problemClock || (h.clock === problemClock && h.ns <= problemNs)
+        );
         return {
           originalLastvalue: item.lastvalue,
           historicalValue: atTime?.value,
@@ -714,8 +731,9 @@ export class Zabbix implements ZabbixConnector {
 
   getFilteredProxies(proxyFilter) {
     return this.zabbixAPI.getProxies().then((proxies) => {
-      proxies.forEach((proxy) => (proxy.name = proxy.host));
-      return findByFilter(proxies, proxyFilter);
+      // Zabbix 7.0 renamed the proxy "host" field to "name"
+      const named = proxies.map((proxy) => ({ ...proxy, name: proxy.host || proxy.name }));
+      return findByFilter(named, proxyFilter);
     });
   }
 
@@ -747,12 +765,12 @@ export class Zabbix implements ZabbixConnector {
     }
   }
 
-  getHistoryText(items, timeRange, target) {
+  getHistoryText(items, timeRange, target, valueMappings?: any[]) {
     const [timeFrom, timeTo] = timeRange;
     if (items.length) {
       return this.zabbixAPI.getHistory(items, timeFrom, timeTo).then((history) => {
         if (target.resultFormat === 'table') {
-          return responseHandler.handleHistoryAsTable(history, items, target);
+          return responseHandler.handleHistoryAsTable(history, items, target, valueMappings);
         } else {
           return responseHandler.handleText(history, items, target);
         }
