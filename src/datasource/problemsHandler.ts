@@ -15,6 +15,7 @@ export function joinTriggersWithProblems(problems: ZBXProblem[], triggers: ZBXTr
     if (t) {
       const problemDTO: ProblemDTO = {
         timestamp: Number(p.clock),
+        ns: p.ns,
         triggerid: p.objectid,
         eventid: p.eventid,
         name: p.name,
@@ -69,6 +70,7 @@ export function joinTriggersWithEvents(
       const problemDTO: ProblemDTO = {
         value: valueFromEvent ? e.value : t.value,
         timestamp: Number(e.clock),
+        ns: e.ns,
         triggerid: e.objectid,
         eventid: e.eventid,
         name: e.name,
@@ -140,7 +142,7 @@ export function addTriggerHostProxy(triggers, proxies) {
       const proxyId = host.proxyid || host.proxy_hostid;
       if (proxyId !== '0') {
         const hostProxy = proxies[proxyId];
-        host.proxy = hostProxy ? hostProxy.host : '';
+        host.proxy = hostProxy ? hostProxy.host || hostProxy.name || '' : '';
       }
     }
   });
@@ -223,11 +225,13 @@ function filterTriggers(triggers, triggerFilter) {
   return _.filter(triggers, (trigger) => utils.matchesProblemName(trigger.name ?? '', triggerFilter));
 }
 
+export const numericEventId = (problem: ProblemDTO) => Number(problem.eventid);
+
 export function sortProblems(problems: ProblemDTO[], target) {
   if (target.options?.sortProblems === 'severity') {
-    problems = _.orderBy(problems, ['severity', 'eventid'], ['desc', 'desc']);
+    problems = _.orderBy(problems, ['severity', numericEventId], ['desc', 'desc']);
   } else if (target.options?.sortProblems === 'lastchange') {
-    problems = _.orderBy(problems, ['timestamp', 'eventid'], ['desc', 'desc']);
+    problems = _.orderBy(problems, ['timestamp', numericEventId], ['desc', 'desc']);
   }
   return problems;
 }
