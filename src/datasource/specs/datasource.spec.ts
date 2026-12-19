@@ -198,6 +198,58 @@ describe('ZabbixDatasource', () => {
       });
     });
 
+    describe('with Zabbix value mapping', () => {
+      const valueMappings = [
+        { valuemapid: '7', mappings: [{ type: '0', value: 'Linux last', newvalue: 'Mapped last' }] },
+      ];
+
+      beforeEach(() => {
+        ctx.ds.zabbix.getValueMappings = jest.fn().mockResolvedValue(valueMappings);
+        ctx.ds.zabbix.getItemsFromTarget = jest.fn().mockResolvedValue([
+          {
+            hosts: [{ hostid: '10001', name: 'Zabbix server' }],
+            itemid: '10100',
+            name: 'System information',
+            key_: 'system.uname',
+            hostid: '10001',
+            valuemapid: '7',
+          },
+        ]);
+        ctx.options.targets[0].textFilter = '';
+        ctx.options.targets[0].options = { skipEmptyValues: false, useZabbixValueMapping: true };
+      });
+
+      it('should map the last value in table format', async () => {
+        const result = (await ctx.ds.frontendQuery(ctx.options)) as DataQueryResponse;
+        const lastValue = result.data[0].fields.find((f) => f.name === 'Last value');
+        expect(lastValue?.values[0]).toEqual('Mapped last');
+      });
+
+      it('should attach the mappings to the value field in time series format', async () => {
+        ctx.options.targets[0].resultFormat = 'time_series';
+        const result = (await ctx.ds.frontendQuery(ctx.options)) as DataQueryResponse;
+        const valueField = result.data[0].fields.find((f) => f.name !== 'Time');
+        expect(valueField?.config.mappings).toEqual([
+          { type: 'value', options: { 'Linux last': { text: 'Mapped last' } } },
+        ]);
+      });
+
+      it('should fall back to raw values when valuemap.get fails', async () => {
+        ctx.ds.zabbix.getValueMappings = jest.fn().mockRejectedValue(new Error('boom'));
+        const result = (await ctx.ds.frontendQuery(ctx.options)) as DataQueryResponse;
+        const lastValue = result.data[0].fields.find((f) => f.name === 'Last value');
+        expect(lastValue?.values[0]).toEqual('Linux last');
+      });
+
+      it('should not fetch or apply mappings when the option is off', async () => {
+        ctx.options.targets[0].options.useZabbixValueMapping = false;
+        const result = (await ctx.ds.frontendQuery(ctx.options)) as DataQueryResponse;
+        const lastValue = result.data[0].fields.find((f) => f.name === 'Last value');
+        expect(lastValue?.values[0]).toEqual('Linux last');
+        expect(ctx.ds.zabbix.getValueMappings).not.toHaveBeenCalled();
+      });
+    });
+
     it('should skip item when last value is empty', () => {
       ctx.ds.zabbix.getItemsFromTarget = jest.fn().mockReturnValue(
         Promise.resolve([
@@ -310,6 +362,57 @@ describe('ZabbixDatasource', () => {
         '',
         expect.objectContaining({ symptom: true, timeFrom: 100, timeTo: 200 })
       );
+    });
+  });
+
+  describe('When querying annotations', () => {
+    const problems = [
+      { name: 'High CPU', value: '1', timestamp: 100, hosts: [{ name: 'web01' }], acknowledged: '0', acknowledges: [] },
+      {
+        name: 'Disk full',
+        value: '1',
+        timestamp: 200,
+        acknowledged: '1',
+        hosts: [{ name: 'db01' }],
+        acknowledges: [{ clock: 150, username: 'Admin', name: 'Zabbix', surname: 'Administrator', message: 'On it' }],
+      },
+      {
+        name: 'Ping loss',
+        value: '1',
+        timestamp: 300,
+        hosts: [{ name: 'sw01' }],
+        // Commented but not acknowledged: must stay visible.
+        acknowledged: '0',
+        acknowledges: [{ clock: 250, username: 'Admin', name: 'Zabbix', surname: 'Administrator', message: 'Looking' }],
+      },
+    ];
+    const buildAnnotationTarget = (options: any = {}) => ({
+      group: { filter: '' },
+      host: { filter: '' },
+      application: { filter: '' },
+      trigger: { filter: '' },
+      options: { minSeverity: 0, showOkEvents: false, hideAcknowledged: false, showHostname: false, ...options },
+    });
+    const run = (options: any = {}) =>
+      ctx.ds.annotationQueryLegacy({ range: ctx.options.range, targets: [buildAnnotationTarget(options)] });
+
+    beforeEach(() => {
+      ctx.ds.zabbix.getProblemsHistory = jest.fn().mockResolvedValue(problems);
+    });
+
+    it('hides acknowledged events when options.hideAcknowledged is set', async () => {
+      expect((await run()).map((a) => a.time)).toEqual([100000, 200000, 300000]);
+      expect((await run({ hideAcknowledged: true })).map((a) => a.time)).toEqual([100000, 300000]);
+    });
+
+    it('adds host names as tags when options.showHostname is set', async () => {
+      expect((await run()).map((a) => a.tags)).toEqual([[], [], []]);
+      expect((await run({ showHostname: true })).map((a) => a.tags)).toEqual([['web01'], ['db01'], ['sw01']]);
+    });
+
+    it('shows the acknowledging user login', async () => {
+      const [, acked] = await run();
+      expect(acked.text).toContain('Admin (Zabbix Administrator)');
     });
   });
 
@@ -1190,6 +1293,18 @@ describe('ZabbixDatasource', () => {
         { tag: 'class', value: 'Database', operator: '1' },
         { tag: 'class', value: 'web', operator: '1' },
       ]);
+    });
+
+    it('should interpolate the text filter without wrapping it as /^...$/', () => {
+      ctx.ds.templateSrv.replace = jest
+        .fn()
+        .mockImplementation((str: string, _scoped: any, format?: Function) =>
+          str?.replace('$client', format ? format('E5:D9:EA') : 'E5:D9:EA')
+        );
+
+      const [result] = ctx.ds.interpolateVariablesInQueries([{ refId: 'A', textFilter: '.*$client.*' } as any], {});
+
+      expect(result.textFilter).toBe('.*E5:D9:EA.*');
     });
 
     it('should leave queries without host tag filters untouched', () => {
