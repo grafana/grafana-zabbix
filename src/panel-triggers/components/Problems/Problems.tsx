@@ -5,7 +5,7 @@ import { ProblemsPanelOptions, RTResized } from '../../types';
 import { ProblemDTO, ZBXAlert, ZBXEvent, ZBXGroup, ZBXTag } from '../../../datasource/types';
 import { APIExecuteScriptResponse, ZBXScript } from '../../../datasource/zabbix/connectors/zabbix_api/types';
 import { TimeRange } from '@grafana/data';
-import { DataSourceRef } from '@grafana/schema';
+import { DataSourceRef, TimeZone } from '@grafana/schema';
 import { HostCell } from './Cells/HostCell';
 import { ProblemCell } from './Cells/ProblemCell';
 import { SeverityCell } from './Cells/SeverityCell';
@@ -41,6 +41,7 @@ export interface ProblemListProps {
   panelOptions: ProblemsPanelOptions;
   loading?: boolean;
   timeRange?: TimeRange;
+  timeZone?: TimeZone;
   range?: TimeRange;
   /** Rows per page; 'auto' (or undefined) fits the rows to the panel height */
   pageSize?: number | 'auto';
@@ -146,6 +147,7 @@ export const ProblemList = (props: ProblemListProps) => {
     onTagClick,
     loading,
     timeRange,
+    timeZone,
     panelId,
     getProblemEvents,
     getProblemAlerts,
@@ -314,7 +316,7 @@ export const ProblemList = (props: ProblemListProps) => {
         meta: {
           className: 'problem-age',
         },
-        cell: ({ cell }) => <AgeCell timestamp={cell.row.original.timestamp} />,
+        cell: ({ cell }) => <AgeCell timestamp={cell.row.original.timestamp} timeZone={timeZone} />,
       }),
       columnHelper.accessor('timestamp', {
         id: 'lastchange',
@@ -329,6 +331,7 @@ export const ProblemList = (props: ProblemListProps) => {
           <LastChangeCell
             original={cell.row.original}
             customFormat={panelOptions.customLastChangeFormat && panelOptions.lastChangeFormat}
+            timeZone={timeZone}
           />
         ),
       }),
@@ -355,7 +358,7 @@ export const ProblemList = (props: ProblemListProps) => {
         },
       }),
     ];
-  }, [panelOptions, styles, datasourceNames]);
+  }, [panelOptions, styles, datasourceNames, timeZone]);
 
   // Convert resizedColumns from old format to column sizing state
   const getColumnSizingFromResized = (resized?: RTResized): Record<string, number> => {
@@ -684,6 +687,7 @@ export const ProblemList = (props: ProblemListProps) => {
                         datasourceName={getDataSourceName(row.original.datasource, datasourceNames)}
                         rootWidth={rootRef?.current?.clientWidth || 0}
                         timeRange={timeRange}
+                        timeZone={timeZone}
                         showTimeline={panelOptions.problemTimeline}
                         allowDangerousHTML={panelOptions.allowDangerousHTML}
                         panelId={panelId}

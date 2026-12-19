@@ -2,7 +2,9 @@ import React from 'react';
 import moment from 'moment/moment';
 import { css } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
+import { TimeZone } from '@grafana/schema';
 import { useStyles2 } from '@grafana/ui';
+import { formatLastChange } from '../../../utils';
 
 const getStyles = (theme: GrafanaTheme2) => ({
   age: css({
@@ -39,13 +41,12 @@ export function formatAge(ageSeconds: number): string {
   return `${days}d`;
 }
 
-export function AgeCell(props: { timestamp: number; now?: number }) {
+export function AgeCell(props: { timestamp: number; now?: number; timeZone?: TimeZone }) {
   const styles = useStyles2(getStyles);
-  const time = moment.unix(props.timestamp);
   const now = props.now ?? moment().unix();
 
   return (
-    <span className={styles.age} title={time.format('DD MMM YYYY HH:mm:ss')}>
+    <span className={styles.age} title={formatLastChange(props.timestamp, undefined, props.timeZone)}>
       {formatAge(now - props.timestamp)}
     </span>
   );

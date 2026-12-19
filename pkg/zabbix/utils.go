@@ -3,6 +3,7 @@ package zabbix
 import (
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -26,6 +27,41 @@ func (item *Item) ExpandItemName() string {
 	}
 
 	return name
+}
+
+// sortItemsByNameTieBreak makes the order of items that share a name deterministic, like the
+// frontend's sortItemsByNameTieBreak. The items are expected to be sorted by name already (item.get
+// with sortfield "name") and that order is kept, so the name collation stays the one of the Zabbix
+// database. Zabbix before 8.0 returned items with equal names in itemid order, but Zabbix 8.0 returns
+// them in arbitrary order, so each run of equal names is ordered by host name, then by itemid.
+// It must run before expandItems: item.get sorts by the raw name, so legacy names with positional
+// macros ($1) only form runs of equal names before they are expanded.
+func sortItemsByNameTieBreak(items []*Item) {
+	hostName := func(item *Item) string {
+		if len(item.Hosts) > 0 {
+			return item.Hosts[0].Name
+		}
+		return ""
+	}
+	for start := 0; start < len(items); {
+		end := start + 1
+		for end < len(items) && items[end].Name == items[start].Name {
+			end++
+		}
+		run := items[start:end]
+		sort.Slice(run, func(i, j int) bool {
+			hostI, hostJ := hostName(run[i]), hostName(run[j])
+			if hostI != hostJ {
+				return hostI < hostJ
+			}
+			// Item IDs are numeric strings: a shorter ID is a smaller number.
+			if len(run[i].ID) != len(run[j].ID) {
+				return len(run[i].ID) < len(run[j].ID)
+			}
+			return run[i].ID < run[j].ID
+		})
+		start = end
+	}
 }
 
 func expandItems(items []*Item) []*Item {
@@ -91,6 +127,12 @@ func safeRegexpCompile(pattern string) (*regexp2.Regexp, error) {
 	case <-time.After(5 * time.Second):
 		return nil, fmt.Errorf("regex compilation timeout (5s) - pattern may be too complex")
 	}
+}
+
+// ParseFilter parses a "/regex/flags" filter the way every group, host and item filter of the
+// plugin is parsed. It returns nil and no error for a plain filter, which must match exactly.
+func ParseFilter(filter string) (*regexp2.Regexp, error) {
+	return parseFilter(filter)
 }
 
 func parseFilter(filter string) (*regexp2.Regexp, error) {
