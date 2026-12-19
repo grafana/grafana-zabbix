@@ -169,6 +169,15 @@ Expand the **Options** section to access additional settings:
 | **Item value at problem time** | Resolve each problem's item value at its creation time (used by `{ITEM.VALUE}` and operational data) via a `history.get` lookup. Disabled by default because it adds load and can impact performance in large environments with many active problems. Leave off unless you need historical-value accuracy. |
 | **Limit** | Maximum number of problems to return. Default: `1001`. |
 
+#### Size columns in the Problems panel
+
+In the **Zabbix Problems** panel, select the **Table** layout. By default, you can drag column dividers to set widths manually. The panel also offers two automatic sizing options.
+
+- **Auto width for all columns** sizes visible columns based on their headers and the current page of results. Long text wraps, so rows can grow taller. Column widths can change when you filter results or switch pages. This option disables manual resizing and hides **Auto width for Problem**.
+- **Auto width for Problem** lets the **Problem** column fill the space left by the other visible columns. You can still resize the other columns.
+
+Both modes keep **Problem** at least 200 pixels wide. If the columns need more space than the panel provides, scroll horizontally. Turn off both options to restore your saved widths.
+
 ### User macros
 
 Use User macros queries to retrieve Zabbix user macro values.
