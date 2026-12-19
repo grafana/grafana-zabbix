@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { config } from '@grafana/runtime';
+import { config, getBackendSrv } from '@grafana/runtime';
+import { lastValueFrom } from 'rxjs';
 import { getDataSourceInstanceList, getDataSourceInstanceSettings } from '@grafana/plugin-compat/datasources';
 import {
   DataSourceInstanceSettings,
@@ -101,37 +102,40 @@ export const ConfigEditor = (props: Props) => {
   const [canEditExcludedUsers, setCanEditExcludedUsers] = useState(true);
   const [userFetchWarning, setUserFetchWarning] = useState<string | null>(null);
 
-  // Fetch Grafana users on mount
+  const perUserAuthEnabled = !!options.jsonData.perUserAuth;
+
+  // Fetch Grafana users only when the exclude-users list is shown. getBackendSrv() resolves
+  // the URL against appSubUrl, so this also works when Grafana is served from a sub path.
   useEffect(() => {
+    if (!perUserAuthEnabled) {
+      return;
+    }
     const fetchGrafanaUsers = async () => {
       try {
-        const res = await fetch('/api/users');
-        if (res.status === 403) {
-          setUserFetchWarning(
-            'You need Grafana Admin permissions to list users. Please contact your Grafana administrator to configure per-user authentication.'
-          );
-          setCanEditExcludedUsers(false);
-          return;
-        }
-        if (!res.ok) {
-          throw new Error('Failed to fetch Grafana users');
-        }
-        const users = await res.json();
+        const res = await lastValueFrom(
+          getBackendSrv().fetch<Array<{ login: string }>>({ url: '/api/users', showErrorAlert: false })
+        );
         setGrafanaUsers(
-          users.map((u: any) => ({
+          res.data.map((u) => ({
             label: u.login,
             value: u.login,
           }))
         );
         setUserFetchWarning(null);
         setCanEditExcludedUsers(true);
-      } catch {
-        setUserFetchWarning('Failed to fetch Grafana users. Using default user "admin".');
+      } catch (err) {
+        if ((err as { status?: number })?.status === 403) {
+          setUserFetchWarning(
+            'You need Grafana Admin permissions to list users. Please contact your Grafana administrator to configure per-user authentication.'
+          );
+        } else {
+          setUserFetchWarning('Failed to fetch Grafana users. Using default user "admin".');
+        }
         setCanEditExcludedUsers(false);
       }
     };
     fetchGrafanaUsers();
-  }, []);
+  }, [perUserAuthEnabled]);
 
   // Apply some defaults on initial render
   useEffect(() => {
