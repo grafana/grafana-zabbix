@@ -544,15 +544,15 @@ describe('ZabbixDatasource', () => {
       expect(query.apmFilter.attributes[0].value).toBe('checkout');
     });
 
-    it('should keep the regex-aware interpolation for the item logs text filter', () => {
-      ctx.ds.templateSrv.replace = jest.fn((str) => (str ? str.replace('$svc', 'checkout') : str));
+    it('should interpolate the item logs line filter as a regex pattern', () => {
+      ctx.ds.templateSrv.replace = jest.fn((str: string, _scoped: any, format?: Function) =>
+        str?.replace('$svc', format ? format('a.b') : 'a.b')
+      );
       const [query] = ctx.ds.interpolateVariablesInQueries(
-        [{ ...ctx.options.targets[0], logsSource: 'item', textFilter: '$svc' }],
+        [{ ...ctx.options.targets[0], logsSource: 'item', textFilter: '.*$svc.*' }],
         {}
       );
-      // utils.replaceTemplateVars is mocked to return its input, so the value stays
-      // untouched only if the plain templateSrv.replace path was not taken
-      expect(query.textFilter).toBe('$svc');
+      expect(query.textFilter).toBe('.*a\\.b.*');
     });
 
     it('should fail with a clear error when Zabbix is older than 8.0', async () => {
@@ -646,6 +646,57 @@ describe('ZabbixDatasource', () => {
         '',
         expect.objectContaining({ symptom: true, timeFrom: 100, timeTo: 200 })
       );
+    });
+  });
+
+  describe('When querying annotations', () => {
+    const problems = [
+      { name: 'High CPU', value: '1', timestamp: 100, hosts: [{ name: 'web01' }], acknowledged: '0', acknowledges: [] },
+      {
+        name: 'Disk full',
+        value: '1',
+        timestamp: 200,
+        acknowledged: '1',
+        hosts: [{ name: 'db01' }],
+        acknowledges: [{ clock: 150, username: 'Admin', name: 'Zabbix', surname: 'Administrator', message: 'On it' }],
+      },
+      {
+        name: 'Ping loss',
+        value: '1',
+        timestamp: 300,
+        hosts: [{ name: 'sw01' }],
+        // Commented but not acknowledged: must stay visible.
+        acknowledged: '0',
+        acknowledges: [{ clock: 250, username: 'Admin', name: 'Zabbix', surname: 'Administrator', message: 'Looking' }],
+      },
+    ];
+    const buildAnnotationTarget = (options: any = {}) => ({
+      group: { filter: '' },
+      host: { filter: '' },
+      application: { filter: '' },
+      trigger: { filter: '' },
+      options: { minSeverity: 0, showOkEvents: false, hideAcknowledged: false, showHostname: false, ...options },
+    });
+    const run = (options: any = {}) =>
+      ctx.ds.annotationQueryLegacy({ range: ctx.options.range, targets: [buildAnnotationTarget(options)] });
+
+    beforeEach(() => {
+      ctx.ds.zabbix.getProblemsHistory = jest.fn().mockResolvedValue(problems);
+    });
+
+    it('hides acknowledged events when options.hideAcknowledged is set', async () => {
+      expect((await run()).map((a) => a.time)).toEqual([100000, 200000, 300000]);
+      expect((await run({ hideAcknowledged: true })).map((a) => a.time)).toEqual([100000, 300000]);
+    });
+
+    it('adds host names as tags when options.showHostname is set', async () => {
+      expect((await run()).map((a) => a.tags)).toEqual([[], [], []]);
+      expect((await run({ showHostname: true })).map((a) => a.tags)).toEqual([['web01'], ['db01'], ['sw01']]);
+    });
+
+    it('shows the acknowledging user login', async () => {
+      const [, acked] = await run();
+      expect(acked.text).toContain('Admin (Zabbix Administrator)');
     });
   });
 
@@ -1526,6 +1577,18 @@ describe('ZabbixDatasource', () => {
         { tag: 'class', value: 'Database', operator: '1' },
         { tag: 'class', value: 'web', operator: '1' },
       ]);
+    });
+
+    it('should interpolate the text filter without wrapping it as /^...$/', () => {
+      ctx.ds.templateSrv.replace = jest
+        .fn()
+        .mockImplementation((str: string, _scoped: any, format?: Function) =>
+          str?.replace('$client', format ? format('E5:D9:EA') : 'E5:D9:EA')
+        );
+
+      const [result] = ctx.ds.interpolateVariablesInQueries([{ refId: 'A', textFilter: '.*$client.*' } as any], {});
+
+      expect(result.textFilter).toBe('.*E5:D9:EA.*');
     });
 
     it('should leave queries without host tag filters untouched', () => {
