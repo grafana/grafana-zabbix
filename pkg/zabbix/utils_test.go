@@ -152,3 +152,25 @@ func TestParseFilterTimeout(t *testing.T) {
 	}
 }
 
+// Zabbix 8.0 returns items that share a name in arbitrary order. Within a run of equal names the
+// items are ordered by host name, then by itemid (numerically); the name order itself is kept.
+func TestSortItemsByNameTieBreak(t *testing.T) {
+	item := func(id, name, host string) *Item {
+		return &Item{ID: id, Name: name, Hosts: []ItemHost{{Name: host}}}
+	}
+	items := []*Item{
+		item("9", "Zeta", "host-a"),
+		item("30", "CPU", "host-b"),
+		item("20", "CPU", "host-a"),
+		item("100", "CPU", "host-a"),
+		item("5", "Alpha", "host-a"),
+	}
+
+	sortItemsByNameTieBreak(items)
+
+	ids := make([]string, len(items))
+	for i, it := range items {
+		ids[i] = it.ID
+	}
+	assert.Equal(t, []string{"9", "20", "100", "30", "5"}, ids)
+}
