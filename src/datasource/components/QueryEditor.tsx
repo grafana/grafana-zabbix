@@ -26,6 +26,7 @@ import { UserMacrosQueryEditor } from './QueryEditor/UserMacrosQueryEditor';
 import { QueryEditorRow } from './QueryEditor/QueryEditorRow';
 import { ItemCountWarning } from './ItemCountWarning';
 import { TimeRangeWarning } from './TimeRangeWarning';
+import { MultiMetricTableQueryEditor } from './QueryEditor/MultiMetricTableQueryEditor';
 
 const zabbixQueryTypeOptions: Array<ComboboxOption<QueryType>> = [
   {
@@ -62,6 +63,11 @@ const zabbixQueryTypeOptions: Array<ComboboxOption<QueryType>> = [
     value: c.MODE_MACROS,
     label: 'User macros',
     description: 'User Macros',
+  },
+  {
+    value: c.MODE_MULTIMETRIC_TABLE,
+    label: 'Multi-metric Table',
+    description: 'Query multiple metrics as table columns',
   },
 ];
 
@@ -101,6 +107,10 @@ const getDefaultQuery: () => Partial<ZabbixMetricsQuery> = () => ({
     useZabbixValueMapping: false,
     useTrends: 'default',
     count: false,
+  },
+  tableConfig: {
+    entityPattern: { searchType: 'itemName', pattern: '', extractNameRegex: '' },
+    metrics: [],
   },
   table: {
     skipEmptyValues: false,
@@ -253,6 +263,10 @@ export const QueryEditor = ({
     return <UserMacrosQueryEditor query={query} datasource={datasource} onChange={onChangeInternal} />;
   };
 
+  const renderMultiMetricTableEditor = () => {
+    return <MultiMetricTableQueryEditor query={query} datasource={datasource} onChange={onChangeInternal} />;
+  };
+
   return (
     <Stack direction="column">
       {queryType === c.MODE_METRICS && !isApmMetrics && <ItemCountWarning itemCount={itemCount} />}
@@ -289,6 +303,7 @@ export const QueryEditor = ({
       {queryType === c.MODE_PROBLEMS && renderProblemsEditor()}
       {queryType === c.MODE_TRIGGERS && renderTriggersEditor()}
       {queryType === c.MODE_MACROS && renderUserMacrosEditor()}
+      {queryType === c.MODE_MULTIMETRIC_TABLE && renderMultiMetricTableEditor()}
       {/* Item options (trends, value mapping, disabled items) do not apply to APM metrics */}
       {!isApmMetrics && (
         <QueryOptionsEditor queryType={queryType} queryOptions={query.options} onChange={onOptionsChange} />

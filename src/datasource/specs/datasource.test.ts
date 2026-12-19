@@ -2,7 +2,7 @@ import { lastValueFrom, of } from 'rxjs';
 import { dateTime } from '@grafana/data';
 import { ZabbixDatasource } from '../datasource';
 import * as c from '../constants';
-import { DataSourceWithBackend, getBackendSrv } from '@grafana/runtime';
+import { DataSourceWithBackend } from '@grafana/runtime';
 
 const buildRequest = () =>
   ({
@@ -216,6 +216,42 @@ describe('ZabbixDatasource', () => {
     expect(request.targets[0].datasource).toEqual(variableRef);
   });
 
+  it('interpolates template variables in the Multi-metric Table patterns', () => {
+    // Earlier tests replace this method on the prototype; this one needs the real implementation.
+    jest.spyOn(ZabbixDatasource.prototype, 'interpolateVariablesInQueries').mockRestore();
+    const ds = new ZabbixDatasource(instanceSettings);
+    (ds as any).templateSrv = {
+      replace: (value: string, _scopedVars: unknown, format?: (v: string) => string) =>
+        value?.replace('$iface', format ? format('eth0') : 'eth0'),
+      variableExists: () => false,
+    };
+    const target = {
+      refId: 'A',
+      queryType: c.MODE_MULTIMETRIC_TABLE,
+      tableConfig: {
+        entityPattern: {
+          searchType: 'itemKey',
+          pattern: 'net.if.in[$iface]',
+          extractPattern: 'net\\.if\\.in\\[(.*)\\]',
+        },
+        metrics: [
+          { columnName: 'In', searchType: 'itemName', pattern: 'Interface $iface: Bits received', aggregation: 'last' },
+          { columnName: 'Out', searchType: 'itemKey', pattern: 'net.if.out[$iface]', aggregation: 'last' },
+          { columnName: 'Speed', searchType: 'itemName', pattern: '/^Interface $iface:/', aggregation: 'last' },
+        ],
+      },
+    } as any;
+
+    const [interpolated] = ds.interpolateVariablesInQueries([target], {});
+
+    expect(interpolated.tableConfig!.entityPattern.pattern).toBe('/^net\\.if\\.in\\[eth0\\]$/');
+    expect(interpolated.tableConfig!.entityPattern.extractPattern).toBe('net\\.if\\.in\\[(.*)\\]');
+    expect(interpolated.tableConfig!.metrics[0].pattern).toBe('/^Interface eth0: Bits received$/');
+    expect(interpolated.tableConfig!.metrics[1].pattern).toBe('/^net\\.if\\.out\\[eth0\\]$/');
+    expect(interpolated.tableConfig!.metrics[2].pattern).toBe('/^Interface eth0:/');
+    expect(target.tableConfig.entityPattern.pattern).toBe('net.if.in[$iface]');
+  });
+
   it('mergeQueries combines data without mutating the original response', () => {
     const baseResponse = { data: [{ refId: 'A' }] } as any;
     const merged = ds.mergeQueries(
@@ -241,15 +277,22 @@ describe('ZabbixDatasource', () => {
     const metricsTarget = { queryType: c.MODE_METRICS } as any;
     const itemIdTarget = { queryType: c.MODE_ITEMID } as any;
     const problemsTarget = { queryType: c.MODE_PROBLEMS } as any;
+    const multiMetricTarget = { queryType: c.MODE_MULTIMETRIC_TABLE } as any;
 
     expect(ds.isBackendTarget(metricsTarget)).toBe(true);
     expect(ds.isBackendTarget(itemIdTarget)).toBe(true);
     expect(ds.isBackendTarget(problemsTarget)).toBe(false);
+    expect(ds.isBackendTarget(multiMetricTarget)).toBe(true);
     expect(ds.isDBConnectionTarget(metricsTarget)).toBe(false);
 
     ds.enableDirectDBConnection = true;
     expect(ds.isBackendTarget(metricsTarget)).toBe(false);
     expect(ds.isDBConnectionTarget(metricsTarget)).toBe(true);
+
+    // The Multi-Metric table is always handled by the backend, even with the direct DB connection
+    // enabled — otherwise it matches neither path and silently returns no data.
+    expect(ds.isBackendTarget(multiMetricTarget)).toBe(true);
+    expect(ds.isDBConnectionTarget(multiMetricTarget)).toBe(false);
   });
 
   it('always sends APM metrics queries to the backend', () => {
@@ -330,8 +373,9 @@ describe('ZabbixDatasource', () => {
           '{"type":0,"time_unix":1794433015954728676,"value":1}',
         ]);
       ds.zabbix = { getApmMetricPointsDB } as any;
-      const fetch = jest.fn().mockReturnValue(of({ data: [] }));
-      (getBackendSrv as jest.Mock).mockReturnValue({ fetch });
+      // The mocked DataSourceWithBackend has no postResource
+      const postResource = jest.fn().mockResolvedValue([]);
+      (ds as any).postResource = postResource;
       jest.spyOn(ds, 'handleBackendPostProcessingResponse').mockReturnValue(['frames'] as any);
 
       const request = { intervalMs: 30500, maxDataPoints: 800 } as any;
@@ -341,12 +385,12 @@ describe('ZabbixDatasource', () => {
       // Interval rounded up to seconds, one point more than the limit to detect truncation
       expect(getApmMetricPointsDB).toHaveBeenCalledWith(apmTarget.apmMetric, [1000, 2000], 31, 3);
 
-      const options = fetch.mock.calls[0][0];
-      expect(options.url).toBe('/api/datasources/uid/test-ds-uid/resources/db-connection-post');
-      expect(typeof options.data).toBe('string');
+      const [path, data] = postResource.mock.calls[0];
+      expect(path).toBe('db-connection-post');
+      expect(typeof data).toBe('string');
       // Nanosecond timestamps are kept exactly: the points are never parsed in the browser
-      expect(options.data).toContain('"apmPoints":[{"type":0,"time_unix":1794433025954728676,"value":3},');
-      const body = JSON.parse(options.data);
+      expect(data).toContain('"apmPoints":[{"type":0,"time_unix":1794433025954728676,"value":3},');
+      const body = JSON.parse(data);
       expect(body.query).toEqual(apmTarget);
       expect(body.timeRange).toEqual({ from: 1000, to: 2000 });
       expect(body.intervalMs).toBe(31000);

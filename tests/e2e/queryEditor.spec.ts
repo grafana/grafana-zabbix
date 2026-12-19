@@ -100,4 +100,12 @@ test.describe('Query editor with fixture data', () => {
     expect(resultStr).toContain('e2e-tagged-host');
     expect(resultStr).not.toContain('e2e-untagged-host');
   });
+
+  // The proxy.sql fixture adds proxy "e2e-proxy", which Zabbix 7.0 returns with a "name" field and no "host" field.
+  test('the triggers query editor lists proxies when counting by problems', async ({ page }) => {
+    await page.goto(exploreUrl({ ...problemsQuery, queryType: '4', countTriggersBy: 'problems' }));
+
+    await page.getByPlaceholder('Proxy name').click();
+    await expect(page.getByRole('option', { name: 'e2e-proxy' })).toBeVisible();
+  });
 });

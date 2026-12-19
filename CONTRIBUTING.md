@@ -38,12 +38,33 @@ npm run build && docker compose restart grafana
 Switch the Zabbix version with `ZABBIX_VERSION` (default `7.0`, the latest LTS):
 
 ```sh
-ZABBIX_VERSION=7.0 docker compose up -d --wait
+ZABBIX_VERSION=8.0 docker compose up -d --wait
 ```
+
+When switching an existing stack to another Zabbix version, run `docker compose down -v`
+first; the database keeps the schema of the version that created it.
 
 For richer, version-specific scenarios — including TLS + HTTP basic auth (5.0/6.0/7.0)
 and Zabbix proxy (5.0) — use the per-version stacks under [`devenv/`](./devenv); those
 are also what the `compatibility-*` integration workflows run against.
+
+The stack also gives you a real Zabbix backend to poke at directly — a deterministic
+seeded dataset (host, items, triggers, open problems), dashboards provisioned to query
+it, and the option to log into Zabbix itself to hand-edit triggers or send test values.
+The fixtures and dashboards load with a plain `docker compose up`; only Zabbix's own
+UI isn't port-published. See [`tests/e2e/README.md`](./tests/e2e/README.md) for how to
+reach it, how fixtures and provisioned dashboards are structured, and how to add your own.
+
+## Datasource configuration schema (`dsconfig`)
+
+The Zabbix data source declares its configuration contract in [`pkg/schema/dsconfig.json`](./pkg/schema/dsconfig.json) using [`github.com/grafana/dsconfig/schema`](https://github.com/grafana/dsconfig). Generated OpenAPI/settings artifacts (`schema.gen.json`, `settings.gen.json`, `settings.examples.gen.json`) live alongside it in `pkg/schema/` and are packaged into `dist/datasource/schema/` during the webpack build.
+
+Whenever you add, rename, or modify datasource settings (`jsonData`, `secureJsonData`, or root connection fields), update `pkg/schema/dsconfig.json` (and `pkg/schema/dsconfig_test.go` if needed), regenerate the artifacts, and verify the conformance tests:
+
+```sh
+go generate ./pkg/schema/...
+go test ./pkg/schema/...
+```
 
 ## Testing
 
@@ -57,10 +78,12 @@ npm run e2e
 ```
 
 End-to-end tests live in [`tests/e2e`](./tests/e2e) and run against the real Zabbix
-backend with the seeded SQL fixtures. CI runs them via the shared Plugins-CI workflow
-(`.github/workflows/push.yml`), which brings up `docker-compose.yml` and runs the
-suite against it. Coverage across Zabbix versions is provided by the `compatibility-*`
-Go integration workflows. See [`tests/e2e/README.md`](./tests/e2e/README.md) for details.
+backend with the seeded SQL fixtures. CI runs them against two Zabbix versions: 7.0
+(the default) via the shared Plugins-CI workflow (`.github/workflows/push.yml`), and
+8.0 via `.github/workflows/e2e-zabbix-versions.yml`. Both bring up `docker-compose.yml`
+and run the suite against it, so fixtures and specs need to pass on both. The Go
+integration workflow (`.github/workflows/integration.yml`) covers the Zabbix API client
+across more versions. See [`tests/e2e/README.md`](./tests/e2e/README.md) for details.
 
 ## Debugging backend plugin
 
@@ -98,13 +121,13 @@ Releases are automated with [release-please](https://github.com/googleapis/relea
 
 Title your pull request as a [Conventional Commit](https://www.conventionalcommits.org/). The `PR Title` check enforces this, and because the repository squash-merges, the PR title becomes the commit subject that release-please reads.
 
-| Prefix                                                             | Effect on the next release               |
-| ------------------------------------------------------------------ | ---------------------------------------- |
-| `fix:`                                                             | patch version                            |
-| `feat:`                                                            | minor version                            |
-| `feat!:`, or a `BREAKING CHANGE:` footer                           | major version                            |
-| `chore:`                                                           | no release, hidden from the changelog    |
-| `docs:`, `test:`, `build:`, `ci:`, `refactor:`, `perf:`, `revert:` | no version bump, listed in the changelog |
+| Prefix                                                             | Effect on the next release             |
+| ------------------------------------------------------------------ | -------------------------------------- |
+| `fix:`                                                             | patch version                          |
+| `feat:`                                                            | minor version                          |
+| `feat!:`, or a `BREAKING CHANGE:` footer                           | major version                          |
+| `chore:`                                                           | no release, hidden from the changelog  |
+| `docs:`, `test:`, `build:`, `ci:`, `refactor:`, `perf:`, `revert:` | patch version, listed in the changelog |
 
 ### What happens next
 
