@@ -217,7 +217,7 @@ func (ds *Zabbix) requestUncached(ctx context.Context, apiReq *ZabbixAPIRequest)
 
 // GetItemsWithLastValue fetches items of the given type ("num" or "text") with their lastvalue populated,
 // on the hosts matching the group/host filters and the optional host tag filters.
-func (z *Zabbix) GetItemsWithLastValue(ctx context.Context, groupFilter, hostFilter, appFilter, itemTagFilter, itemFilter, itemType string, hostTagFilters []HostTagFilter, evalType string) ([]*Item, error) {
+func (z *Zabbix) GetItemsWithLastValue(ctx context.Context, groupFilter, hostFilter, appFilter string, itemTags []ItemTagFilter, itemFilter, itemType string, hostTagFilters []HostTagFilter, evalType string) ([]*Item, error) {
 	var allItems []*Item
 	hosts, err := z.GetHosts(ctx, groupFilter, hostFilter, hostTagFilters, evalType)
 	if err != nil {
@@ -232,20 +232,16 @@ func (z *Zabbix) GetItemsWithLastValue(ctx context.Context, groupFilter, hostFil
 		hostids = append(hostids, host.ID)
 	}
 
-	if isRegex(itemTagFilter) {
-		tags, err := z.GetItemTags(ctx, groupFilter, hostFilter, itemTagFilter, hostTagFilters, evalType)
-		if err != nil {
-			return nil, err
-		}
-		var tagStrs []string
-		for _, t := range tags {
-			tagStrs = append(tagStrs, itemTagToString(t))
-		}
-		itemTagFilter = strings.Join(tagStrs, ",")
+	itemTags, itemTagsEvalType, err := z.expandItemTagRegexes(ctx, groupFilter, hostFilter, itemTags, "2", hostTagFilters, evalType)
+	if err != nil {
+		return nil, err
+	}
+	if itemTags != nil && len(itemTags) == 0 {
+		return []*Item{}, nil
 	}
 
 	// Request with lastvalue
-	allItems, err = z.GetAllItems(ctx, hostids, nil, itemType, false, itemTagFilter, true)
+	allItems, err = z.GetAllItems(ctx, hostids, nil, itemType, false, itemTags, itemTagsEvalType, true)
 	if err != nil {
 		return nil, err
 	}

@@ -1,5 +1,6 @@
 import { ZabbixAPIConnector } from './zabbixAPIConnector';
-import { HostTagOperatorValue } from '../../../components/QueryEditor/types';
+import { HostTagOperatorValue, TagOperatorValue } from '../../../components/QueryEditor/types';
+import { parseLegacyItemTags } from '../../../utils';
 import { ZabbixTagEvalType } from 'datasource/types/query';
 
 describe('Zabbix API connector', () => {
@@ -148,10 +149,54 @@ describe('Zabbix API connector', () => {
     it('should skip tags when selectTags is false but still filter by tag', async () => {
       const zabbixAPIConnector = createConnector();
 
-      await zabbixAPIConnector.getItems(['1'], undefined, undefined, 'component: cpu', { selectTags: false });
+      await zabbixAPIConnector.getItems(['1'], undefined, undefined, parseLegacyItemTags('component: cpu'), {
+        selectTags: false,
+      });
       const params = (zabbixAPIConnector.request as jest.Mock).mock.calls[0][1];
       expect(params.selectTags).toBeUndefined();
       expect(params.tags).toEqual([{ tag: 'component', value: 'cpu', operator: '1' }]);
+    });
+
+    it.each([
+      [undefined, 2],
+      [ZabbixTagEvalType.Or, 2],
+      [ZabbixTagEvalType.AndOr, 0],
+    ])('should send evaltype for item tags with itemTagsEvalType=%s', async (itemTagsEvalType, expected) => {
+      const zabbixAPIConnector = createConnector();
+
+      await zabbixAPIConnector.getItems(['1'], undefined, undefined, parseLegacyItemTags('component: cpu, env: prod'), {
+        itemTagsEvalType,
+      });
+      const params = (zabbixAPIConnector.request as jest.Mock).mock.calls[0][1];
+      expect(params.evaltype).toBe(expected);
+    });
+
+    it('should send item tag operators and drop the value of Exists / Does not exist', async () => {
+      const zabbixAPIConnector = createConnector();
+
+      await zabbixAPIConnector.getItems(['1'], undefined, undefined, [
+        { tag: 'env', value: 'pro', operator: TagOperatorValue.Contains },
+        { tag: 'team', value: 'stale', operator: TagOperatorValue.Exists },
+        { tag: 'legacy', value: '', operator: TagOperatorValue.DoesNotExist },
+        { tag: '', value: 'x', operator: TagOperatorValue.Equals },
+      ]);
+      const params = (zabbixAPIConnector.request as jest.Mock).mock.calls[0][1];
+      expect(params.tags).toEqual([
+        { tag: 'env', value: 'pro', operator: '0' },
+        { tag: 'team', operator: '4' },
+        { tag: 'legacy', operator: '5' },
+      ]);
+    });
+
+    it('should not filter by tag when no row has a tag name', async () => {
+      const zabbixAPIConnector = createConnector();
+
+      await zabbixAPIConnector.getItems(['1'], undefined, undefined, [
+        { tag: '', value: '', operator: TagOperatorValue.Equals },
+      ]);
+      const params = (zabbixAPIConnector.request as jest.Mock).mock.calls[0][1];
+      expect(params.tags).toBeUndefined();
+      expect(params.evaltype).toBeUndefined();
     });
   });
 

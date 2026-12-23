@@ -16,7 +16,7 @@ import {
 } from '@grafana/data';
 import * as metricFunctions from './metricFunctions';
 import dataProcessor from './dataProcessor';
-import { MetricFunc, ProblemTagFilter, ZabbixMetricsQuery } from './types/query';
+import { ItemTagFilter, MetricFunc, ProblemTagFilter, ZabbixMetricsQuery } from './types/query';
 import { TagOperatorValue } from './components/QueryEditor/types';
 import { TemplateSrv } from '@grafana/runtime';
 
@@ -725,6 +725,39 @@ export function problemTagsToQueryParam(problemTags: ProblemTagFilter[]): any[] 
 
 function trimRegexAnchors(str: string): string {
   return str.replace('/^', '').replace('$/', '');
+}
+
+/**
+ * Converts the legacy free-text item tag filter ("tag: value, tag2") into item tag builder rows.
+ * The legacy filter matched with Equals; a regex stays a single row and is expanded at query time.
+ */
+export function parseLegacyItemTags(filter: string): ItemTagFilter[] {
+  const trimmed = (filter ?? '').trim();
+  if (!trimmed) {
+    return [];
+  }
+  if (isRegex(trimmed)) {
+    return [{ tag: trimmed, value: '', operator: TagOperatorValue.Equals }];
+  }
+  return trimmed
+    .split(',')
+    .map(parseItemTag)
+    .filter((t) => t.tag)
+    .map((t) => ({ tag: t.tag, value: t.value, operator: TagOperatorValue.Equals }));
+}
+
+/**
+ * Builds the `tags` parameter of item.get from item tag rows: skips rows without a tag name and
+ * omits the value for Exists/Does not exist, which ignore it.
+ */
+export function itemTagsToQueryParam(itemTags: ItemTagFilter[]): any[] {
+  return itemTags
+    .filter((f) => f.tag)
+    .map((f) =>
+      f.operator === TagOperatorValue.Exists || f.operator === TagOperatorValue.DoesNotExist
+        ? { tag: f.tag, operator: f.operator }
+        : { tag: f.tag, value: f.value ?? '', operator: f.operator }
+    );
 }
 
 // Parses string representation of tag into the object

@@ -86,7 +86,8 @@ func (ds *Zabbix) GetItems(
 	ctx context.Context,
 	groupFilter string,
 	hostFilter string,
-	itemTagFilter string,
+	itemTags []ItemTagFilter,
+	itemTagsEvalType string,
 	itemFilter string,
 	itemType string,
 	showDisabled bool,
@@ -107,31 +108,48 @@ func (ds *Zabbix) GetItems(
 		hostids = append(hostids, host.ID)
 	}
 
-	if isRegex(itemTagFilter) {
-		ds.logger.Debug("Processing regex item tag filter", "filterPattern", itemTagFilter, "hostCount", len(hostids))
-		tags, err := ds.GetItemTags(ctx, groupFilter, hostFilter, itemTagFilter, hostTagFilters, evalType)
-		if err != nil {
-			return nil, err
-		}
-		ds.logger.Debug("GetItemTags completed", "matchedTagCount", len(tags), "filterPattern", itemTagFilter)
-		// If regex filter doesn't match any tags, return empty items list
-		// to prevent silently removing the filter and returning all items
-		if len(tags) == 0 {
-			return []*Item{}, nil
-		}
-		var tagStrs []string
-		for _, t := range tags {
-			tagStrs = append(tagStrs, itemTagToString(t))
-		}
-		itemTagFilter = strings.Join(tagStrs, ",")
+	itemTags, itemTagsEvalType, err = ds.expandItemTagRegexes(ctx, groupFilter, hostFilter, itemTags, itemTagsEvalType, hostTagFilters, evalType)
+	if err != nil {
+		return nil, err
 	}
-	ds.logger.Debug("Fetching items with filters", "hostCount", len(hostids), "itemType", itemType, "showDisabled", showDisabled, "hasItemTagFilter", len(itemTagFilter) > 0)
-	allItems, err = ds.GetAllItems(ctx, hostids, nil, itemType, showDisabled, itemTagFilter, false)
+	if itemTags != nil && len(itemTags) == 0 {
+		// Only regex rows were set and none matched: return nothing rather than every item
+		return []*Item{}, nil
+	}
+	ds.logger.Debug("Fetching items with filters", "hostCount", len(hostids), "itemType", itemType, "showDisabled", showDisabled, "itemTagFilterCount", len(itemTags))
+	allItems, err = ds.GetAllItems(ctx, hostids, nil, itemType, showDisabled, itemTags, itemTagsEvalType, false)
 	if err != nil {
 		return nil, err
 	}
 
 	return filterItemsByQuery(ctx, allItems, itemFilter)
+}
+
+// expandItemTagRegexes replaces each regex row with Equals rows for the matching "tag: value" item tags
+// of the selected hosts. A regex expands to several tag names, and AND/OR would require all of them,
+// so OR is forced while a regex row is present. Returns a non-nil empty slice when rows were set but
+// none is left, and nil when no rows were set.
+func (ds *Zabbix) expandItemTagRegexes(ctx context.Context, groupFilter, hostFilter string, itemTags []ItemTagFilter, itemTagsEvalType string, hostTagFilters []HostTagFilter, evalType string) ([]ItemTagFilter, string, error) {
+	if len(itemTags) == 0 {
+		return nil, itemTagsEvalType, nil
+	}
+	expanded := make([]ItemTagFilter, 0, len(itemTags))
+	for _, row := range itemTags {
+		if !isRegex(row.Tag) {
+			expanded = append(expanded, row)
+			continue
+		}
+		tags, err := ds.GetItemTags(ctx, groupFilter, hostFilter, row.Tag, hostTagFilters, evalType)
+		if err != nil {
+			return nil, "", err
+		}
+		ds.logger.Debug("Expanded regex item tag filter", "filterPattern", row.Tag, "matchedTagCount", len(tags))
+		for _, t := range tags {
+			expanded = append(expanded, ItemTagFilter{Tag: t.Tag, Value: t.Value, Operator: TagOperatorEquals})
+		}
+		itemTagsEvalType = "2"
+	}
+	return expanded, itemTagsEvalType, nil
 }
 
 func (ds *Zabbix) GetItemsBefore54(
@@ -169,9 +187,9 @@ func (ds *Zabbix) GetItemsBefore54(
 
 	var allItems []*Item
 	if len(appids) > 0 {
-		allItems, err = ds.GetAllItems(ctx, nil, appids, itemType, showDisabled, "", false)
+		allItems, err = ds.GetAllItems(ctx, nil, appids, itemType, showDisabled, nil, "", false)
 	} else if appFilter == "" && len(hostids) > 0 {
-		allItems, err = ds.GetAllItems(ctx, hostids, nil, itemType, showDisabled, "", false)
+		allItems, err = ds.GetAllItems(ctx, hostids, nil, itemType, showDisabled, nil, "", false)
 	}
 	if err != nil {
 		return nil, err
@@ -275,7 +293,7 @@ func (ds *Zabbix) GetItemTags(ctx context.Context, groupFilter string, hostFilte
 	itemType := "num"
 	showDisabled := false
 
-	allItems, err = ds.GetAllItems(ctx, hostids, nil, itemType, showDisabled, "", false)
+	allItems, err = ds.GetAllItems(ctx, hostids, nil, itemType, showDisabled, nil, "", false)
 	if err != nil {
 		return nil, err
 	}
@@ -408,7 +426,7 @@ func filterGroupsByQuery(ctx context.Context, items []Group, filter string) ([]G
 	return filteredItems, nil
 }
 
-func (ds *Zabbix) GetAllItems(ctx context.Context, hostids []string, appids []string, itemtype string, showDisabled bool, itemTagFilter string, withLastValue bool) ([]*Item, error) {
+func (ds *Zabbix) GetAllItems(ctx context.Context, hostids []string, appids []string, itemtype string, showDisabled bool, itemTags []ItemTagFilter, itemTagsEvalType string, withLastValue bool) ([]*Item, error) {
 	output := []string{"itemid", "name", "key_", "value_type", "hostid", "status", "state", "units", "valuemapid", "delay"}
 
 	// Add lastvalue if requested
@@ -436,27 +454,38 @@ func (ds *Zabbix) GetAllItems(ctx context.Context, hostids []string, appids []st
 
 	if ds.version >= 54 {
 		params["selectTags"] = "extend"
-		if len(itemTagFilter) > 0 {
-			allTags := strings.Split(itemTagFilter, ",")
-			tagsParams := make([]map[string]string, 0)
-			for _, tagStr := range allTags {
-				tag := parseItemTag(tagStr)
-				tagParam := map[string]string{
-					"tag":      tag.Tag,
-					"value":    tag.Value,
-					"operator": "1",
-				}
-				tagsParams = append(tagsParams, tagParam)
+		tagsParams := make([]map[string]interface{}, 0, len(itemTags))
+		for _, f := range itemTags {
+			if f.Tag == "" {
+				continue
 			}
+			tagParam := map[string]interface{}{"tag": f.Tag, "operator": f.Operator.Int()}
+			// Exists and Does not exist ignore the value
+			if f.Operator != "4" && f.Operator != "5" {
+				tagParam["value"] = f.Value
+			}
+			tagsParams = append(tagsParams, tagParam)
+		}
+		if len(tagsParams) > 0 {
 			// tags order should be handled for higher cache hit ratio
-			sort.Slice(tagsParams, func(i, j int) bool {
-				if tagsParams[i]["tag"] != tagsParams[j]["tag"] {
-					return tagsParams[i]["tag"] < tagsParams[j]["tag"]
+			sort.SliceStable(tagsParams, func(i, j int) bool {
+				a, b := tagsParams[i], tagsParams[j]
+				if a["tag"] != b["tag"] {
+					return a["tag"].(string) < b["tag"].(string)
 				}
-				return tagsParams[i]["value"] < tagsParams[j]["value"]
+				av, _ := a["value"].(string)
+				bv, _ := b["value"].(string)
+				if av != bv {
+					return av < bv
+				}
+				return a["operator"].(int) < b["operator"].(int)
 			})
 			params["tags"] = tagsParams
+			// OR by default; AND/OR requires every distinct tag name to match
 			params["evaltype"] = 2
+			if itemTagsEvalType == "0" {
+				params["evaltype"] = 0
+			}
 		}
 	}
 

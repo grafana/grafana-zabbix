@@ -7,10 +7,10 @@ import { QueryEditorRow } from './QueryEditorRow';
 import { MetricPicker } from '../../../components';
 import { buildHostTagOptions, getVariableOptions } from './utils';
 import { ZabbixDatasource } from '../../datasource';
-import { HostTagFilter, ZabbixMetricsQuery, ZabbixTagEvalType } from '../../types/query';
+import { HostTagFilter, ItemTagFilter, ZabbixMetricsQuery, ZabbixTagEvalType } from '../../types/query';
 import { ZBXItem, ZBXItemTag } from '../../types';
-import { itemTagToString } from '../../utils';
 import { HostTagQueryEditor } from './HostTagQueryEditor';
+import { ItemTagFilterEditor } from './ItemTagFilterEditor';
 import { useInterpolatedQuery } from '../../hooks/useInterpolatedQuery';
 
 export interface Props {
@@ -102,7 +102,8 @@ export const MetricsQueryEditor = ({ query, datasource, onChange, onItemCountCha
     const tags: ZBXItemTag[] = flatten(items.map((item: ZBXItem) => item.tags || []));
     // const tags: ZBXItemTag[] = await datasource.zabbix.getItemTags(groupFilter, hostFilter, null);
 
-    const tagList = uniqBy(tags, (t) => t.tag + t.value || '').map((t) => itemTagToString(t));
+    // The builder picks tag names; a value is typed in its own field
+    const tagList = uniqBy(tags, (t) => t.tag).map((t) => t.tag);
     let options: Array<ComboboxOption<string>> = tagList?.map((tag) => ({
       value: tag,
       label: tag,
@@ -112,17 +113,24 @@ export const MetricsQueryEditor = ({ query, datasource, onChange, onItemCountCha
     return options;
   };
 
-  const [{ loading: tagsLoading, value: tagOptions }, fetchTags] = useAsyncFn(async () => {
+  const [{ value: tagOptions }, fetchTags] = useAsyncFn(async () => {
     const options = await loadTagOptions(interpolatedQuery.group.filter, interpolatedQuery.host.filter);
     return options;
   }, [interpolatedQuery.group.filter, interpolatedQuery.host.filter]);
 
-  const loadItemOptions = async (group: string, host: string, app: string, itemTag: string, itemFilter: string) => {
+  const loadItemOptions = async (
+    group: string,
+    host: string,
+    app: string,
+    itemTags: ItemTagFilter[] | undefined,
+    itemFilter: string
+  ) => {
     const options = {
       itemtype: 'num',
       showDisabledItems: query.options.showDisabledItems,
+      itemTagsEvalType: query.itemTagsEvalType,
     };
-    const items = await datasource.zabbix.getAllItems(group, host, app, itemTag, options);
+    const items = await datasource.zabbix.getAllItems(group, host, app, itemTags, options);
 
     // Count items that match the current item filter for the warning
     let matchingItemCount = items?.length || 0;
@@ -155,7 +163,7 @@ export const MetricsQueryEditor = ({ query, datasource, onChange, onItemCountCha
       interpolatedQuery.group.filter,
       interpolatedQuery.host.filter,
       interpolatedQuery.application.filter,
-      interpolatedQuery.itemTag.filter,
+      interpolatedQuery.itemTags,
       interpolatedQuery.item.filter
     );
     return options;
@@ -163,8 +171,9 @@ export const MetricsQueryEditor = ({ query, datasource, onChange, onItemCountCha
     interpolatedQuery.group.filter,
     interpolatedQuery.host.filter,
     interpolatedQuery.application.filter,
-    interpolatedQuery.itemTag.filter,
+    interpolatedQuery.itemTags,
     interpolatedQuery.item.filter,
+    query.itemTagsEvalType,
   ]);
 
   // Update suggestions on every metric change
@@ -173,7 +182,7 @@ export const MetricsQueryEditor = ({ query, datasource, onChange, onItemCountCha
   const evalType = interpolatedQuery.evaltype;
   const hostFilter = interpolatedQuery.host?.filter;
   const appFilter = interpolatedQuery.application?.filter;
-  const tagFilter = interpolatedQuery.itemTag?.filter;
+  const tagFilter = interpolatedQuery.itemTags;
   const itemFilter = interpolatedQuery.item?.filter;
 
   useEffect(() => {
@@ -198,7 +207,7 @@ export const MetricsQueryEditor = ({ query, datasource, onChange, onItemCountCha
 
   useEffect(() => {
     fetchItems();
-  }, [groupFilter, hostFilter, appFilter, tagFilter, itemFilter]);
+  }, [groupFilter, hostFilter, appFilter, tagFilter, itemFilter, query.itemTagsEvalType]);
 
   const onFilterChange = (prop: string) => {
     return (value: string) => {
@@ -277,16 +286,8 @@ export const MetricsQueryEditor = ({ query, datasource, onChange, onItemCountCha
           </InlineField>
         )}
         {!supportsApplications && (
-          <InlineField label="Item tag" labelWidth={12}>
-            <MetricPicker
-              width={24}
-              value={query.itemTag.filter}
-              options={tagOptions}
-              isLoading={tagsLoading}
-              onChange={onFilterChange('itemTag')}
-              createCustomValue={true}
-              placeholder="Item tag name"
-            />
+          <InlineField label="Item tags" labelWidth={12}>
+            <ItemTagFilterEditor query={query} datasource={datasource} tagOptions={tagOptions} onChange={onChange} />
           </InlineField>
         )}
         <InlineField label="Item" labelWidth={12}>
