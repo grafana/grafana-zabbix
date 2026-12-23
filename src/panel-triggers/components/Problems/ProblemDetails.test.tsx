@@ -181,8 +181,25 @@ describe('ProblemDetails', () => {
     await userEvent.click(screen.getByLabelText('Cause event'));
 
     // Only the other cause problem is offered: not the problem itself, not symptoms
-    expect(await screen.findByText('host-b: Other cause')).toBeInTheDocument();
-    expect(screen.queryByText('host-c: A symptom')).not.toBeInTheDocument();
+    expect(await screen.findByText('host-b: Other cause (event 20)')).toBeInTheDocument();
+    expect(screen.queryByText('host-c: A symptom (event 30)')).not.toBeInTheDocument();
+  });
+
+  it('does not offer cause problems from another data source in the panel', async () => {
+    const problem = createProblem({ datasource: 'zabbix' });
+    const panelProblems = [
+      problem,
+      createProblem({ eventid: '20', name: 'Same server cause', host: 'host-b', datasource: 'zabbix' }),
+      createProblem({ eventid: '30', name: 'Other server cause', host: 'host-c', datasource: 'zabbix-other' }),
+    ];
+    await renderDetails(problem, panelProblems);
+    await openAckModal();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Rank as symptom' }));
+    await userEvent.click(screen.getByLabelText('Cause event'));
+
+    expect(await screen.findByText('host-b: Same server cause (event 20)')).toBeInTheDocument();
+    expect(screen.queryByText('host-c: Other server cause (event 30)')).not.toBeInTheDocument();
   });
 
   it('submits the selected actions to onProblemAck', async () => {

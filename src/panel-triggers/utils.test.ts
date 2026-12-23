@@ -36,7 +36,49 @@ describe('getCauseEventOptions', () => {
       createProblem({ eventid: '30', name: 'A symptom', cause_eventid: '20' }),
     ];
 
-    expect(getCauseEventOptions(panelProblems, problem)).toEqual([{ value: '20', label: 'host-b: Other cause' }]);
+    expect(getCauseEventOptions(panelProblems, problem)).toEqual([
+      { value: '20', label: 'host-b: Other cause (event 20)' },
+    ]);
+  });
+
+  it('offers only problems from the same data source', () => {
+    const zabbixA = { type: 'alexanderzobnin-zabbix-datasource', uid: 'zabbix-a' };
+    const zabbixB = { type: 'alexanderzobnin-zabbix-datasource', uid: 'zabbix-b' };
+    const problem = createProblem({ eventid: '10', datasource: zabbixA });
+    const panelProblems = [
+      problem,
+      createProblem({ eventid: '20', name: 'Cause on A', datasource: { ...zabbixA } }),
+      createProblem({ eventid: '30', name: 'Cause on B', datasource: zabbixB }),
+      // Same event ID as the problem itself, but on the other server
+      createProblem({ eventid: '10', name: 'Other server, same ID', datasource: zabbixB }),
+    ];
+
+    expect(getCauseEventOptions(panelProblems, problem).map((o) => o.value)).toEqual(['20']);
+  });
+
+  it('offers only problems from the same data source when data sources are names', () => {
+    const problem = createProblem({ eventid: '10', datasource: 'Zabbix A' });
+    const panelProblems = [
+      problem,
+      createProblem({ eventid: '20', datasource: 'Zabbix A' }),
+      createProblem({ eventid: '30', datasource: 'Zabbix B' }),
+    ];
+
+    expect(getCauseEventOptions(panelProblems, problem).map((o) => o.value)).toEqual(['20']);
+  });
+
+  it('labels events of the same trigger apart by event ID', () => {
+    const problem = createProblem({ eventid: '10' });
+    const panelProblems = [
+      problem,
+      createProblem({ eventid: '20', name: 'Disk full', host: 'host-b' }),
+      createProblem({ eventid: '21', name: 'Disk full', host: 'host-b' }),
+    ];
+
+    expect(getCauseEventOptions(panelProblems, problem).map((o) => o.label)).toEqual([
+      'host-b: Disk full (event 20)',
+      'host-b: Disk full (event 21)',
+    ]);
   });
 
   it('returns an empty list when panel problems are not provided', () => {

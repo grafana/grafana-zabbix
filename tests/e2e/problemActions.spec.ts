@@ -28,8 +28,8 @@ const DASHBOARD_SUPPRESSED_VISIBLE_FILE = 'problems-suppressed.json';
 
 const CAUSE_PROBLEM = { eventid: '9000001', name: 'E2E problem 0 on e2e-fixture-host' };
 const SYMPTOM_PROBLEM = { eventid: '9000002', name: 'E2E problem 1 on e2e-fixture-host' };
-const CAUSE_OPTION_LABEL = `e2e-fixture-host: ${CAUSE_PROBLEM.name}`;
-const SYMPTOM_OPTION_LABEL = `e2e-fixture-host: ${SYMPTOM_PROBLEM.name}`;
+const CAUSE_OPTION_LABEL = `e2e-fixture-host: ${CAUSE_PROBLEM.name} (event ${CAUSE_PROBLEM.eventid})`;
+const SYMPTOM_OPTION_LABEL = `e2e-fixture-host: ${SYMPTOM_PROBLEM.name} (event ${SYMPTOM_PROBLEM.eventid})`;
 
 const isZabbixApi = (url: string) => url.includes('/resources/zabbix-api');
 const isAcknowledge = (postData: string | null | undefined) => !!postData && postData.includes('"event.acknowledge"');
@@ -37,6 +37,9 @@ const isAcknowledge = (postData: string | null | undefined) => !!postData && pos
 const modal = (page: Page) => page.getByRole('dialog');
 
 const expandProblem = async (page: Page, problemName: string) => {
+  // Other fixtures and Zabbix's own live problems push the backdated 9000002 off
+  // the default 10-row first page, so show more rows before looking for it.
+  await page.locator('select[name="pagination-v8-select"]').selectOption({ label: '100 rows' });
   const row = page.getByRole('row').filter({ hasText: problemName }).first();
   await row.locator('td.custom-expander button').click();
   await expect(page.getByRole('button', { name: 'Acknowledge problem' })).toBeVisible();

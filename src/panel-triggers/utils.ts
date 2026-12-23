@@ -51,18 +51,26 @@ export function isSymptomEvent(problem: ProblemDTO): boolean {
 
 /**
  * Problems from the panel which can be selected as the cause event when ranking
- * a problem as symptom: any other problem which is itself a cause.
+ * a problem as symptom: any other problem from the same data source which is
+ * itself a cause. Event IDs only exist on their own Zabbix server, so a problem
+ * from another data source in the panel must not be offered.
  */
 export function getCauseEventOptions(
   panelProblems: ProblemDTO[] | undefined,
   problem: ProblemDTO
 ): Array<SelectableValue<string>> {
   return (panelProblems || [])
-    .filter((p) => p.eventid && p.eventid !== problem.eventid && !isSymptomEvent(p))
-    .map((p) => ({
-      value: p.eventid,
-      label: p.host ? `${p.host}: ${p.name || p.description}` : p.name || p.description,
-    }));
+    .filter(
+      (p) =>
+        p.eventid &&
+        _.isEqual(p.datasource, problem.datasource) &&
+        p.eventid !== problem.eventid &&
+        !isSymptomEvent(p)
+    )
+    .map((p) => {
+      const name = p.host ? `${p.host}: ${p.name || p.description}` : p.name || p.description;
+      return { value: p.eventid, label: `${name} (event ${p.eventid})` };
+    });
 }
 
 /** Compute AckModal action visibility from the problem state and the server's action capabilities. */

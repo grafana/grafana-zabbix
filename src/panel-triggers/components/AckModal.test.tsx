@@ -106,6 +106,13 @@ describe('AckModal', () => {
       fireEvent.click(screen.getByRole('checkbox', { name: 'Rank as symptom' }));
       expect(screen.getByLabelText('Cause event')).toBeInTheDocument();
     });
+
+    it('explains an empty cause event dropdown', async () => {
+      renderModal({ canRankAsSymptom: true, causeEvents: [] });
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Rank as symptom' }));
+      await userEvent.click(screen.getByLabelText('Cause event'));
+      expect(await screen.findByText('No other cause problems in this panel')).toBeInTheDocument();
+    });
   });
 
   describe('validation', () => {

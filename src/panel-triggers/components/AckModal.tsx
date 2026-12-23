@@ -462,6 +462,7 @@ export class AckModalUnthemed extends PureComponent<Props, State> {
           <Select
             aria-label="Cause event"
             placeholder="Select cause event"
+            noOptionsMessage="No other cause problems in this panel"
             options={causeEvents || []}
             value={(causeEvents || []).find((option) => option.value === this.state.causeEventid) || null}
             onChange={this.onCauseEventChange}
