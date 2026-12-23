@@ -1,11 +1,14 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { of, throwError } from 'rxjs';
 import { ConfigEditor, Props } from './ConfigEditor';
 
+const mockBackendFetch = jest.fn();
 jest.mock('@grafana/runtime', () => ({
   ...jest.requireActual('@grafana/runtime'),
   config: {},
+  getBackendSrv: () => ({ fetch: mockBackendFetch }),
 }));
 
 const mockGetDataSourceInstanceList = jest.fn();
@@ -111,25 +114,20 @@ describe('ConfigEditor', () => {
   });
 
   describe('per-user authentication', () => {
-    const originalFetch = window.fetch;
-    afterEach(() => {
-      window.fetch = originalFetch;
+    beforeEach(() => {
+      mockBackendFetch.mockReset();
     });
 
-    it('hides the per-user auth fields when the feature is disabled', () => {
-      window.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [] } as Response);
+    it('hides the per-user auth fields and does not list users when the feature is disabled', () => {
       render(<ConfigEditor options={getDefaultOptions()} onOptionsChange={jest.fn()} />);
 
       expect(screen.queryByText('User identity field')).not.toBeInTheDocument();
       expect(screen.queryByText('Exclude users from per-user authentication')).not.toBeInTheDocument();
+      expect(mockBackendFetch).not.toHaveBeenCalled();
     });
 
-    it('shows the identity field and exclude-users list when enabled', async () => {
-      window.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => [{ login: 'admin' }, { login: 'alice' }],
-      } as Response);
+    it('lists Grafana users through backendSrv so the Grafana sub path is respected', async () => {
+      mockBackendFetch.mockReturnValue(of({ data: [{ login: 'admin' }, { login: 'alice' }] }));
       const options = getDefaultOptions();
       options.jsonData = { ...options.jsonData, perUserAuth: true };
 
@@ -137,10 +135,14 @@ describe('ConfigEditor', () => {
 
       expect(await screen.findByText('User identity field')).toBeInTheDocument();
       expect(screen.getByText('Exclude users from per-user authentication')).toBeInTheDocument();
+      await waitFor(() =>
+        expect(mockBackendFetch).toHaveBeenCalledWith(expect.objectContaining({ url: '/api/users' }))
+      );
+      expect(screen.queryByText('Cannot list Grafana users')).not.toBeInTheDocument();
     });
 
     it('shows a warning when the user lacks permission to list Grafana users', async () => {
-      window.fetch = jest.fn().mockResolvedValue({ ok: false, status: 403, json: async () => ({}) } as Response);
+      mockBackendFetch.mockReturnValue(throwError(() => ({ status: 403, data: {} })));
       const options = getDefaultOptions();
       options.jsonData = { ...options.jsonData, perUserAuth: true };
 
@@ -148,6 +150,16 @@ describe('ConfigEditor', () => {
 
       expect(await screen.findByText('Cannot list Grafana users')).toBeInTheDocument();
       expect(screen.getByText(/Grafana Admin permissions/)).toBeInTheDocument();
+    });
+
+    it('falls back to the default user when listing Grafana users fails', async () => {
+      mockBackendFetch.mockReturnValue(throwError(() => ({ status: 401, data: {} })));
+      const options = getDefaultOptions();
+      options.jsonData = { ...options.jsonData, perUserAuth: true };
+
+      render(<ConfigEditor options={options} onOptionsChange={jest.fn()} />);
+
+      expect(await screen.findByText(/Failed to fetch Grafana users/)).toBeInTheDocument();
     });
   });
 
