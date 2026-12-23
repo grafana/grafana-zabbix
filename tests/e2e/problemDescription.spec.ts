@@ -12,7 +12,7 @@ import type { Page } from '@playwright/test';
  * tests/fixtures/seed_problem_descriptions.sql.
  */
 
-const DESCRIPTION_NAME = 'Open the full problem description';
+const DESCRIPTION_NAME = /^Description:/;
 const END_MARKER = 'E2E description end marker';
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });

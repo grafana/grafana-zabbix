@@ -194,10 +194,17 @@ export const ProblemDetails = ({
                 {({ showModal, hideModal }) => {
                   const openDescription = () =>
                     showModal(ProblemDescriptionModal, { problem, allowDangerousHTML, onDismiss: hideModal });
+                  // HTML descriptions can contain links, which must keep their own behaviour.
+                  const isLink = (e: React.SyntheticEvent) => Boolean((e.target as HTMLElement).closest('a'));
+                  const onClick = (e: React.MouseEvent) => {
+                    if (!isLink(e)) {
+                      openDescription();
+                    }
+                  };
                   // Tooltip overrides its child's onKeyDown, so Enter/Space are handled on this
                   // wrapper, which receives the event bubbling up from the focused description.
                   const onKeyDown = (e: React.KeyboardEvent) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
+                    if ((e.key === 'Enter' || e.key === ' ') && !isLink(e)) {
                       e.preventDefault();
                       openDescription();
                     }
@@ -209,8 +216,7 @@ export const ProblemDetails = ({
                           className={cx(styles.problemDescription, descriptionClipped && styles.descriptionClipped)}
                           role="button"
                           tabIndex={0}
-                          aria-label="Open the full problem description"
-                          onClick={openDescription}
+                          onClick={onClick}
                         >
                           <span className="description-label">Description:&nbsp;</span>
                           {problemDescriptionEl}

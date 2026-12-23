@@ -44,7 +44,7 @@ describe('ProblemDetails', () => {
     ...overrides,
   });
 
-  const renderDetails = async (problem: ProblemDTO) => {
+  const renderDetails = async (problem: ProblemDTO, allowDangerousHTML = false) => {
     const result = render(
       <ProblemDetails
         original={problem}
@@ -52,6 +52,7 @@ describe('ProblemDetails', () => {
         timeRange={getDefaultTimeRange()}
         panelId={1}
         datasourceName="zabbix-ds"
+        allowDangerousHTML={allowDangerousHTML}
         getProblemEvents={mockGetProblemEvents}
         getProblemAlerts={mockGetProblemAlerts}
         getScripts={mockGetScripts}
@@ -170,7 +171,7 @@ describe('ProblemDetails', () => {
         comments: description,
         hosts: [{ hostid: '1', name: 'test-host-1' } as any],
       });
-    const descriptionTrigger = () => screen.getByRole('button', { name: 'Open the full problem description' });
+    const descriptionTrigger = () => screen.getByRole('button', { name: /^Description:/ });
 
     let writeText: jest.Mock;
 
@@ -213,6 +214,41 @@ describe('ProblemDetails', () => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
+    it('exposes the description text to assistive technology', async () => {
+      await renderDetails(descriptionProblem());
+
+      expect(descriptionTrigger()).toHaveAccessibleName(/Line two with more details\.$/);
+    });
+
+    describe('with HTML allowed', () => {
+      const htmlProblem = () => createProblem({ comments: 'See the <a href="#runbook"><b>runbook</b></a> first.' });
+
+      it('leaves a click on a link to the browser', async () => {
+        await renderDetails(htmlProblem(), true);
+
+        // fireEvent returns false when the default action was prevented
+        expect(fireEvent.click(screen.getByText('runbook'))).toBe(true);
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+
+      it('leaves Enter on a focused link to the browser', async () => {
+        await renderDetails(htmlProblem(), true);
+
+        expect(fireEvent.keyDown(screen.getByRole('link', { name: 'runbook' }), { key: 'Enter' })).toBe(true);
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+
+      it('opens the modal when the text around the link is clicked', async () => {
+        await renderDetails(htmlProblem(), true);
+
+        await act(async () => {
+          fireEvent.click(screen.getByText(/^See the/));
+        });
+
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+      });
+    });
+
     it('copies the description to the clipboard', async () => {
       await renderDetails(descriptionProblem());
 
@@ -242,7 +278,7 @@ describe('ProblemDetails', () => {
     it('does not render the description row when there is no description', async () => {
       await renderDetails(createProblem({ comments: '' }));
 
-      expect(screen.queryByRole('button', { name: 'Open the full problem description' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Description:/ })).not.toBeInTheDocument();
     });
   });
 });
