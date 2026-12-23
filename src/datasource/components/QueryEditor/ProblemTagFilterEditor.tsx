@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react';
+import { sortBy } from 'lodash';
 import { Button, Combobox, ComboboxOption, RadioButtonGroup, Stack, Tooltip } from '@grafana/ui';
 import { ProblemTagFilter, ZabbixTagEvalType } from 'datasource/types/query';
 import { TagOperatorLabel, TagOperatorValue } from './types';
@@ -113,7 +114,9 @@ export const ProblemTagFilterEditor = ({
                 <Combobox
                   value={filter.value ?? ''}
                   onChange={(option: ComboboxOption | null) => setTagFilterProp(index, { value: option?.value ?? '' })}
-                  options={tagValueOptions?.[filter.tag] ?? []}
+                  // Selected value first: the Combobox keeps the selected option's index highlighted while
+                  // typing filters the list, so at any other index Enter/Tab can select nothing and clear the value.
+                  options={sortBy(tagValueOptions?.[filter.tag] ?? [], (option) => option.value !== filter.value)}
                   width={19}
                   createCustomValue={true}
                   isClearable={true}
