@@ -19,9 +19,11 @@ import { HostTagOperatorValue, TagOperatorValue } from './components/QueryEditor
 import { SeverityOverride, ZabbixDSOptions } from './types/config';
 import {
   buildProblemAnnotationsFrame,
+  canDrawAnnotations,
   collectItemIdsByRefId,
   isProblemAnnotationsTarget,
   PROBLEM_ANNOTATIONS_LIMIT,
+  PROBLEM_ANNOTATIONS_WAIT_MS,
   ProblemAnnotationEvent,
   ProblemAnnotationTrigger,
   recoveryClocksFrom,
@@ -49,10 +51,11 @@ import {
   OrgRole,
   ScopedVars,
   toDataFrame,
+  LoadingState,
 } from '@grafana/data';
 import { AnnotationQueryEditor } from './components/AnnotationQueryEditor';
 import { trackRequest } from './tracking';
-import { from, map, Observable, switchMap } from 'rxjs';
+import { from, map, merge, Observable, of, share, switchMap, takeUntil, timer } from 'rxjs';
 import { getDataSourceInstanceSettings } from '@grafana/plugin-compat/datasources';
 
 export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, ZabbixDSOptions> {
@@ -173,26 +176,48 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
       }),
       map(this.convertToWide),
       switchMap((queryResponse) =>
-        from(
-          Promise.all([dbConnectionResponsePromise, frontendResponsePromise, annotationResponsePromise]).then(
-            async ([dbConnectionRes, frontendRes, annotationRes]) => {
-              const itemIdsByRefId = new Map([...backendItemIds, ...collectItemIdsByRefId(dbConnectionRes?.data)]);
-              const problemAnnotationsRes = await this.queryProblemAnnotations(
-                { ...request, targets: interpolatedTargets },
-                itemIdsByRefId
-              );
-              return this.mergeQueries(
-                queryResponse,
-                dbConnectionRes,
-                frontendRes,
-                annotationRes,
-                problemAnnotationsRes
-              );
-            }
+        from(Promise.all([dbConnectionResponsePromise, frontendResponsePromise, annotationResponsePromise])).pipe(
+          switchMap(([dbConnectionRes, frontendRes, annotationRes]) =>
+            this.addProblemAnnotations(
+              { ...request, targets: interpolatedTargets },
+              this.mergeQueries(queryResponse, dbConnectionRes, frontendRes, annotationRes),
+              new Map([...backendItemIds, ...collectItemIdsByRefId(dbConnectionRes?.data)])
+            )
           )
         )
       )
     );
+  }
+
+  /**
+   * Emits the response with its problem annotations. When they take longer than
+   * PROBLEM_ANNOTATIONS_WAIT_MS, the data is emitted first and Grafana then replaces it
+   * with the complete response. The first one is marked as streaming because dashboards
+   * don't draw the data of a loading response until the panel has loaded once.
+   */
+  addProblemAnnotations(
+    request: DataQueryRequest<ZabbixMetricsQuery>,
+    response: DataQueryResponse,
+    itemIdsByRefId: Map<string, Set<string>>
+  ): Observable<DataQueryResponse> {
+    if (!this.getProblemAnnotationTargets(request).length) {
+      return of(response);
+    }
+
+    const complete = from(this.queryProblemAnnotations(request, itemIdsByRefId)).pipe(
+      map((annotations) => ({ ...response, data: [...response.data, ...annotations.data] })),
+      share()
+    );
+    const dataFirst = timer(PROBLEM_ANNOTATIONS_WAIT_MS).pipe(
+      map(() => ({ ...response, state: LoadingState.Streaming })),
+      takeUntil(complete)
+    );
+    return merge(dataFirst, complete);
+  }
+
+  getProblemAnnotationTargets(request: DataQueryRequest<ZabbixMetricsQuery>): ZabbixMetricsQuery[] {
+    const enabledByDefault = this.problemAnnotationsByDefault && canDrawAnnotations(request.panelPluginId);
+    return request.targets.filter((t) => isProblemAnnotationsTarget(t, enabledByDefault));
   }
 
   async frontendQuery(request: DataQueryRequest<ZabbixMetricsQuery>): Promise<DataQueryResponse> {
@@ -1001,7 +1026,7 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     request: DataQueryRequest<ZabbixMetricsQuery>,
     itemIdsByRefId: Map<string, Set<string>> = new Map()
   ): Promise<DataQueryResponse> {
-    const targets = request.targets.filter((t) => isProblemAnnotationsTarget(t, this.problemAnnotationsByDefault));
+    const targets = this.getProblemAnnotationTargets(request);
     if (!targets.length) {
       return { data: [] };
     }
@@ -1118,8 +1143,7 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     queryResponse: DataQueryResponse,
     dbConnectionResponse?: DataQueryResponse,
     frontendResponse?: DataQueryResponse,
-    annotationResponse?: DataQueryResponse,
-    problemAnnotationsResponse?: DataQueryResponse
+    annotationResponse?: DataQueryResponse
   ): DataQueryResponse {
     const mergedResponse: DataQueryResponse = {
       ...queryResponse,
@@ -1134,9 +1158,6 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     }
     if (annotationResponse?.data) {
       mergedResponse.data = mergedResponse.data.concat(annotationResponse.data);
-    }
-    if (problemAnnotationsResponse?.data) {
-      mergedResponse.data = mergedResponse.data.concat(problemAnnotationsResponse.data);
     }
 
     return mergedResponse;

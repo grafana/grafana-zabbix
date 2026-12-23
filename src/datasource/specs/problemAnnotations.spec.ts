@@ -1,6 +1,7 @@
-import { DataTopic } from '@grafana/data';
+import { DataTopic, FieldType } from '@grafana/data';
 import {
   buildProblemAnnotationsFrame,
+  canDrawAnnotations,
   collectItemIdsByRefId,
   isProblemAnnotationsTarget,
   recoveryClocksFrom,
@@ -42,6 +43,15 @@ describe('problemAnnotations', () => {
     ])('skips a %s', (_, target) => {
       expect(isProblemAnnotationsTarget(target as any, true)).toBe(false);
     });
+  });
+
+  it('knows which panels draw annotations', () => {
+    expect(canDrawAnnotations('timeseries')).toBe(true);
+    expect(canDrawAnnotations('state-timeline')).toBe(true);
+    expect(canDrawAnnotations('stat')).toBe(false);
+    expect(canDrawAnnotations('table')).toBe(false);
+    // Explore sends no panel plugin id
+    expect(canDrawAnnotations(undefined)).toBe(true);
   });
 
   describe('selectTriggers', () => {
@@ -180,7 +190,6 @@ describe('problemAnnotations', () => {
       });
 
       expect(frame.meta?.dataTopic).toBe(DataTopic.Annotations);
-      expect(fieldValues(frame, 'id')).toEqual(['100', '200']);
       expect(fieldValues(frame, 'time')).toEqual([1700000000000, 1700000600000]);
       // Resolved problem ends at recovery; open problem runs to the end of the range
       expect(fieldValues(frame, 'timeEnd')).toEqual([1700000300000, 1700003600000]);
@@ -189,6 +198,13 @@ describe('problemAnnotations', () => {
       expect(fieldValues(frame, 'text')).toEqual(['High CPU on web-01', 'Low memory on web-01']);
       expect(fieldValues(frame, 'tags')).toEqual([['web-01', 'scope:performance'], ['web-01']]);
       expect(fieldValues(frame, 'color')).toEqual(['rgb(255, 101, 72)', 'rgb(175, 180, 36)']);
+    });
+
+    it('sets the Grafana annotation id to 0 so the tooltip offers no Edit or Delete', () => {
+      const frame = buildProblemAnnotationsFrame({ events, triggers, recoveryClocks: {}, rangeEndMs: 1700003600000 });
+
+      expect(frame.fields.find((f) => f.name === 'id')?.type).toBe(FieldType.number);
+      expect(fieldValues(frame, 'id')).toEqual([0, 0]);
     });
 
     it('uses the data source severity overrides for names and colors', () => {

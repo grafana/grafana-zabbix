@@ -8,6 +8,20 @@ import { ProblemAnnotationsOptions, ZabbixMetricsQuery } from './types/query';
 /** Upper bound on events (problems and recoveries) fetched per panel, newest first. */
 export const PROBLEM_ANNOTATIONS_LIMIT = 2000;
 
+/**
+ * How long the panel's data waits for its annotations before it is shown without them.
+ * Without the wait, annotations would blink on every refresh even when Zabbix answers fast.
+ */
+export const PROBLEM_ANNOTATIONS_WAIT_MS = 300;
+
+/** Core panels that draw annotations */
+const ANNOTATION_PANELS = ['timeseries', 'candlestick', 'heatmap', 'state-timeline', 'status-history'];
+
+/** Requests without a panel plugin id, such as Explore, count as able to draw annotations. */
+export function canDrawAnnotations(panelPluginId?: string): boolean {
+  return !panelPluginId || ANNOTATION_PANELS.includes(panelPluginId);
+}
+
 export interface ProblemAnnotationTrigger {
   triggerid: string;
   description: string;
@@ -153,7 +167,7 @@ export function buildProblemAnnotationsFrame(params: BuildFrameParams): DataFram
   const text: string[] = [];
   const tags: string[][] = [];
   const color: string[] = [];
-  const id: string[] = [];
+  const id: number[] = [];
 
   const seen = new Set<string>();
   for (const event of events) {
@@ -179,7 +193,7 @@ export function buildProblemAnnotationsFrame(params: BuildFrameParams): DataFram
     text.push(event.name || trigger.description);
     tags.push([...hostNames, ...(event.tags ?? []).map((t) => (t.value ? `${t.tag}:${t.value}` : t.tag))]);
     color.push(severity.color);
-    id.push(event.eventid);
+    id.push(0);
   }
 
   return createDataFrame({
@@ -193,7 +207,9 @@ export function buildProblemAnnotationsFrame(params: BuildFrameParams): DataFram
       { name: 'text', type: FieldType.string, values: text },
       { name: 'tags', type: FieldType.other, values: tags },
       { name: 'color', type: FieldType.string, values: color },
-      { name: 'id', type: FieldType.string, values: id },
+      // Grafana reads this as its own annotation id: 0 hides Edit and Delete in the tooltip,
+      // which would otherwise act on an unrelated Grafana annotation
+      { name: 'id', type: FieldType.number, values: id },
     ],
   });
 }

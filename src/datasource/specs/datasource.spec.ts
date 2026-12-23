@@ -432,7 +432,10 @@ describe('ZabbixDatasource', () => {
 
     const triggerA = { triggerid: '10', description: 'High CPU', priority: '4', items: [{ itemid: '1' }] };
     const triggerB = { triggerid: '11', description: 'Low memory', priority: '2', items: [{ itemid: '2' }] };
-    const ids = (res: any) => res.data[0].fields.find((f: any) => f.name === 'id').values;
+    // Problems are told apart by their start: 200 (CPU, acknowledged), 100 (CPU), 300 (memory)
+    const eventIds: Record<number, string> = { 1700000900000: '200', 1700000000000: '100', 1700000100000: '300' };
+    const ids = (res: any) =>
+      res.data[0].fields.find((f: any) => f.name === 'time').values.map((time: number) => eventIds[time]);
     const itemIds = (entries: Array<[string, string[]]>) => new Map(entries.map(([ref, v]) => [ref, new Set(v)]));
 
     beforeEach(() => {
@@ -584,6 +587,74 @@ describe('ZabbixDatasource', () => {
 
       expect(ctx.ds.zabbix.getItemsFromTarget).toHaveBeenCalledTimes(1);
       expect(res.data).toHaveLength(1);
+    });
+
+    it('applies the data source default only to panels that draw annotations', async () => {
+      ctx.ds.problemAnnotationsByDefault = true;
+      const run = (panelPluginId: string, target: any) =>
+        ctx.ds.queryProblemAnnotations({ ...ctx.options, panelPluginId, targets: [target] });
+
+      expect((await run('stat', metricsTarget())).data).toEqual([]);
+      expect(ctx.ds.zabbix.getItemTriggers).not.toHaveBeenCalled();
+
+      expect((await run('timeseries', metricsTarget())).data).toHaveLength(1);
+      // A query that turns them on itself keeps them, for example for a Dashboard data source panel
+      expect((await run('stat', metricsTarget({ enabled: true }))).data).toHaveLength(1);
+    });
+
+    describe('when adding them to the response', () => {
+      const series = { refId: 'A', fields: [] };
+      const annotations = { name: 'Zabbix problems', fields: [] };
+      const collect = (request: any) => {
+        const emitted: any[] = [];
+        ctx.ds
+          .addProblemAnnotations(request, { data: [series], state: 'Done' }, new Map())
+          .subscribe((response: any) => emitted.push(response));
+        return emitted;
+      };
+      const annotated = () => ({ ...ctx.options, targets: [metricsTarget({ enabled: true })] });
+
+      beforeEach(() => {
+        jest.useFakeTimers();
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      const annotationsAfter = (ms: number) => {
+        ctx.ds.queryProblemAnnotations = jest.fn(
+          () => new Promise((resolve) => setTimeout(() => resolve({ data: [annotations] }), ms))
+        );
+      };
+
+      it('emits once when no query uses annotations', () => {
+        annotationsAfter(0);
+
+        expect(collect({ ...ctx.options, targets: [metricsTarget()] })).toEqual([{ data: [series], state: 'Done' }]);
+        expect(ctx.ds.queryProblemAnnotations).not.toHaveBeenCalled();
+      });
+
+      it('emits once when the annotations arrive quickly', async () => {
+        annotationsAfter(100);
+        const emitted = collect(annotated());
+
+        await jest.advanceTimersByTimeAsync(5000);
+
+        expect(emitted).toEqual([{ data: [series, annotations], state: 'Done' }]);
+      });
+
+      it('emits the data first, as streaming, when the annotations are slow', async () => {
+        annotationsAfter(2000);
+        const emitted = collect(annotated());
+
+        await jest.advanceTimersByTimeAsync(1000);
+        expect(emitted).toEqual([{ data: [series], state: 'Streaming' }]);
+
+        await jest.advanceTimersByTimeAsync(4000);
+        expect(emitted).toHaveLength(2);
+        expect(emitted[1]).toEqual({ data: [series, annotations], state: 'Done' });
+      });
     });
 
     it('returns no annotations instead of failing the panel when the API errors', async () => {

@@ -42,7 +42,7 @@ To show the problems of a panel's own items:
 1. Expand **Problem annotations** below the functions.
 1. Turn on **Show problems**.
 
-The panel then shows every problem, inside the dashboard time range, of the triggers that use the items the query returns. This includes triggers inherited from templates and triggers created by low-level discovery: each discovered item gets the problems of its own discovered trigger. Only the items the query actually returns count, so functions such as `top()` narrow the annotations too. A query whose series are built from several items, for example with `sumSeries()`, uses every item its filters match.
+The panel then shows every problem that started inside the dashboard time range, of the triggers that use the items the query returns. This includes triggers inherited from templates and triggers created by low-level discovery: each discovered item gets the problems of its own discovered trigger. Only the items the query actually returns count, so functions such as `top()` narrow the annotations too. A query whose series are built from several items, for example with `sumSeries()`, uses every item its filters match.
 
 | Field | Description |
 |-------|-------------|
@@ -56,6 +56,10 @@ Each problem is drawn as a region from the time it started to its recovery, colo
 - **Title**: the severity name, followed by `(resolved)` when the problem has recovered. Severity names and colors follow the data source [severity overrides](https://grafana.com/docs/plugins/alexanderzobnin-zabbix-app/latest/configure/#configure-problem-severity-overrides).
 - **Text**: the problem name.
 - **Tags**: the host names and the problem's tags.
+
+{{< admonition type="note" >}}
+A problem that started before the time range isn't shown, even if it's still open. A graph without annotations doesn't always mean that there was no problem: widen the time range to include the start of longer problems.
+{{< /admonition >}}
 
 When several queries of a panel use annotations, each applies its own settings and a problem shared by several queries appears once.
 
@@ -71,7 +75,11 @@ When several queries of a panel use annotations, each applies its own settings a
 
 ### Performance
 
-Panel problem annotations add no Zabbix API calls to queries that don't use them. A panel that uses them makes at most two calls per refresh, whatever the number of its queries: one to find the triggers of the items (cached for the data source **Cache TTL**) and one for the problems and recoveries in the time range. The item IDs come from the query's own results, so the items aren't looked up again. At most 2,000 problem and recovery events are read per panel, newest first.
+Panel problem annotations add no Zabbix API calls to queries that don't use them. A panel that uses them makes at most two calls per refresh, whatever the number of its queries: one to find the triggers of the items (cached for the data source **Cache TTL**) and one for the problems and recoveries in the time range. The item IDs come from the query's own results, so the items aren't looked up again.
+
+At most 2,000 problem and recovery events are read per panel, newest first. This limit applies before **Min severity** and **Hide acknowledged**, so a trigger that changes state very often can hide older problems, including more severe ones. If problems are missing, exclude that trigger with the **Triggers** filter, which applies before the limit, or shorten the time range.
+
+If Zabbix is slow to return the problems, the panel shows its data first and adds the annotations when they arrive.
 
 Because trigger lookups are cached, a trigger created in Zabbix, for example by low-level discovery, appears in the annotations once the cache expires.
 

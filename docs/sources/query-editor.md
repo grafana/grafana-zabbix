@@ -104,7 +104,7 @@ Use Services queries to retrieve IT service SLA data from Zabbix.
 | **Property** | The SLA property to return: Status, SLI, Uptime, Downtime, or Error budget. |
 | **Interval** | The reporting interval: No interval, Auto, 1 hour, 12 hours, 24 hours, 1 week, or 1 month. |
 
-This query type shares the same **Options** and **Problem annotations** as Metrics.
+This query type shares the same **Options** as Metrics (Trends, Show disabled items, Use Zabbix value mapping, Disable data alignment).
 
 ### Item ID
 
@@ -114,7 +114,7 @@ Use Item ID queries to retrieve data for specific Zabbix items by their numeric 
 |-------|-------------|
 | **Item Ids** | A comma-separated list of Zabbix item IDs. |
 
-This query type shares the same **Options** as Metrics (Trends, Show disabled items, Use Zabbix value mapping, Disable data alignment).
+This query type shares the same **Options** as Metrics (Trends, Show disabled items, Use Zabbix value mapping, Disable data alignment). It also has the **Problem annotations** section of Metrics queries.
 
 ### Triggers
 

@@ -205,7 +205,7 @@ These settings are under **Additional settings** > **Other**.
 |---------|-------------|
 | **Disable acknowledges for read-only users** | Prevents non-editor users from acknowledging problems in Grafana. |
 | **Disable data alignment** | Disables automatic alignment of time series points to the start of their collection interval. Data alignment is required for stacked graphs to render correctly. You can also toggle this per query in the query options. |
-| **Show problem annotations on metric panels** | Turns on [panel problem annotations](https://grafana.com/docs/plugins/alexanderzobnin-zabbix-app/latest/annotations/#annotate-a-panel-with-its-items-problems) for every Metrics and Item ID query that doesn't set them itself. Each query can still turn them on or off in its **Problem annotations** section. Off by default. When on, each panel that uses this data source makes up to two extra Zabbix API calls per refresh. |
+| **Show problem annotations on metric panels** | Turns on [panel problem annotations](https://grafana.com/docs/plugins/alexanderzobnin-zabbix-app/latest/annotations/#annotate-a-panel-with-its-items-problems) for every Metrics and Item ID query that doesn't set them itself, on panels that draw annotations: time series, candlestick, heatmap, state timeline, and status history. Each query can still turn them on or off in its **Problem annotations** section. Off by default. When on, each of these panels that uses this data source makes up to two extra Zabbix API calls per refresh. |
 
 ## Configure gRPC message size limits
 
