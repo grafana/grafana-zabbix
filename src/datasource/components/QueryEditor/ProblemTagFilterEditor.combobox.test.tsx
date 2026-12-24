@@ -8,13 +8,13 @@ import { TagOperatorValue } from './types';
 // Uses the real @grafana/ui Combobox (ProblemTagFilterEditor.test.tsx mocks it): the
 // Combobox highlights by the selected option's position in the unfiltered list, so
 // typing over a selected value can select nothing.
-const tagValueOptions = {
+const buildTagValueOptions = () => ({
   service: ['$env', 'db', 'web'].map((value) => ({ value, label: value })),
-};
+});
 
 const setup = (value: string) => {
   const onChange = jest.fn();
-  const Wrapper = () => {
+  const Wrapper = ({ tagValueOptions }: { tagValueOptions: ReturnType<typeof buildTagValueOptions> }) => {
     const [tagFilters, setTagFilters] = useState<ProblemTagFilter[]>([
       { tag: 'service', value, operator: TagOperatorValue.Contains },
     ]);
@@ -33,8 +33,13 @@ const setup = (value: string) => {
       />
     );
   };
-  render(<Wrapper />);
-  return { onChange, user: userEvent.setup() };
+  const { rerender } = render(<Wrapper tagValueOptions={buildTagValueOptions()} />);
+  return {
+    onChange,
+    user: userEvent.setup(),
+    // A query result rebuilds the options, even when the values are the same
+    receiveQueryResult: () => rerender(<Wrapper tagValueOptions={buildTagValueOptions()} />),
+  };
 };
 
 describe('ProblemTagFilterEditor with the real Combobox', () => {
@@ -64,5 +69,18 @@ describe('ProblemTagFilterEditor with the real Combobox', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange.mock.calls[0][0][0].value).toBe(typed);
     expect(valueInput).toHaveValue(typed);
+  });
+
+  it('keeps the typed text when a query result arrives while typing in an empty field', async () => {
+    const { onChange, user, receiveQueryResult } = setup('');
+    const valueInput = screen.getByPlaceholderText('Tag value');
+
+    await user.click(valueInput);
+    await user.keyboard('cust');
+    receiveQueryResult();
+    await user.keyboard('om{Enter}');
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0][0][0].value).toBe('custom');
   });
 });

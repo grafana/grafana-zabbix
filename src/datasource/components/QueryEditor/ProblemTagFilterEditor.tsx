@@ -112,7 +112,8 @@ export const ProblemTagFilterEditor = ({
               />
               {filter.operator !== TagOperatorValue.Exists && filter.operator !== TagOperatorValue.DoesNotExist && (
                 <Combobox
-                  value={filter.value ?? ''}
+                  // null, not '': with '' the Combobox resets the typed text whenever a query result rebuilds the options.
+                  value={filter.value || null}
                   onChange={(option: ComboboxOption | null) => setTagFilterProp(index, { value: option?.value ?? '' })}
                   // Selected value first: the Combobox keeps the selected option's index highlighted while
                   // typing filters the list, so at any other index Enter/Tab can select nothing and clear the value.
