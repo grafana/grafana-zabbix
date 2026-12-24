@@ -42,6 +42,8 @@ To show the problems of a panel's own items:
 1. Expand **Problem annotations** below the functions.
 1. Turn on **Show problems**.
 
+{{< figure src="https://raw.githubusercontent.com/grafana/grafana-zabbix/main/docs/images/screenshot-zabbix-problem-annotations-query-options.png" alt="Metrics query for CPU utilization on db-01 with the Problem annotations section expanded: Show problems enabled, Triggers set to all triggers of these items with a count of 1 of 1 triggers, Min severity, and Hide acknowledged" width="1254" height="480" >}}
+
 The panel then shows every problem that started inside the dashboard time range, of the triggers that use the items the query returns. This includes triggers inherited from templates and triggers created by low-level discovery: each discovered item gets the problems of its own discovered trigger. Only the items the query actually returns count, so functions such as `top()` narrow the annotations too. A query whose series are built from several items, for example with `sumSeries()`, uses every item its filters match.
 
 | Field | Description |
@@ -51,7 +53,11 @@ The panel then shows every problem that started inside the dashboard time range,
 | **Min severity** | Show only problems at or above this severity. The problem's own severity counts, so a problem whose severity an operator changed in Zabbix is filtered by its new severity. |
 | **Hide acknowledged** | Exclude problems that have been acknowledged in Zabbix. |
 
-Each problem is drawn as a region from the time it started to its recovery, colored by severity. A problem that is still open, or that recovered after the end of the time range, runs to the end of the range. The annotation shows:
+Each problem is drawn as a region from the time it started to its recovery, colored by severity. A problem that is still open, or that recovered after the end of the time range, runs to the end of the range.
+
+{{< figure src="https://raw.githubusercontent.com/grafana/grafana-zabbix/main/docs/images/screenshot-zabbix-problem-annotations-panel.png" alt="Two time series panels with problem regions: CPU utilization on db-01 and load average on web-03, each with one resolved problem and one open problem that runs to the end of the time range" width="1600" height="700" >}}
+
+The annotation shows:
 
 - **Title**: the severity name, followed by `(resolved)` when the problem has recovered. Severity names and colors follow the data source [severity overrides](https://grafana.com/docs/plugins/alexanderzobnin-zabbix-app/latest/configure/#configure-problem-severity-overrides).
 - **Text**: the problem name.
