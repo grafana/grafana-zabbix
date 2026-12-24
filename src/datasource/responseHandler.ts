@@ -597,7 +597,7 @@ export function handleLogs(history: any[], items: any[], target: ZabbixMetricsQu
   const ids: string[] = [];
   const labels: object[] = [];
 
-  for (const p of entries) {
+  for (const [i, p] of entries.entries()) {
     const item = itemsById[p.itemid];
     if (!item) {
       continue;
@@ -607,8 +607,8 @@ export function handleLogs(history: any[], items: any[], target: ZabbixMetricsQu
     timestamps.push(Number(p.clock) * 1000 + Math.round(Number(p.ns) / 1000000));
     bodies.push(p.value);
     severities.push(ZBX_LOG_SEVERITY_TO_LEVEL[Number(p.severity)] || '');
-    // Log history entries have their own id; fall back to a synthetic one
-    ids.push(p.id != null ? String(p.id) : `${p.itemid}_${p.clock}_${p.ns}`);
+    // Zabbix 7.0+ returns no id for log history. Lines can share item, clock and ns, so add the row index
+    ids.push(p.id != null ? String(p.id) : `${p.itemid}_${p.clock}_${p.ns}_${i}`);
 
     const rowLabels: Record<string, string> = {
       host: host?.name,

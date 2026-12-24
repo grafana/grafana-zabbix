@@ -403,6 +403,27 @@ describe('ZabbixDatasource', () => {
       expect(getHistoryArgs[3]).toBe(500);
       expect(getHistoryArgs[4]).toBe('DESC');
     });
+
+    it.each([{}, { limit: 0 }])('should fetch the newest 1000 lines when the line limit is %j', async (options) => {
+      ctx.options.targets[0].options = options;
+      await ctx.ds.frontendQuery(ctx.options);
+
+      const getHistoryArgs = ctx.ds.zabbix.zabbixAPI.getHistory.mock.calls[0];
+      expect(getHistoryArgs[3]).toBe(1000);
+      expect(getHistoryArgs[4]).toBe('DESC');
+    });
+
+    it('should give lines with the same item, clock and ns unique ids when Zabbix returns no id', async () => {
+      const line = { clock: '1500010200', itemid: '10100', ns: '0', severity: '0', source: '', logeventid: '0' };
+      ctx.ds.zabbix.zabbixAPI.getHistory = jest.fn().mockResolvedValue([
+        { ...line, value: 'first' },
+        { ...line, value: 'second' },
+      ]);
+      const result = (await ctx.ds.frontendQuery(ctx.options)) as DataQueryResponse;
+
+      const ids = result.data[0].fields.find((f) => f.name === 'id').values;
+      expect(new Set(ids).size).toBe(2);
+    });
   });
 
   describe('When querying APM logs', () => {

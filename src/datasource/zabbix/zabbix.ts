@@ -952,10 +952,10 @@ export class Zabbix implements ZabbixConnector {
     if (!items.length) {
       return Promise.resolve([]);
     }
-    const limit = target.options?.limit;
-    // With a limit, fetch the most recent entries (DESC); handleLogs() sorts lines ascending
+    const limit = target.options?.limit || c.DEFAULT_ZABBIX_LOGS_LIMIT;
+    // Fetch the most recent entries (DESC); handleLogs() sorts lines ascending
     return this.zabbixAPI
-      .getHistory(items, timeFrom, timeTo, limit, limit ? 'DESC' : undefined)
+      .getHistory(items, timeFrom, timeTo, limit, 'DESC')
       .then((history) => [responseHandler.handleLogs(history, items, target)]);
   }
 

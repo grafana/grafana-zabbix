@@ -5,7 +5,7 @@ import { useAsyncFn } from '../../hooks/useAsyncFn';
 import { Combobox, InlineField, ComboboxOption, Input, RadioButtonGroup } from '@grafana/ui';
 import { QueryEditorRow } from './QueryEditorRow';
 import { MetricPicker } from '../../../components';
-import { getVariableOptions, processHostTags } from './utils';
+import { buildHostTagOptions, getVariableOptions } from './utils';
 import { ZabbixDatasource } from '../../datasource';
 import * as c from '../../constants';
 import {
@@ -50,12 +50,7 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
 
   const loadHostTagOptions = async (group: string) => {
     const hostsWithTags = await datasource.zabbix.getAllHosts(group, true);
-    const hostTags = processHostTags(hostsWithTags ?? []);
-    let options: Array<ComboboxOption<string>> = hostTags?.map((tag) => ({
-      value: tag.tag,
-      label: tag.tag,
-    }));
-    return options;
+    return buildHostTagOptions(hostsWithTags ?? []);
   };
 
   const loadHostOptions = async (group: string, hostTags?: HostTagFilter[], evalType?: ZabbixTagEvalType) => {
@@ -72,10 +67,11 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
     return options;
   };
 
-  const [{ loading: hostTagsLoading, value: hostTagsOptions }, fetchHostTags] = useAsyncFn(async () => {
-    const options = await loadHostTagOptions(query.group.filter);
-    return options;
+  const [{ loading: hostTagsLoading, value: hostTagsData }, fetchHostTags] = useAsyncFn(async () => {
+    return await loadHostTagOptions(query.group.filter);
   }, [query.group.filter]);
+  const hostTagsOptions = hostTagsData?.tagOptions;
+  const hostTagValueOptions = hostTagsData?.valueOptions;
 
   const [{ loading: hostsLoading, value: hostOptions }, fetchHosts] = useAsyncFn(async () => {
     const options = await loadHostOptions(
@@ -363,6 +359,8 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
             <InlineField label="Host tag" labelWidth={12}>
               <HostTagQueryEditor
                 hostTagOptions={hostTagsOptions}
+                hostTagValueOptions={hostTagValueOptions}
+                value={query.hostTags}
                 evalTypeValue={query.evaltype}
                 hostTagOptionsLoading={hostTagsLoading}
                 onHostTagFilterChange={onHostTagFilterChange}
@@ -422,7 +420,11 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
             </InlineField>
           </QueryEditorRow>
           <QueryEditorRow>
-            <InlineField label="Line filter" labelWidth={12}>
+            <InlineField
+              label="Line filter"
+              labelWidth={12}
+              tooltip="Regular expression that keeps only matching lines. It searches only the newest lines fetched, up to the Line limit option, so older matches can be missed."
+            >
               <Input
                 width={24}
                 defaultValue={query.textFilter}
