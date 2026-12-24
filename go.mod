@@ -1,6 +1,6 @@
 module github.com/alexanderzobnin/grafana-zabbix
 
-go 1.27.3
+go 1.27.5
 
 // Go 1.24 enabled the post-quantum key exchange mechanism
 // X25519MLKEM768 by default. It can cause issues with some TLS servers
@@ -19,7 +19,7 @@ require (
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/client_model v0.6.3
 	github.com/stretchr/testify v1.12.1
-	golang.org/x/net v0.62.0
+	golang.org/x/net v0.64.0
 	golang.org/x/sync v0.25.0
 	gotest.tools v2.2.0+incompatible
 	k8s.io/kube-openapi v0.0.0-20260821135717-be32def86098
