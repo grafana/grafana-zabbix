@@ -18,6 +18,9 @@ const END_MARKER = 'E2E description end marker';
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
 async function expandProblem(page: Page, problemName: string) {
+  // Other fixtures and Zabbix's own live problems can push the seeded problems off
+  // the default 10-row first page, so show more rows before looking for them.
+  await page.locator('select[name="pagination-v8-select"]').selectOption({ label: '100 rows' });
   const row = page.getByRole('row', { name: new RegExp(problemName) });
   await expect(row).toBeVisible({ timeout: 30000 });
   await row.locator('button:has(i.fa-info-circle)').click();
@@ -54,8 +57,8 @@ test.describe('Problems panel description', () => {
         whiteSpace: 'normal',
         overflowsHorizontally: false,
         clippedVertically: true,
+        mask: expect.stringContaining('linear-gradient'),
       });
-    expect((await measure(description)).mask).toContain('linear-gradient');
   });
 
   test('short description wraps and is not faded', async ({ page }) => {
@@ -92,10 +95,10 @@ test.describe('Problems panel description', () => {
     await expect(dialog.getByText(END_MARKER)).toBeVisible();
 
     await dialog.getByRole('button', { name: /Copy to clipboard/ }).click();
-    const copied = await page.evaluate(() => navigator.clipboard.readText());
-    expect(copied.startsWith('E2E long description, line 1:')).toBe(true);
-    expect(copied).toContain('\nLine 2:');
-    expect(copied.endsWith(END_MARKER)).toBe(true);
+    // The clipboard write is asynchronous, so poll for the copied text.
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toMatch(new RegExp(`^E2E long description, line 1:[^]*\\nLine 2:[^]*${END_MARKER}$`));
 
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
