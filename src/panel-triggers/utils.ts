@@ -62,10 +62,7 @@ export function getCauseEventOptions(
   return (panelProblems || [])
     .filter(
       (p) =>
-        p.eventid &&
-        _.isEqual(p.datasource, problem.datasource) &&
-        p.eventid !== problem.eventid &&
-        !isSymptomEvent(p)
+        p.eventid && _.isEqual(p.datasource, problem.datasource) && p.eventid !== problem.eventid && !isSymptomEvent(p)
     )
     .map((p) => {
       const name = p.host ? `${p.host}: ${p.name || p.description}` : p.name || p.description;
