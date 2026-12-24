@@ -413,6 +413,21 @@ describe('ZabbixDatasource', () => {
       expect(getHistoryArgs[4]).toBe('DESC');
     });
 
+    it.each([
+      ['Failed password', ['Failed password']],
+      ['Failed .* for root', [' for root']],
+      ['Failed password|Started OpenSSH', ['Failed password', 'Started OpenSSH']],
+      // No text is guaranteed to be in every match, so nothing can be pre-filtered
+      ['^\\d+$', undefined],
+      ['(?!Failed).*', undefined],
+      ['', undefined],
+    ])('should pre-filter history.get with the fixed text of the line filter %j', async (textFilter, search) => {
+      ctx.options.targets[0].textFilter = textFilter;
+      await ctx.ds.frontendQuery(ctx.options);
+
+      expect(ctx.ds.zabbix.zabbixAPI.getHistory.mock.calls[0][5]).toEqual(search);
+    });
+
     it('should give lines with the same item, clock and ns unique ids when Zabbix returns no id', async () => {
       const line = { clock: '1500010200', itemid: '10100', ns: '0', severity: '0', source: '', logeventid: '0' };
       ctx.ds.zabbix.zabbixAPI.getHistory = jest.fn().mockResolvedValue([

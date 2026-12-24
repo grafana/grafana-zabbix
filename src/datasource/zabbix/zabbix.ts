@@ -953,9 +953,12 @@ export class Zabbix implements ZabbixConnector {
       return Promise.resolve([]);
     }
     const limit = target.options?.limit || c.DEFAULT_ZABBIX_LOGS_LIMIT;
+    // Zabbix can't evaluate a regex, so let it pre-filter by the fixed text of the line filter: the limit
+    // then counts only lines that can match. handleLogs() applies the regex itself.
+    const valueSearch = utils.extractRegexLiterals(`/${target.textFilter ?? ''}/`) ?? undefined;
     // Fetch the most recent entries (DESC); handleLogs() sorts lines ascending
     return this.zabbixAPI
-      .getHistory(items, timeFrom, timeTo, limit, 'DESC')
+      .getHistory(items, timeFrom, timeTo, limit, 'DESC', valueSearch)
       .then((history) => [responseHandler.handleLogs(history, items, target)]);
   }
 

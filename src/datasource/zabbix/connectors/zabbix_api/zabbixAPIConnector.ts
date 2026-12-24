@@ -431,7 +431,7 @@ export class ZabbixAPIConnector {
    * @param  {Number} timeTill   Time in seconds
    * @return {Array}  Array of Zabbix history objects
    */
-  getHistory(items, timeFrom, timeTill, limit?, sortOrder?: 'ASC' | 'DESC') {
+  getHistory(items, timeFrom, timeTill, limit?, sortOrder?: 'ASC' | 'DESC', valueSearch?: string[]) {
     // Group items by value type and perform request for each value type
     const grouped_items = _.groupBy(items, 'value_type');
     const promises = _.map(grouped_items, (items, value_type) => {
@@ -455,6 +455,14 @@ export class ZabbixAPIConnector {
       // from unbounded result sets (issue #2427).
       if (limit) {
         params.limit = limit;
+      }
+
+      // Case-insensitive substring match on the value, any of the given texts
+      if (valueSearch?.length) {
+        params.search = { value: valueSearch };
+        if (valueSearch.length > 1) {
+          params.searchByAny = true;
+        }
       }
 
       return this.request('history.get', params);

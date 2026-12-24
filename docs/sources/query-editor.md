@@ -110,7 +110,7 @@ The **Source** selector chooses where the log lines come from:
 | **Application** | Filter items by application. Visible on Zabbix versions before 5.4. Replaced by **Item tag** on Zabbix 5.4+. |
 | **Item tag** | Filter items by tag. Visible on Zabbix 5.4+. Replaces **Application**. Supports template variables. |
 | **Item** | The log item to query. Supports regex and template variables. |
-| **Line filter** | A regular expression used to keep only matching log lines. The filter is applied after the newest lines are fetched, up to **Line limit**, so older matching lines in the time range can be missed. Increase **Line limit** or narrow the time range to search further back. |
+| **Line filter** | A regular expression used to keep only matching log lines. Zabbix first narrows the lines by the fixed text in the expression, for example `Failed` in `Failed.*root`, and returns the newest ones up to **Line limit**. The expression is then applied to those lines. An expression without fixed text of at least three characters, or with a `(?...)` group or a multi-value variable, can't be narrowed, so only the newest lines are searched. If older matches are missing, increase **Line limit** or narrow the time range. If Zabbix stores history in Elasticsearch, this narrowing can fail or miss lines, because Elasticsearch doesn't search log values as plain text. |
 
 #### APM logs fields
 

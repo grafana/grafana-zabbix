@@ -423,7 +423,7 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
             <InlineField
               label="Line filter"
               labelWidth={12}
-              tooltip="Regular expression that keeps only matching lines. It searches only the newest lines fetched, up to the Line limit option, so older matches can be missed."
+              tooltip="Regular expression that keeps only matching lines. Zabbix first narrows the lines by the fixed text in the expression. Without fixed text (3 or more characters), only the newest lines are searched, up to the Line limit option."
             >
               <Input
                 width={24}

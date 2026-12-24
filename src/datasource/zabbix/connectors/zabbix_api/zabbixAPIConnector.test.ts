@@ -43,6 +43,32 @@ describe('Zabbix API connector', () => {
       ]);
     });
   });
+  describe('getHistory function', () => {
+    const items = [{ itemid: '1', value_type: '2' }];
+    const getParams = async (valueSearch?: string[]) => {
+      const connector = new ZabbixAPIConnector('admin', true, resourceClient);
+      connector.request = jest.fn().mockResolvedValue([]);
+      await connector.getHistory(items, 100, 200, 10, 'DESC', valueSearch);
+      return (connector.request as jest.Mock).mock.calls[0][1];
+    };
+
+    it('searches the value for a single text', async () => {
+      const params = await getParams(['Failed']);
+      expect(params.search).toEqual({ value: ['Failed'] });
+      expect(params.searchByAny).toBeUndefined();
+    });
+
+    it('matches any of several texts', async () => {
+      const params = await getParams(['Failed', 'Started']);
+      expect(params.search).toEqual({ value: ['Failed', 'Started'] });
+      expect(params.searchByAny).toBe(true);
+    });
+
+    it('does not search without texts', async () => {
+      expect(await getParams()).not.toHaveProperty('search');
+    });
+  });
+
   describe('getProxies function', () => {
     beforeAll(() => {
       jest.spyOn(ZabbixAPIConnector.prototype, 'initVersion').mockResolvedValue('');
