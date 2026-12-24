@@ -22,7 +22,7 @@ export type ZabbixDSOptions = {
   disableReadOnlyUsersAck: boolean;
   disableDataAlignment: boolean;
   enableSecureSocksProxy?: boolean;
-  /** Cookies forwarded to the Zabbix web server by the Grafana proxy */
+  /** Allowed cookies from the generic HTTP settings. The plugin backend does not forward cookies to Zabbix. */
   keepCookies?: string[];
   /** Standard Grafana datasource HTTP options (TLS and custom headers) */
   tlsAuth?: boolean;

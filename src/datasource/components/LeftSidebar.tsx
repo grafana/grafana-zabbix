@@ -1,6 +1,6 @@
 import React from 'react';
 import { css } from '@emotion/css';
-import { Box, Icon, LinkButton, Space, Stack, Text, useStyles2 } from '@grafana/ui';
+import { Box, Button, Icon, Space, Stack, Text, useStyles2 } from '@grafana/ui';
 
 export interface ConfigSectionHeader {
   label: string;
@@ -31,7 +31,7 @@ export const LeftSidebar = () => {
           {CONFIG_SECTION_HEADERS.map((header) => (
             <div key={header.id} data-testid={`${header.label}-sidebar`}>
               <Icon name="circle" size="xs" />
-              <LinkButton
+              <Button
                 style={header.isOptional ? { padding: '5px 15px', height: '50px' } : {}}
                 variant="secondary"
                 fill="text"
@@ -56,7 +56,7 @@ export const LeftSidebar = () => {
                     </div>
                   )}
                 </div>
-              </LinkButton>
+              </Button>
               <Space v={1} />
             </div>
           ))}

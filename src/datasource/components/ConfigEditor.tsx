@@ -12,11 +12,11 @@ import {
   Alert,
   Badge,
   Box,
-  CollapsableSection,
   ColorPicker,
   Combobox,
   ComboboxOption,
   Field,
+  Icon,
   IconButton,
   Input,
   MultiSelect,
@@ -32,7 +32,7 @@ import {
 import { SeverityOverride, ZabbixAuthType, ZabbixDSOptions, ZabbixSecureJSONData } from '../types/config';
 import { DEFAULT_SEVERITY } from '../../panel-triggers/types';
 import { gte } from 'semver';
-import { ConfigSubSection, convertLegacyAuthProps, CustomHeadersSettings, TLSSettings } from '@grafana/plugin-ui';
+import { Auth, AuthMethod, ConfigSubSection, convertLegacyAuthProps, TLSSettings } from '@grafana/plugin-ui';
 import { css } from '@emotion/css';
 import { Divider } from './Divider';
 import { DeprecatedVersionWarning } from './DeprecatedVersionWarning';
@@ -50,6 +50,9 @@ const isValidUrl = (url: string) => /^https?:\/\/\S+$/.test(url);
 // look of the new Grafana datasource config design. The whole header row
 // toggles the section, optional sections carry a top-right badge, and the id
 // is the LeftSidebar scroll anchor.
+// The content stays mounted while collapsed: uncontrolled inputs (secret
+// fields, plugin-ui custom headers) lose unsaved values when they remount, and
+// CollapsableSection can only keep its content mounted from Grafana 12.0.
 const ConfigSectionBox = ({
   id,
   title,
@@ -66,23 +69,27 @@ const ConfigSectionBox = ({
   children: React.ReactNode;
 }) => {
   const styles = useStyles2(getStyles);
-  // Controlled open state: some Grafana versions only toggle CollapsableSection
-  // when both isOpen and onToggle are provided.
   const [isOpen, setIsOpen] = useState(isInitiallyOpen);
+  const contentId = `${id}-content`;
+  const titleId = `${id}-title`;
   return (
     <Box borderStyle="solid" borderColor="weak" padding={2} marginBottom={4} id={id} minWidth={CONTAINER_MIN_WIDTH}>
-      <CollapsableSection
-        label={
-          <>
-            <Text element="h3" variant="h3">
-              {title}
-            </Text>
-            {isOptional && <Badge text="optional" color="darkgrey" className={styles.optionalBadge} />}
-          </>
-        }
-        isOpen={isOpen}
-        onToggle={() => setIsOpen(!isOpen)}
-      >
+      <div className={styles.sectionHeader} onClick={() => setIsOpen((open) => !open)}>
+        <button
+          type="button"
+          className={styles.sectionToggle}
+          aria-expanded={isOpen}
+          aria-controls={contentId}
+          aria-labelledby={titleId}
+        >
+          <Icon name={isOpen ? 'angle-down' : 'angle-right'} />
+        </button>
+        <Text element="h3" variant="h3" id={titleId}>
+          {title}
+        </Text>
+        {isOptional && <Badge text="optional" color="darkgrey" className={styles.optionalBadge} />}
+      </div>
+      <div id={contentId} hidden={!isOpen} className={styles.sectionContent}>
         {description && (
           <Box marginBottom={2}>
             <Text variant="body" color="secondary">
@@ -91,7 +98,7 @@ const ConfigSectionBox = ({
           </Box>
         )}
         {children}
-      </CollapsableSection>
+      </div>
     </Box>
   );
 };
@@ -106,18 +113,14 @@ const authOptions: Array<ComboboxOption<ZabbixAuthType>> = [
   { label: 'API token', value: ZabbixAuthType.Token },
 ];
 
-const httpAuthOptions: Array<ComboboxOption<string>> = [
-  {
-    label: 'No Authentication',
-    value: 'none',
-    description: 'The Zabbix web server is reachable without extra credentials',
-  },
-  {
-    label: 'Basic authentication',
-    value: 'basic',
+// The default Basic auth description ("your data source username and password")
+// reads like the Zabbix API credentials, which are configured separately.
+const httpAuthOptionsOverrides = {
+  [AuthMethod.NoAuth]: { description: 'The Zabbix web server is reachable without extra credentials' },
+  [AuthMethod.BasicAuth]: {
     description: 'Authenticate against a reverse proxy in front of Zabbix with HTTP basic auth',
   },
-];
+};
 
 const userIdentityOptions: Array<ComboboxOption<string>> = [
   { label: 'Username', value: 'username' },
@@ -129,8 +132,7 @@ export const ConfigEditor = (props: Props) => {
   const styles = useStyles2(getStyles);
   const { options, onOptionsChange } = props;
 
-  // Reuse the battle-tested option handlers of the plugin-ui Auth component
-  // for the TLS settings and HTTP basic auth fields.
+  // Option handlers of the plugin-ui Auth component, shared by the TLS and HTTP settings sections
   const authProps = convertLegacyAuthProps({ config: options, onChange: onOptionsChange });
 
   const [directDBDatasources, setDirectDBDatasources] = useState<DirectDBDatasource[]>([]);
@@ -193,6 +195,7 @@ export const ConfigEditor = (props: Props) => {
       jsonData.queryTimeout ||
       jsonData.trendsFrom ||
       jsonData.trendsRange ||
+      jsonData.trends === false ||
       jsonData.dbConnectionEnable ||
       jsonData.disableReadOnlyUsersAck ||
       jsonData.disableDataAlignment ||
@@ -309,7 +312,7 @@ export const ConfigEditor = (props: Props) => {
             <>
               Enter the full URL of the Zabbix web frontend and the credentials used to authenticate against the Zabbix
               API. If you need further guidance, visit the{' '}
-              <TextLink href="https://grafana.com/grafana/plugins/alexanderzobnin-zabbix-app/" external>
+              <TextLink href="https://grafana.com/docs/plugins/alexanderzobnin-zabbix-app/latest/configure/" external>
                 Grafana docs
               </TextLink>
             </>
@@ -327,6 +330,7 @@ export const ConfigEditor = (props: Props) => {
               name="url"
               placeholder="http://localhost/zabbix/api_jsonrpc.php"
               aria-label="Data source connection URL"
+              disabled={options.readOnly}
               value={options.url || ''}
               onChange={(event) => onOptionsChange({ ...options, url: event.currentTarget.value })}
             />
@@ -409,45 +413,14 @@ export const ConfigEditor = (props: Props) => {
           isInitiallyOpen={httpSettingsOpen}
           description="Settings for the HTTP connection between Grafana and the Zabbix web server. Use Basic authentication only when the Zabbix web frontend sits behind a reverse proxy that requires its own credentials. This is separate from the Zabbix API credentials configured above"
         >
-          <Field label="Authentication method">
-            <Combobox
-              id="zabbix-http-auth-method"
-              width={40}
-              options={httpAuthOptions}
-              value={options.basicAuth ? 'basic' : 'none'}
-              onChange={(option) => onOptionsChange({ ...options, basicAuth: option.value === 'basic' })}
-            />
-          </Field>
+          <Auth
+            {...authProps}
+            TLS={undefined}
+            visibleMethods={[AuthMethod.NoAuth, AuthMethod.BasicAuth]}
+            defaultOptionsOverrides={httpAuthOptionsOverrides}
+          />
 
-          {options.basicAuth && (
-            <div className={styles.fieldRow}>
-              <Field label="User" description="Username expected by the reverse proxy">
-                <Input
-                  id="zabbix-basic-auth-user"
-                  name="basicAuthUser"
-                  placeholder="Enter username"
-                  aria-label="Basic auth user"
-                  value={options.basicAuthUser || ''}
-                  onChange={(event) => authProps.basicAuth?.onUserChange(event.currentTarget.value)}
-                />
-              </Field>
-              <Field label="Password" description="Password expected by the reverse proxy">
-                <SecretInput
-                  id="zabbix-basic-auth-password"
-                  name="basicAuthPassword"
-                  placeholder="Enter basic auth password"
-                  aria-label="Basic auth password"
-                  isConfigured={!!options.secureJsonFields?.basicAuthPassword}
-                  onReset={() => authProps.basicAuth?.onPasswordReset()}
-                  onBlur={(event) => authProps.basicAuth?.onPasswordChange(event.currentTarget.value)}
-                />
-              </Field>
-            </div>
-          )}
-
-          <CustomHeadersSettings dataSourceConfig={options} onChange={onOptionsChange} />
-
-          <ConfigSubSection title="Advanced HTTP settings">
+          <ConfigSubSection title="Advanced HTTP settings" className={styles.advancedHttpSettings}>
             <Field
               label="Allowed cookies"
               description="Grafana proxy deletes forwarded cookies by default. Specify cookies by name that should be forwarded to the data source"
@@ -455,6 +428,7 @@ export const ConfigEditor = (props: Props) => {
               <TagsInput
                 id="zabbix-allowed-cookies"
                 placeholder="Enter cookie name (hit enter to add)"
+                disabled={options.readOnly}
                 tags={options.jsonData.keepCookies}
                 onChange={(cookies) =>
                   onOptionsChange({ ...options, jsonData: { ...options.jsonData, keepCookies: cookies } })
@@ -818,11 +792,32 @@ const getStyles = (theme: GrafanaTheme2) => ({
       },
     },
   }),
+  sectionHeader: css({
+    display: 'flex',
+    alignItems: 'center',
+    gap: theme.spacing(1),
+    padding: theme.spacing(0.5, 0),
+    cursor: 'pointer',
+  }),
+  sectionToggle: css({
+    display: 'flex',
+    padding: 0,
+    border: 'none',
+    background: 'none',
+    color: theme.colors.text.secondary,
+    cursor: 'pointer',
+  }),
+  sectionContent: css({
+    padding: theme.spacing(2, 0),
+  }),
   optionalBadge: css({
     marginLeft: 'auto',
   }),
+  advancedHttpSettings: css({
+    marginTop: theme.spacing(3),
+  }),
   // TLSSettings hard-codes a top margin on its container, which stacks with
-  // the CollapsableSection content padding into a large empty gap.
+  // the section content padding into a large empty gap.
   tlsSettingsWrapper: css({
     '& > div': {
       marginTop: 0,
