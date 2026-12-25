@@ -38,6 +38,8 @@ To add Zabbix annotations to a dashboard:
 1. Configure the annotation query fields described in the following sections.
 1. Click **Apply**.
 
+{{< figure src="https://raw.githubusercontent.com/grafana/grafana-zabbix/main/docs/images/screenshot-zabbix-annotation-query.png" alt="Zabbix annotation query with Group and Host set to /.*/, Min severity set to Average, and Show OK events and Show hostname enabled" width="960" height="320" max-width="700px" >}}
+
 ## Annotation query fields
 
 Use the following fields to filter which Zabbix problems appear as annotations.
