@@ -54,6 +54,25 @@ export interface ProblemListProps {
   onColumnResize?: (newResized: RTResized) => void;
 }
 
+const MIN_PROBLEM_WIDTH = 200;
+// The browser distributes extra space based on the visible content. These are minimum widths in pixels.
+const minimumWidths = new Map<string, number>([
+  ['name', MIN_PROBLEM_WIDTH],
+  ['host', 110],
+  ['hostTechName', 125],
+  ['hostIp', 110],
+  ['groups', 110],
+  ['priority', 100],
+  ['statusIcon', 72],
+  ['value', 96],
+  ['opdata', 124],
+  ['acknowledged', 56],
+  ['tags', 128],
+  ['age', 80],
+  ['lastchange', 118],
+  ['expander', 36],
+  ['dataLinks', 80],
+]);
 const columnHelper = createColumnHelper<ProblemDTO>();
 
 const buildCustomTagColumns = (customTagColumns?: string) => {
@@ -121,6 +140,8 @@ export const ProblemList = (props: ProblemListProps) => {
     onExecuteScript,
   } = props;
 
+  const autoAllColumns = panelOptions.autoAllColumns === true;
+  const autoProblemWidth = !autoAllColumns && panelOptions.autoProblemWidth === true;
   const rootRef = useRef(null);
   const datasourceNames = useDataSourceNames(problems.map((problem) => problem.datasource));
 
@@ -166,7 +187,7 @@ export const ProblemList = (props: ProblemListProps) => {
       }),
       columnHelper.accessor('priority', {
         header: 'Severity',
-        size: 80,
+        size: autoProblemWidth ? 105 : 80,
         sortDescFirst: true,
         sortingFn: (rowA, rowB) => {
           const a = parseInt(rowA.original.severity ?? '0', 10);
@@ -203,14 +224,15 @@ export const ProblemList = (props: ProblemListProps) => {
       }),
       columnHelper.accessor('value', {
         header: 'Status',
-        size: 70,
+        size: autoProblemWidth ? 100 : 70,
         enableSorting: false,
         cell: ({ cell }) => <StatusCellV8 cell={cell} highlightNewerThan={highlightNewerThan} />,
       }),
       columnHelper.accessor('name', {
         header: 'Problem',
         size: 250,
-        minSize: 200,
+        minSize: MIN_PROBLEM_WIDTH,
+        enableResizing: !autoProblemWidth,
         enableSorting: true,
         sortingFn: 'alphanumeric',
         cell: ({ cell }) => <span className="problem-description">{cell.getValue()}</span>,
@@ -268,7 +290,7 @@ export const ProblemList = (props: ProblemListProps) => {
       columnHelper.accessor('timestamp', {
         id: 'lastchange',
         header: 'Time',
-        size: 150,
+        size: autoProblemWidth ? 195 : 150,
         enableSorting: true,
         sortingFn: (rowA, rowB) => Number(rowA.original.timestamp) - Number(rowB.original.timestamp),
         meta: {
@@ -301,6 +323,7 @@ export const ProblemList = (props: ProblemListProps) => {
       }),
       columnHelper.display({
         id: 'dataLinks',
+        meta: { className: 'zbx-data-links' },
         header: null,
         size: 60,
         minSize: 60,
@@ -311,22 +334,13 @@ export const ProblemList = (props: ProblemListProps) => {
         },
       }),
     ];
-  }, [panelOptions, datasourceNames, timeZone]);
+  }, [panelOptions, datasourceNames, timeZone, autoProblemWidth]);
 
-  // Convert resizedColumns from old format to column sizing state
-  const getColumnSizingFromResized = (resized?: RTResized): Record<string, number> => {
-    if (!resized || resized.length === 0) {
-      return {};
-    }
-    const sizing: Record<string, number> = {};
-    resized.forEach((col) => {
-      sizing[col.id] = col.value;
-    });
-    return sizing;
-  };
-
-  const [columnSizing, setColumnSizing] = useState<Record<string, number>>(
-    getColumnSizingFromResized(panelOptions.resizedColumns)
+  // Keep the dashboard as the source of truth, including resets from the editor.
+  // The saved Problem size survives automatic mode, but is only used in manual mode.
+  const columnSizing = useMemo(
+    () => Object.fromEntries((panelOptions.resizedColumns ?? []).map(({ id, value }) => [id, value])),
+    [panelOptions.resizedColumns]
   );
   const [columnResizeMode] = useState<ColumnResizeMode>('onChange');
 
@@ -389,7 +403,7 @@ export const ProblemList = (props: ProblemListProps) => {
   const table = useReactTable({
     data: problems,
     columns,
-    enableColumnResizing: true,
+    enableColumnResizing: !autoAllColumns,
     columnResizeMode,
     state: {
       columnSizing,
@@ -408,7 +422,6 @@ export const ProblemList = (props: ProblemListProps) => {
     },
     onColumnSizingChange: (updater) => {
       const newSizing = typeof updater === 'function' ? updater(columnSizing) : updater;
-      setColumnSizing(newSizing);
 
       // Convert to old format for compatibility
       const resized: RTResized = Object.entries(newSizing).map(([id, value]) => ({
@@ -425,6 +438,15 @@ export const ProblemList = (props: ProblemListProps) => {
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
   });
+
+  // In fixed table layout, the only unsized header takes the remaining space.
+  // A minimum on the table keeps all other widths intact on narrow panels.
+  const visibleColumns = table.getVisibleLeafColumns();
+  const minTableWidth = autoProblemWidth
+    ? visibleColumns.reduce((sum, col) => sum + (col.id === 'name' ? MIN_PROBLEM_WIDTH : col.getSize()), 0)
+    : undefined;
+  const columnWidth = (id: string, size: number) =>
+    autoAllColumns || (autoProblemWidth && id === 'name') ? 'auto' : size;
 
   const handleTagClick = (tag: ZBXTag, datasource: DataSourceRef, ctrlKey?: boolean, shiftKey?: boolean) => {
     onTagClick?.(tag, datasource, ctrlKey, shiftKey);
@@ -519,14 +541,20 @@ export const ProblemList = (props: ProblemListProps) => {
             />
           </div>
         )}
-        <table className="react-table-v8">
+        <table
+          className={cx('react-table-v8', { 'zbx-auto-columns': autoAllColumns })}
+          style={{ minWidth: minTableWidth }}
+        >
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
                   <th
                     key={header.id}
-                    style={{ width: `${header.getSize()}px` }}
+                    style={{
+                      width: columnWidth(header.column.id, header.getSize()),
+                      minWidth: autoAllColumns ? (minimumWidths.get(header.column.id) ?? 96) : undefined,
+                    }}
                     className={header.column.getCanSort() ? 'sortable-header' : ''}
                   >
                     <span
@@ -555,7 +583,7 @@ export const ProblemList = (props: ProblemListProps) => {
           <tbody>
             {table.getRowModel().rows.length === 0 ? (
               <tr>
-                <td colSpan={table.getAllColumns().length} className="no-data-cell">
+                <td colSpan={visibleColumns.length} className="no-data-cell">
                   <div className="rt-noData">No problems found</div>
                 </td>
               </tr>
@@ -566,7 +594,11 @@ export const ProblemList = (props: ProblemListProps) => {
                     {row.getVisibleCells().map((cell) => {
                       const className = (cell.column.columnDef.meta as any)?.className;
                       return (
-                        <td key={cell.id} className={className} style={{ width: `${cell.column.getSize()}px` }}>
+                        <td
+                          key={cell.id}
+                          className={className}
+                          style={{ width: columnWidth(cell.column.id, cell.column.getSize()) }}
+                        >
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
                       );

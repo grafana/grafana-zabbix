@@ -38,6 +38,8 @@ export interface ProblemsPanelOptions {
   highlightNewerThan?: string;
   customLastChangeFormat?: boolean;
   lastChangeFormat?: string;
+  autoAllColumns?: boolean;
+  autoProblemWidth?: boolean;
   resizedColumns?: RTResized;
   allowDangerousHTML: boolean;
   // Triggers severity and colors
@@ -101,6 +103,8 @@ export const defaultPanelOptions: Partial<ProblemsPanelOptions> = {
   highlightNewerThan: '1h',
   customLastChangeFormat: false,
   lastChangeFormat: '',
+  autoAllColumns: false,
+  autoProblemWidth: false,
   resizedColumns: [],
   allowDangerousHTML: false,
   // Triggers severity and colors

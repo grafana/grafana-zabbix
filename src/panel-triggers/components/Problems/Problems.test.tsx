@@ -108,6 +108,95 @@ describe('ProblemList', () => {
     jest.clearAllMocks();
   });
 
+  describe('Table column sizing', () => {
+    const saved = [
+      { id: 'name', value: 700 },
+      { id: 'host', value: 174 },
+    ];
+    const options = { ...defaultPanelOptions, autoProblemWidth: true, resizedColumns: saved };
+    const props = { ...defaultProps, problems: [createMockProblem('1', 1609459200)], panelOptions: options };
+    const header = () => screen.getByRole('columnheader', { name: /^Problem/ });
+    const host = () => screen.getByRole('columnheader', { name: /^Host / });
+
+    it('keeps manual sizing for dashboards without sizing options', () => {
+      render(
+        <ProblemList
+          {...props}
+          panelOptions={{
+            ...defaultPanelOptions,
+            autoAllColumns: undefined,
+            autoProblemWidth: undefined,
+            resizedColumns: saved,
+          }}
+        />
+      );
+      expect(header().style.width).toBe('700px');
+      expect(host().style.width).toBe('174px');
+      expect(header().querySelector('.resizer')).not.toBeNull();
+      expect(screen.getByRole('table').style.minWidth).toBe('');
+    });
+
+    it('sizes all visible columns by content even when Problem-only sizing was previously enabled', () => {
+      render(<ProblemList {...props} panelOptions={{ ...options, autoAllColumns: true }} />);
+      const table = screen.getByRole('table');
+      expect(table.classList.contains('zbx-auto-columns')).toBe(true);
+      expect(header().style.minWidth).toBe('200px');
+      for (const cell of table.querySelectorAll<HTMLElement>('th, td')) {
+        expect(cell.style.width).toBe('auto');
+      }
+      expect(table.querySelector('.resizer')).toBeNull();
+      expect(mockOnColumnResize).not.toHaveBeenCalled();
+    });
+
+    it('preserves both saved widths when switching from all-auto to manual', () => {
+      const manual = { ...options, autoProblemWidth: false };
+      const { rerender } = render(<ProblemList {...props} panelOptions={{ ...manual, autoAllColumns: true }} />);
+      expect(host().style.width).toBe('auto');
+      rerender(<ProblemList {...props} panelOptions={manual} />);
+      expect(host().style.width).toBe('174px');
+      expect(header().style.width).toBe('700px');
+      expect(mockOnColumnResize).not.toHaveBeenCalled();
+    });
+
+    it('uses the remaining space in Problem-only mode without persisting a computed size', () => {
+      render(<ProblemList {...props} />);
+      expect(header().style.width).toBe('auto');
+      expect(header().querySelector('.resizer')).toBeNull();
+      expect(screen.getByText('Test Problem 1').closest('td')?.style.width).toBe('auto');
+      expect(host().style.width).toBe('174px');
+      expect(host().querySelector('.resizer')).not.toBeNull();
+      expect(mockOnColumnResize).not.toHaveBeenCalled();
+    });
+
+    it('restores saved values in manual mode and follows Reset columns immediately', () => {
+      const { rerender } = render(<ProblemList {...props} />);
+      const manual = { ...options, autoProblemWidth: false };
+      rerender(<ProblemList {...props} panelOptions={manual} />);
+      expect(header().style.width).toBe('700px');
+      expect(header().querySelector('.resizer')).not.toBeNull();
+      expect(screen.getByRole('table').style.minWidth).toBe('');
+      rerender(<ProblemList {...props} panelOptions={{ ...manual, resizedColumns: [] }} />);
+      expect(header().style.width).toBe('250px');
+      expect(host().style.width).toBe('120px');
+    });
+
+    it('counts only visible columns, even for an empty result with custom tags', () => {
+      const { rerender } = render(<ProblemList {...defaultProps} panelOptions={options} />);
+      const table = screen.getByRole('table');
+      const minimum = () =>
+        within(table)
+          .getAllByRole('columnheader')
+          .reduce((sum, el) => sum + (el === header() ? 200 : parseFloat(el.style.width)), 0);
+      const before = minimum();
+      expect(table.style.minWidth).toBe(before + 'px');
+      rerender(
+        <ProblemList {...defaultProps} panelOptions={{ ...options, hostField: false, customTagColumns: 'Site,Team' }} />
+      );
+      expect(table.style.minWidth).toBe(before - 174 + 300 + 'px');
+      expect(screen.getByRole('cell').getAttribute('colspan')).toBe(String(screen.getAllByRole('columnheader').length));
+    });
+  });
+
   describe('Host IP Field', () => {
     const findHostIpHeader = () => {
       const table = screen.getByRole('table');
