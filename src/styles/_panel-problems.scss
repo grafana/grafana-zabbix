@@ -403,6 +403,23 @@
     }
   }
 
+  // "Font size" panel option for the table layout (100% adds no class)
+  @each $size in 80, 90, 110, 120, 130, 150, 160, 180, 200, 220, 250 {
+    &.font-size--#{$size} {
+      .react-table-v8 {
+        font-size: 1% * $size;
+
+        td.custom-expander button i {
+          font-size: calc(1.2rem * $size / 100);
+        }
+
+        .problem-details-container.show {
+          font-size: 13px;
+        }
+      }
+    }
+  }
+
   // Pagination v8 styles for panel-problems
   .pagination-v8 {
     margin-top: auto;
