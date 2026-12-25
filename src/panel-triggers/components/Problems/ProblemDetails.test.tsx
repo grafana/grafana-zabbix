@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ProblemDetails } from './ProblemDetails';
 import { ProblemDTO } from '../../../datasource/types';
@@ -46,7 +46,7 @@ describe('ProblemDetails', () => {
     ...overrides,
   });
 
-  const renderDetails = async (problem: ProblemDTO, panelProblems?: ProblemDTO[]) => {
+  const renderDetails = async (problem: ProblemDTO, panelProblems?: ProblemDTO[], allowDangerousHTML = false) => {
     const result = render(
       <ProblemDetails
         original={problem}
@@ -54,6 +54,7 @@ describe('ProblemDetails', () => {
         timeRange={getDefaultTimeRange()}
         panelId={1}
         datasourceName="zabbix-ds"
+        allowDangerousHTML={allowDangerousHTML}
         panelProblems={panelProblems}
         getProblemEvents={mockGetProblemEvents}
         getProblemAlerts={mockGetProblemAlerts}
@@ -215,5 +216,123 @@ describe('ProblemDetails', () => {
     expect(submittedProblem.eventid).toBe('10');
     // unacknowledge (16) + always-on add message (4)
     expect(ackData).toEqual({ message: '', action: 20 });
+  });
+  describe('description', () => {
+    const description = 'Line one of the description.\nLine two with more details.';
+    const descriptionProblem = () =>
+      createProblem({
+        name: 'Service is unavailable',
+        comments: description,
+        hosts: [{ hostid: '1', name: 'test-host-1' } as any],
+      });
+    const descriptionTrigger = () => screen.getByRole('button', { name: /^Description:/ });
+
+    let writeText: jest.Mock;
+
+    beforeEach(() => {
+      writeText = jest.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
+    });
+
+    it('opens a modal with the full description when clicked', async () => {
+      await renderDetails(descriptionProblem());
+
+      await act(async () => {
+        fireEvent.click(descriptionTrigger());
+      });
+
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByText('Problem description')).toBeInTheDocument();
+      expect(within(dialog).getByText('test-host-1')).toBeInTheDocument();
+      expect(screen.getByTestId('problem-description-modal-content')).toHaveTextContent('Line two with more details.');
+    });
+
+    it('opens the modal when the description text is clicked', async () => {
+      await renderDetails(descriptionProblem());
+
+      await act(async () => {
+        fireEvent.click(screen.getByText(/^Description:/));
+      });
+
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('opens the modal from the keyboard', async () => {
+      await renderDetails(descriptionProblem());
+
+      await act(async () => {
+        fireEvent.keyDown(descriptionTrigger(), { key: 'Enter' });
+      });
+
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('exposes the description text to assistive technology', async () => {
+      await renderDetails(descriptionProblem());
+
+      expect(descriptionTrigger()).toHaveAccessibleName(/Line two with more details\.$/);
+    });
+
+    describe('with HTML allowed', () => {
+      const htmlProblem = () => createProblem({ comments: 'See the <a href="#runbook"><b>runbook</b></a> first.' });
+
+      it('leaves a click on a link to the browser', async () => {
+        await renderDetails(htmlProblem(), undefined, true);
+
+        // fireEvent returns false when the default action was prevented
+        expect(fireEvent.click(screen.getByText('runbook'))).toBe(true);
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+
+      it('leaves Enter on a focused link to the browser', async () => {
+        await renderDetails(htmlProblem(), undefined, true);
+
+        expect(fireEvent.keyDown(screen.getByRole('link', { name: 'runbook' }), { key: 'Enter' })).toBe(true);
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+
+      it('opens the modal when the text around the link is clicked', async () => {
+        await renderDetails(htmlProblem(), undefined, true);
+
+        await act(async () => {
+          fireEvent.click(screen.getByText(/^See the/));
+        });
+
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+      });
+    });
+
+    it('copies the description to the clipboard', async () => {
+      await renderDetails(descriptionProblem());
+
+      await act(async () => {
+        fireEvent.click(descriptionTrigger());
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /Copy to clipboard/ }));
+      });
+
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(description));
+    });
+
+    it('closes the modal', async () => {
+      await renderDetails(descriptionProblem());
+
+      await act(async () => {
+        fireEvent.click(descriptionTrigger());
+      });
+      await act(async () => {
+        fireEvent.click(within(screen.getByRole('dialog')).getByText('Close'));
+      });
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('does not render the description row when there is no description', async () => {
+      await renderDetails(createProblem({ comments: '' }));
+
+      expect(screen.queryByRole('button', { name: /^Description:/ })).not.toBeInTheDocument();
+    });
   });
 });
