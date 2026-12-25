@@ -1,5 +1,28 @@
 # Change Log
 
+## [6.14.0](https://github.com/grafana/grafana-zabbix/compare/v6.13.0...v6.14.0) (2026-12-25)
+
+
+### 🎉 Features
+
+* **problems:** add rank as cause and rank as symptom problem actions ([#2645](https://github.com/grafana/grafana-zabbix/issues/2645)) ([48b4536](https://github.com/grafana/grafana-zabbix/commit/48b45364d0e7abcc089135bdae0b3fa66e944cfd))
+* **query:** add Logs query type for Zabbix log items and APM/OpenTelemetry logs ([#2529](https://github.com/grafana/grafana-zabbix/issues/2529)) ([5452480](https://github.com/grafana/grafana-zabbix/commit/545248088f1d7fde12365cc63a47ab5cb43a47ae))
+
+
+### 🐛 Bug Fixes
+
+* **annotations:** make Hide acknowledged events and Show hostname options work ([#2647](https://github.com/grafana/grafana-zabbix/issues/2647)) ([65dbe0d](https://github.com/grafana/grafana-zabbix/commit/65dbe0d8a7ae5216046ef407f01775fd28588a18))
+* **deps:** bump Go to 1.27.5 and plugin-ci-workflows to v13.0.2 ([#2707](https://github.com/grafana/grafana-zabbix/issues/2707)) ([de6aca5](https://github.com/grafana/grafana-zabbix/commit/de6aca5db5a2043f9ee977359c1b704aae9e117b))
+* keep every SLA series the same length when queries in a panel start at different times ([#2694](https://github.com/grafana/grafana-zabbix/issues/2694)) ([2d93a3c](https://github.com/grafana/grafana-zabbix/commit/2d93a3c8e92c1c87307c67d18a3343675cc45b7e))
+* **query:** apply dashboard variables in the Text query filter ([#2651](https://github.com/grafana/grafana-zabbix/issues/2651)) ([4f4416e](https://github.com/grafana/grafana-zabbix/commit/4f4416eee785a6394aa8ce1289c1a92b7a2a5365))
+* **query:** stop group, host, item and tag filters at the query deadline ([#2683](https://github.com/grafana/grafana-zabbix/issues/2683)) ([03dd756](https://github.com/grafana/grafana-zabbix/commit/03dd7564a9e2880193f6063d1f86567baf5b70eb))
+* show Zabbix 7.0 proxies in problems and the triggers editor, and sort problems by event ID as numbers ([#2682](https://github.com/grafana/grafana-zabbix/issues/2682)) ([3e0deb9](https://github.com/grafana/grafana-zabbix/commit/3e0deb9dd7f2b2dcdab3402d8c681cd2f25a3b26))
+
+
+### 📝 Documentation
+
+* **annotations:** explain annotation filters and filtering by template variables ([#2648](https://github.com/grafana/grafana-zabbix/issues/2648)) ([13d0a38](https://github.com/grafana/grafana-zabbix/commit/13d0a381f29ab4860987b9b44edd1b483967e58d))
+
 ## [6.13.0](https://github.com/grafana/grafana-zabbix/compare/v6.12.0...v6.13.0) (2026-12-10)
 
 
