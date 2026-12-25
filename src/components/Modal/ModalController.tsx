@@ -1,4 +1,4 @@
-import React, { FC } from 'react';
+import React from 'react';
 import ReactDOM from 'react-dom';
 
 interface ModalWrapperProps {
@@ -6,10 +6,8 @@ interface ModalWrapperProps {
   hideModal: () => void;
 }
 
-type ModalWrapper<T> = FC<ModalWrapperProps>;
-
 interface Props {
-  children: ModalWrapper<any>;
+  children: (props: ModalWrapperProps) => React.ReactNode;
 }
 
 interface State {
@@ -54,11 +52,10 @@ export class ModalController extends React.Component<Props, State> {
 
   render() {
     const { children } = this.props;
-    const ChildrenComponent = children;
 
     return (
       <>
-        <ChildrenComponent showModal={this.showModal} hideModal={this.hideModal} />
+        {children({ showModal: this.showModal, hideModal: this.hideModal })}
         {this.renderModal()}
       </>
     );
