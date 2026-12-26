@@ -29,7 +29,7 @@ services:
 
   # Zabbix 8.0 telemetry requires ClickHouse >= 26.8.17.4
   clickhouse:
-    image: clickhouse/clickhouse-server:26.8
+    image: clickhouse/clickhouse-server:26.9@sha256:b7c852b40709f0791fc9d2c6ca767f45035be177a4f8b0c214e07c7e5c184b88
     environment:
       CLICKHOUSE_DB: zabbix
       CLICKHOUSE_USER: zabbix
@@ -56,7 +56,7 @@ services:
       retries: 30
 
   zabbix-server:
-    image: zabbix/zabbix-server-pgsql:alpine-8.0-latest
+    image: zabbix/zabbix-server-pgsql:alpine-8.0-latest@sha256:0a886089a1231bea49526adb4673e68a19acc753624b27c66daf1b3244a56cc2
     ports:
       - '10051:10051'
     depends_on:
@@ -71,7 +71,7 @@ services:
       ZBX_TIMEOUT: 10
 
   zabbix-web:
-    image: zabbix/zabbix-web-apache-pgsql:alpine-8.0-latest
+    image: zabbix/zabbix-web-apache-pgsql:alpine-8.0-latest@sha256:6bc24c049cbdd44a2e52bf1822b10173fdf161e3fd4ea0724b2aacd32ccef607
     ports:
       - '8188:8080'
     depends_on:
@@ -95,7 +95,7 @@ services:
 
   # Registers the APM proxy and the global ClickHouse data source via the Zabbix API
   apm-bootstrap:
-    image: zabbix/zabbix-proxy-sqlite3:alpine-8.0-latest
+    image: zabbix/zabbix-proxy-sqlite3:alpine-8.0-latest@sha256:8bce071469bb068e180b0bad4bd719e62cb3ed03e1c16cc2fbbcb08cbc4eb696
     entrypoint: ['/bin/sh', '/bootstrap-apm.sh']
     volumes:
       - ./bootstrap/bootstrap-apm.sh:/bootstrap-apm.sh:ro
@@ -110,7 +110,7 @@ services:
   # StartAPMCollector/TelemetryProvider have no ZBX_* mapping in the stock config
   # includes, hence the indexed ZBX_TELEMETRYPROVIDER_0 understood by the entrypoint.
   zabbix-proxy:
-    image: zabbix/zabbix-proxy-sqlite3:alpine-8.0-latest
+    image: zabbix/zabbix-proxy-sqlite3:alpine-8.0-latest@sha256:8bce071469bb068e180b0bad4bd719e62cb3ed03e1c16cc2fbbcb08cbc4eb696
     depends_on:
       clickhouse:
         condition: service_healthy
