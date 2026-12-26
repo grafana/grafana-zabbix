@@ -27,7 +27,7 @@ describe('LogsQueryEditor', () => {
         getAllItems: jest.fn().mockResolvedValue([]),
         isZabbix54OrHigher: jest.fn().mockResolvedValue(true),
         supportsApplications: () => false,
-        supportsApmLogsSync: () => true,
+        supportsApmSync: () => true,
       },
     };
     const query: any = {

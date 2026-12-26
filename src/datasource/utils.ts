@@ -834,6 +834,23 @@ export function getValueMapping(item, valueMappings: any[]): ValueMapping[] | nu
   });
 }
 
+/** A Metrics query that reads APM (OpenTelemetry) metrics instead of Zabbix items */
+export function isApmMetricsTarget(target: { queryType?: string; metricsSource?: string }): boolean {
+  return target?.queryType === c.MODE_METRICS && target?.metricsSource === c.METRICS_SOURCE_APM;
+}
+
+/**
+ * Interpolate variables in an APM filter value. APM filters are exact values, never
+ * regexes, so the value is replaced as plain text. A multi-value variable becomes
+ * "a|b", which the backend reads as a list of names.
+ */
+export function replaceApmTemplateVars(templateSrv: TemplateSrv, value: string | undefined, scopedVars?: ScopedVars) {
+  if (!value) {
+    return value;
+  }
+  return templateSrv.replace(value, scopedVars, (v: string | string[]) => (Array.isArray(v) ? v.join('|') : v));
+}
+
 /** Replace a raw item value with its exact-match (type 0) Zabbix mapping text, or return it unchanged. */
 export function mapValueWithZabbixMapping(item, valueMappings: any[] | undefined, value) {
   const mapping = valueMappings?.find((m) => m.valuemapid === item?.valuemapid);

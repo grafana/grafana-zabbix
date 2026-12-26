@@ -3,9 +3,18 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { ApmAttributeFiltersEditor } from './ApmAttributeFiltersEditor';
 import { ApmAttributeFilter } from '../../types/query';
 
+const comboboxSpy = jest.fn();
+
 jest.mock('@grafana/ui', () => ({
   ...jest.requireActual('@grafana/ui'),
-  Combobox: () => null,
+  Combobox: (props: any) => {
+    comboboxSpy(props);
+    return null;
+  },
+}));
+
+jest.mock('@grafana/runtime', () => ({
+  getTemplateSrv: () => ({ getVariables: () => [{ name: 'tenant', type: 'query' }] }),
 }));
 
 const filters: ApmAttributeFilter[] = [
@@ -52,5 +61,39 @@ describe('ApmAttributeFiltersEditor', () => {
     fireEvent.blur(valueInput);
 
     expect(current).toEqual([filters[0], { ...filters[1], key: 'region', value: 'eu' }, filters[2]]);
+  });
+
+  it('starts a new filter with the first of the given scopes', () => {
+    const onChange = jest.fn();
+    const scopes = [
+      { value: 'metric' as const, label: 'Metric' },
+      { value: 'resource' as const, label: 'Resource' },
+    ];
+    render(<ApmAttributeFiltersEditor value={[]} onChange={onChange} scopes={scopes} />);
+
+    fireEvent.click(screen.getByLabelText('Add new attribute filter'));
+    expect(onChange).toHaveBeenCalledWith([{ scope: 'metric', key: '', value: '', operator: 0 }]);
+  });
+
+  it('suggests the keys and values seen in the data for the scope of each filter', () => {
+    comboboxSpy.mockClear();
+    const onChange = jest.fn();
+    const value: ApmAttributeFilter[] = [{ scope: 'metric', key: 'http.route', value: '/pay', operator: 1 }];
+    render(
+      <ApmAttributeFiltersEditor
+        value={value}
+        onChange={onChange}
+        suggestions={{ metric: { 'http.route': ['/pay', '/cart'], status: ['200'] }, resource: { 'host.name': [] } }}
+      />
+    );
+
+    expect(screen.queryByPlaceholderText('Attribute key')).toBeNull();
+    const field = (label: string) => comboboxSpy.mock.calls.map(([p]) => p).find((p) => p['aria-label'] === label);
+    expect(field('Attribute key').options.map((o: any) => o.value)).toEqual(['http.route', 'status']);
+    expect(field('Attribute value').options.map((o: any) => o.value)).toEqual(['$tenant', '/cart', '/pay']);
+    expect(field('Attribute value').createCustomValue).toBe(true);
+
+    field('Attribute value').onChange({ value: '/cart' });
+    expect(onChange).toHaveBeenCalledWith([{ ...value[0], value: '/cart' }]);
   });
 });

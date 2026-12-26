@@ -15,16 +15,46 @@ export type QueryType =
 
 type BaseQuery = { queryType: QueryType; datasourceUid?: string } & DataQuery;
 
+export type MetricsSource = typeof c.METRICS_SOURCE_ITEM | typeof c.METRICS_SOURCE_APM;
+
+export type ApmSumMode = 'auto' | 'rate' | 'increase' | 'raw';
+export type ApmHistogramMode = 'quantiles' | 'average' | 'count' | 'buckets';
+export type ApmAggregation = 'sum' | 'avg' | 'min' | 'max';
+
+// APM (OpenTelemetry) metric selection of a Metrics query with metricsSource 'apm'
+export interface ApmMetricQuery {
+  // Exact service name, empty for any service
+  service?: string;
+  // Exact metric name
+  metric?: string;
+  attributes?: ApmAttributeFilter[];
+  // How Sum metrics are returned. 'auto': rate for monotonic sums, raw values otherwise
+  sumMode?: ApmSumMode;
+  // How Histogram and Exponential histogram metrics are returned ('quantiles' when absent)
+  histogramMode?: ApmHistogramMode;
+  // Comma-separated quantiles between 0 and 1 ('0.5, 0.95, 0.99' when absent)
+  quantiles?: string;
+  // Labels to keep when aggregating series; empty for one series per attribute set
+  groupBy?: string[];
+  // Aggregation across grouped gauge and sum series ('sum' when absent)
+  aggregation?: ApmAggregation;
+  // Legend template, e.g. '{{service.name}} {{http.route}}'
+  legend?: string;
+  // Maximum number of raw data points to fetch
+  maxPoints?: number;
+}
+
 export type LogsSource = typeof c.LOGS_SOURCE_ITEM | typeof c.LOGS_SOURCE_APM;
 
-// OTEL attribute scopes of the Zabbix 8.0 APM log object (apmlog.get)
-export type ApmAttributeScope = 'resource' | 'scope' | 'log';
+// OTEL attribute scopes the Zabbix 8.0 APM API filters on: resource and scope attributes, plus
+// log record attributes (apmlog.get) or metric data point attributes (apmmetric.get)
+export type ApmAttributeScope = 'resource' | 'scope' | 'log' | 'metric';
 
 export interface ApmAttributeFilter {
   scope: ApmAttributeScope;
   key: string;
   value: string;
-  // apmlog.get attribute operators: 0 Contains, 1 Equals, 2 Does not contain,
+  // APM attribute operators: 0 Contains, 1 Equals, 2 Does not contain,
   // 3 Does not equal, 4 Exists, 5 Does not exist
   operator: number;
 }
@@ -65,6 +95,9 @@ export type ZabbixMetricsQuery = {
   evaltype?: ZabbixTagEvalType;
   functions?: MetricFunc[];
   options?: ZabbixQueryOptions;
+  // Metrics: data source ('item' when absent)
+  metricsSource?: MetricsSource;
+  apmMetric?: ApmMetricQuery;
   // Mutli-metric table
   tableConfig?: MultiMetricTableConfig;
   // Logs: data source ('item' when absent, for queries saved before APM support)

@@ -242,7 +242,7 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
 
   const supportsApplications = datasource.zabbix.supportsApplications();
   const logsSource: LogsSource = query.logsSource || c.LOGS_SOURCE_ITEM;
-  const apmSupported = datasource.zabbix.supportsApmLogsSync();
+  const apmSupported = datasource.zabbix.supportsApmSync();
 
   const logsSourceOptions = [
     {

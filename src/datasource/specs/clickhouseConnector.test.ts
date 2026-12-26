@@ -172,17 +172,28 @@ describe('ClickHouseConnector', () => {
         },
       };
       const query = ctx.connector.buildAPMLogsQuery(target, 15000, 15100);
-      expect(query).toContain(
-        "(mapContains(ResourceAttributes, 'env') AND positionCaseInsensitive(ResourceAttributes['env'], 'dev') > 0)"
-      );
-      expect(query).toContain("(mapContains(ScopeAttributes, 'lib') AND ScopeAttributes['lib'] = 'otel')");
-      expect(query).toContain(
-        "(NOT mapContains(LogAttributes, 'tenant') OR positionCaseInsensitive(LogAttributes['tenant'], 'acme') = 0)"
-      );
-      expect(query).toContain("(NOT mapContains(LogAttributes, 'code') OR LogAttributes['code'] != '500')");
-      expect(query).toContain("mapContains(LogAttributes, 'user')");
+      expect(query).toContain("positionCaseInsensitive(ResourceAttributes['env'], 'dev') > 0");
+      expect(query).toContain("(mapContains(ScopeAttributes, 'lib') AND ScopeAttributes['lib'] IN ('otel'))");
+      expect(query).toContain("positionCaseInsensitive(LogAttributes['tenant'], 'acme') = 0");
+      expect(query).toContain("(NOT mapContains(LogAttributes, 'code') OR LogAttributes['code'] NOT IN ('500'))");
+      expect(query).toContain("AND mapContains(LogAttributes, 'user')");
       expect(query).toContain("NOT mapContains(LogAttributes, 'debug')");
       expect(query).not.toContain('skipped: no key');
+    });
+
+    it('should match any of several values of one attribute, like apmlog.get', () => {
+      const target = {
+        apmFilter: {
+          attributes: [
+            { scope: 'log', key: 'http.route', value: '/pay', operator: 1 },
+            { scope: 'log', key: 'http.route', value: '/cart', operator: 1 },
+          ],
+        },
+      };
+      const query = ctx.connector.buildAPMLogsQuery(target, 15000, 15100);
+      expect(query).toContain(
+        "(mapContains(LogAttributes, 'http.route') AND LogAttributes['http.route'] IN ('/pay', '/cart'))"
+      );
     });
 
     it('should escape quotes and backslashes in filter values', () => {
