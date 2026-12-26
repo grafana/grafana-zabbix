@@ -43,6 +43,32 @@ describe('Zabbix API connector', () => {
       ]);
     });
   });
+  describe('getHistory function', () => {
+    const items = [{ itemid: '1', value_type: '2' }];
+    const getParams = async (valueSearch?: string[]) => {
+      const connector = new ZabbixAPIConnector('admin', true, resourceClient);
+      connector.request = jest.fn().mockResolvedValue([]);
+      await connector.getHistory(items, 100, 200, 10, 'DESC', valueSearch);
+      return (connector.request as jest.Mock).mock.calls[0][1];
+    };
+
+    it('searches the value for a single text', async () => {
+      const params = await getParams(['Failed']);
+      expect(params.search).toEqual({ value: ['Failed'] });
+      expect(params.searchByAny).toBeUndefined();
+    });
+
+    it('matches any of several texts', async () => {
+      const params = await getParams(['Failed', 'Started']);
+      expect(params.search).toEqual({ value: ['Failed', 'Started'] });
+      expect(params.searchByAny).toBe(true);
+    });
+
+    it('does not search without texts', async () => {
+      expect(await getParams()).not.toHaveProperty('search');
+    });
+  });
+
   describe('getProxies function', () => {
     beforeAll(() => {
       jest.spyOn(ZabbixAPIConnector.prototype, 'initVersion').mockResolvedValue('');
@@ -933,6 +959,17 @@ describe('Zabbix API connector', () => {
         suppress_until: 1700003600,
       });
     });
+
+    it('passes cause_eventid for the rank as symptom action', async () => {
+      const connector = createConnector();
+      await connector.acknowledgeEvent('10', '', 256, undefined, undefined, '100500');
+      expect(connector.request).toHaveBeenCalledWith('event.acknowledge', {
+        eventids: '10',
+        message: '',
+        action: 256,
+        cause_eventid: '100500',
+      });
+    });
   });
 
   describe('version capabilities', () => {
@@ -956,6 +993,14 @@ describe('Zabbix API connector', () => {
       ['7.0.0', true],
     ])('supportsProblemSuppression for version %s is %s', (version, expected) => {
       expect(createConnector(version).supportsProblemSuppression()).toBe(expected);
+    });
+
+    it.each([
+      ['6.2.0', false],
+      ['6.4.0', true],
+      ['7.0.0', true],
+    ])('supportsCauseSymptomProblems for version %s is %s', (version, expected) => {
+      expect(createConnector(version).supportsCauseSymptomProblems()).toBe(expected);
     });
   });
 

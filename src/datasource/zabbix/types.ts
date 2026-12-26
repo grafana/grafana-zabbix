@@ -1,6 +1,7 @@
 export type zabbixMethodName =
   | 'alert.get'
   | 'apiinfo.version'
+  | 'apmlog.get'
   | 'event.acknowledge'
   | 'event.get'
   | 'history.get'
@@ -37,7 +38,8 @@ export interface ZabbixConnector {
     message: string,
     action?: number,
     severity?: number,
-    suppress_until?: number
+    suppress_until?: number,
+    cause_eventid?: string
   ) => Promise<any>;
   getProxies: () => Promise<any>;
   getEventAlerts: (eventids) => Promise<any>;
