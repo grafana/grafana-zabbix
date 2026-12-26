@@ -307,6 +307,19 @@
       }
     },
     {
+      "id": "other.problemAnnotationsByDefault",
+      "key": "problemAnnotationsByDefault",
+      "label": "Show problem annotations on metric panels",
+      "description": "Annotate time series, candlestick, heatmap, state timeline, and status history panels with the problems of the triggers that use the items they query. Applies to Metrics and Item ID queries that don't set their own Problem annotations option.",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "defaultValue": false,
+      "tags": ["frontend-only"],
+      "ui": {
+        "component": "switch"
+      }
+    },
+    {
       "id": "perUserAuth.enabled",
       "key": "perUserAuth",
       "label": "Enable per-user authentication",
@@ -474,12 +487,13 @@
     {
       "id": "other",
       "title": "Other & Per-User Authentication",
-      "description": "Problem acknowledgment permissions, data alignment, per-user Zabbix RBAC, and Private Data Source Connect.",
+      "description": "Problem acknowledgment permissions, data alignment, problem annotations, per-user Zabbix RBAC, and Private Data Source Connect.",
       "order": 8,
       "optional": true,
       "fieldRefs": [
         "other.disableReadOnlyUsersAck",
         "other.disableDataAlignment",
+        "other.problemAnnotationsByDefault",
         "perUserAuth.enabled",
         "perUserAuth.field",
         "perUserAuth.excludeUsers",

@@ -76,6 +76,7 @@
     "mydomain",
     "noexec",
     "npmPreapprovedPackages",
+    "objectids",
     "opdata",
     "percpu",
     "psql",

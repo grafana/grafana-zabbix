@@ -736,6 +736,258 @@ describe('ZabbixDatasource', () => {
     });
   });
 
+  describe('When querying problem annotations for metric queries', () => {
+    const metricsTarget = (problemAnnotations?: any, extra: any = {}) => ({
+      refId: 'A',
+      queryType: '0',
+      group: { filter: 'Linux' },
+      host: { filter: 'web-01' },
+      application: { filter: '' },
+      itemTag: { filter: '' },
+      item: { filter: 'CPU utilization' },
+      options: {},
+      problemAnnotations,
+      ...extra,
+    });
+
+    const triggerA = { triggerid: '10', description: 'High CPU', priority: '4', items: [{ itemid: '1' }] };
+    const triggerB = { triggerid: '11', description: 'Low memory', priority: '2', items: [{ itemid: '2' }] };
+    // Problems are told apart by their start: 200 (CPU, acknowledged), 100 (CPU), 300 (memory)
+    const eventIds: Record<number, string> = { 1700000900000: '200', 1700000000000: '100', 1700000100000: '300' };
+    const ids = (res: any) =>
+      res.data[0].fields.find((f: any) => f.name === 'time').values.map((time: number) => eventIds[time]);
+    const itemIds = (entries: Array<[string, string[]]>) => new Map(entries.map(([ref, v]) => [ref, new Set(v)]));
+
+    beforeEach(() => {
+      ctx.ds.zabbix.getItemsFromTarget = jest.fn().mockResolvedValue([{ itemid: '1' }, { itemid: '2' }]);
+      ctx.ds.zabbix.getItemTriggers = jest.fn().mockResolvedValue([triggerA, triggerB]);
+      ctx.ds.zabbix.getTriggerEvents = jest.fn().mockResolvedValue([
+        { eventid: '101', objectid: '10', clock: '1700000300', value: '0', name: 'High CPU', severity: '0' },
+        {
+          eventid: '200',
+          objectid: '10',
+          clock: '1700000900',
+          value: '1',
+          name: 'High CPU',
+          severity: '4',
+          r_eventid: '0',
+          acknowledged: '1',
+        },
+        {
+          eventid: '100',
+          objectid: '10',
+          clock: '1700000000',
+          value: '1',
+          name: 'High CPU',
+          severity: '4',
+          r_eventid: '101',
+        },
+        {
+          eventid: '300',
+          objectid: '11',
+          clock: '1700000100',
+          value: '1',
+          name: 'Low memory',
+          severity: '2',
+          r_eventid: '0',
+        },
+      ]);
+    });
+
+    it('does nothing for queries saved without the setting', async () => {
+      const res = await ctx.ds.queryProblemAnnotations({ ...ctx.options, targets: [metricsTarget()] });
+
+      expect(res.data).toEqual([]);
+      expect(ctx.ds.zabbix.getItemsFromTarget).not.toHaveBeenCalled();
+      expect(ctx.ds.zabbix.getItemTriggers).not.toHaveBeenCalled();
+      expect(ctx.ds.zabbix.getTriggerEvents).not.toHaveBeenCalled();
+    });
+
+    it('uses the item ids of the returned series without resolving the query again', async () => {
+      const target = metricsTarget({ enabled: true });
+
+      await ctx.ds.queryProblemAnnotations({ ...ctx.options, targets: [target] }, itemIds([['A', ['2']]]));
+
+      expect(ctx.ds.zabbix.getItemsFromTarget).not.toHaveBeenCalled();
+      expect(ctx.ds.zabbix.getItemTriggers).toHaveBeenCalledWith(['2']);
+      // Only the trigger of item 2
+      expect(ctx.ds.zabbix.getTriggerEvents.mock.calls[0][0]).toEqual(['11']);
+    });
+
+    it('resolves the query only when its series carry no item ids', async () => {
+      const target = metricsTarget({ enabled: true });
+
+      await ctx.ds.queryProblemAnnotations({ ...ctx.options, targets: [target] }, itemIds([['B', ['9']]]));
+
+      expect(ctx.ds.zabbix.getItemsFromTarget).toHaveBeenCalledTimes(1);
+      expect(ctx.ds.zabbix.getItemTriggers).toHaveBeenCalledWith(['1', '2']);
+    });
+
+    it('annotates with problems, ending each region at its recovery from the same events call', async () => {
+      const target = metricsTarget({ enabled: true });
+
+      const res = await ctx.ds.queryProblemAnnotations({ ...ctx.options, targets: [target] });
+
+      expect(ctx.ds.zabbix.getTriggerEvents).toHaveBeenCalledTimes(1);
+      const [triggerids, , , limit] = ctx.ds.zabbix.getTriggerEvents.mock.calls[0];
+      expect(triggerids).toEqual(['10', '11']);
+      expect(limit).toBe(2000);
+      expect(res.data).toHaveLength(1);
+      expect(res.data[0].meta.dataTopic).toBe('annotations');
+      expect(ids(res)).toEqual(['200', '100', '300']);
+      const timeEnd = res.data[0].fields.find((f: any) => f.name === 'timeEnd').values;
+      expect(timeEnd[1]).toBe(1700000300000);
+    });
+
+    it('makes one trigger and one events call for a panel with several queries', async () => {
+      const targets = [
+        metricsTarget({ enabled: true, minSeverity: 4 }),
+        metricsTarget({ enabled: true, triggerFilter: '/memory/' }, { refId: 'B' }),
+      ];
+
+      const res = await ctx.ds.queryProblemAnnotations(
+        { ...ctx.options, targets },
+        itemIds([
+          ['A', ['1']],
+          ['B', ['2']],
+        ])
+      );
+
+      expect(ctx.ds.zabbix.getItemTriggers).toHaveBeenCalledTimes(1);
+      expect(ctx.ds.zabbix.getItemTriggers).toHaveBeenCalledWith(['1', '2']);
+      expect(ctx.ds.zabbix.getTriggerEvents).toHaveBeenCalledTimes(1);
+      expect(ctx.ds.zabbix.getTriggerEvents.mock.calls[0][0]).toEqual(['10', '11']);
+      // A: CPU problems at High or above; B: memory problems of any severity
+      expect(ids(res)).toEqual(['200', '100', '300']);
+    });
+
+    it("applies each query's own filters", async () => {
+      const targets = [
+        metricsTarget({ enabled: true, hideAcknowledged: true }),
+        metricsTarget({ enabled: true, minSeverity: 3 }, { refId: 'B' }),
+      ];
+
+      const res = await ctx.ds.queryProblemAnnotations(
+        { ...ctx.options, targets },
+        itemIds([
+          ['A', ['1']],
+          ['B', ['2']],
+        ])
+      );
+
+      // A hides acknowledged 200; B's Warning 300 is below Average
+      expect(ids(res)).toEqual(['100']);
+    });
+
+    it('skips the events call when the trigger filter matches nothing', async () => {
+      const target = metricsTarget({ enabled: true, triggerFilter: 'No such trigger' });
+
+      const res = await ctx.ds.queryProblemAnnotations({ ...ctx.options, targets: [target] });
+
+      expect(ctx.ds.zabbix.getTriggerEvents).not.toHaveBeenCalled();
+      expect(res.data).toEqual([]);
+    });
+
+    it('uses item ids directly for Item ID queries', async () => {
+      const target = metricsTarget({ enabled: true }, { queryType: '3', itemids: '5, 6' });
+
+      await ctx.ds.queryProblemAnnotations({ ...ctx.options, targets: [target] });
+
+      expect(ctx.ds.zabbix.getItemsFromTarget).not.toHaveBeenCalled();
+      expect(ctx.ds.zabbix.getItemTriggers).toHaveBeenCalledWith(['5', '6']);
+    });
+
+    it('turns on for every metric query when the data source default is on', async () => {
+      ctx.ds.problemAnnotationsByDefault = true;
+
+      const res = await ctx.ds.queryProblemAnnotations({
+        ...ctx.options,
+        targets: [metricsTarget(), metricsTarget({ enabled: false }, { refId: 'B', item: { filter: 'Memory' } })],
+      });
+
+      expect(ctx.ds.zabbix.getItemsFromTarget).toHaveBeenCalledTimes(1);
+      expect(res.data).toHaveLength(1);
+    });
+
+    it('applies the data source default only to panels that draw annotations', async () => {
+      ctx.ds.problemAnnotationsByDefault = true;
+      const run = (panelPluginId: string, target: any) =>
+        ctx.ds.queryProblemAnnotations({ ...ctx.options, panelPluginId, targets: [target] });
+
+      expect((await run('stat', metricsTarget())).data).toEqual([]);
+      expect(ctx.ds.zabbix.getItemTriggers).not.toHaveBeenCalled();
+
+      expect((await run('timeseries', metricsTarget())).data).toHaveLength(1);
+      // A query that turns them on itself keeps them, for example for a Dashboard data source panel
+      expect((await run('stat', metricsTarget({ enabled: true }))).data).toHaveLength(1);
+    });
+
+    describe('when adding them to the response', () => {
+      const series = { refId: 'A', fields: [] };
+      const annotations = { name: 'Zabbix problems', fields: [] };
+      const collect = (request: any) => {
+        const emitted: any[] = [];
+        ctx.ds
+          .addProblemAnnotations(request, { data: [series], state: 'Done' }, new Map())
+          .subscribe((response: any) => emitted.push(response));
+        return emitted;
+      };
+      const annotated = () => ({ ...ctx.options, targets: [metricsTarget({ enabled: true })] });
+
+      beforeEach(() => {
+        jest.useFakeTimers();
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      const annotationsAfter = (ms: number) => {
+        ctx.ds.queryProblemAnnotations = jest.fn(
+          () => new Promise((resolve) => setTimeout(() => resolve({ data: [annotations] }), ms))
+        );
+      };
+
+      it('emits once when no query uses annotations', () => {
+        annotationsAfter(0);
+
+        expect(collect({ ...ctx.options, targets: [metricsTarget()] })).toEqual([{ data: [series], state: 'Done' }]);
+        expect(ctx.ds.queryProblemAnnotations).not.toHaveBeenCalled();
+      });
+
+      it('emits once when the annotations arrive quickly', async () => {
+        annotationsAfter(100);
+        const emitted = collect(annotated());
+
+        await jest.advanceTimersByTimeAsync(5000);
+
+        expect(emitted).toEqual([{ data: [series, annotations], state: 'Done' }]);
+      });
+
+      it('emits the data first, as streaming, when the annotations are slow', async () => {
+        annotationsAfter(2000);
+        const emitted = collect(annotated());
+
+        await jest.advanceTimersByTimeAsync(1000);
+        expect(emitted).toEqual([{ data: [series], state: 'Streaming' }]);
+
+        await jest.advanceTimersByTimeAsync(4000);
+        expect(emitted).toHaveLength(2);
+        expect(emitted[1]).toEqual({ data: [series, annotations], state: 'Done' });
+      });
+    });
+
+    it('returns no annotations instead of failing the panel when the API errors', async () => {
+      ctx.ds.zabbix.getItemTriggers = jest.fn().mockRejectedValue(new Error('boom'));
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+      const res = await ctx.ds.queryProblemAnnotations({ ...ctx.options, targets: [metricsTarget({ enabled: true })] });
+
+      expect(res.data).toEqual([]);
+      warn.mockRestore();
+    });
+  });
+
   describe('When resolving items by tag regex', () => {
     it('returns no items without making an unfiltered request when no tags match', async () => {
       ctx.ds.zabbix.getHosts = jest.fn().mockResolvedValue([{ hostid: '10001' }]);
@@ -1630,6 +1882,21 @@ describe('ZabbixDatasource', () => {
     it('should leave queries without host tag filters untouched', () => {
       const [result] = ctx.ds.interpolateVariablesInQueries([{ refId: 'A' } as any], {});
       expect(result.hostTags).toBeUndefined();
+    });
+
+    it('should interpolate the problem annotations trigger filter like the item filter', () => {
+      // utils.replaceTemplateVars is stubbed in this spec; make it resolve one variable
+      (utils.replaceTemplateVars as jest.Mock).mockImplementation((_srv, prop) =>
+        prop === '$trig' ? '/^High CPU$/' : prop
+      );
+      const problemAnnotations = { enabled: true, minSeverity: 2, triggerFilter: '$trig' };
+
+      const [result] = ctx.ds.interpolateVariablesInQueries([{ refId: 'A', problemAnnotations } as any], {});
+
+      expect(result.problemAnnotations).toEqual({ enabled: true, minSeverity: 2, triggerFilter: '/^High CPU$/' });
+      // The saved query keeps the variable
+      expect(problemAnnotations.triggerFilter).toBe('$trig');
+      (utils.replaceTemplateVars as jest.Mock).mockImplementation((_srv, prop) => prop);
     });
 
     describe('problem tag filters', () => {
