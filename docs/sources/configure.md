@@ -132,7 +132,7 @@ If you restrict a role with an API allow list, add the methods for the features 
 | `hostgroup.get` | Host groups in queries, template variables, and the query editor. | Yes |
 | `host.get` | Hosts in queries, template variables, and the query editor. Host details in problems. | Yes |
 | `item.get` | Items, item tags, and last values. | Yes |
-| `history.get` | History data for metric and text queries. | Yes |
+| `history.get` | History data for metric, text, and log queries. | Yes |
 | `trend.get` | Trend data for long time ranges. | Yes, unless trends are disabled or read through Direct DB Connection |
 | `valuemap.get` | Value mappings for item values. | Only with **Use Zabbix value mapping**. If Zabbix denies it, values show without mappings. |
 | `usermacro.get` | User macros queries and macro expansion in item names. | Yes |
@@ -143,7 +143,8 @@ If you restrict a role with an API allow list, add the methods for the features 
 | `user.get` | Names of the users who acknowledged a problem. | For problems |
 | `proxy.get` | Proxy filter and proxy names in problems and triggers queries. | For problems and triggers |
 | `alert.get` | Notifications sent for a problem, shown in the problem details. | For the Problems panel |
-| `event.acknowledge` | Acknowledging or unacknowledging a problem, adding a message, changing severity, suppressing or unsuppressing a problem, or closing a problem from the Problems panel. | Optional |
+| `apmlog.get` | Logs queries with the **APM logs** source. | Only on Zabbix 8.0 and later, unless read through a ClickHouse Direct DB Connection |
+| `event.acknowledge` | Acknowledging or unacknowledging a problem, adding a message, changing severity, suppressing or unsuppressing a problem, ranking a problem as cause or symptom, or closing a problem from the Problems panel. | Optional |
 | `script.get` | Listing the scripts available for a host in the Problems panel. | Optional |
 | `script.execute` | Running a script from the Problems panel. | Optional |
 | `service.get` | Services queries. | For services and SLA |
@@ -156,7 +157,7 @@ The plugin also calls `apiinfo.version` to detect the Zabbix version and, with *
 
 Some methods also depend on other settings of the role:
 
-- `event.acknowledge` requires the matching options under **Access to actions**, such as **Add problem comments**, **Acknowledge problems**, **Change severity**, **Suppress problems**, and **Close problems**.
+- `event.acknowledge` requires the matching options under **Access to actions**, such as **Add problem comments**, **Acknowledge problems**, **Change severity**, **Suppress problems**, **Change problem ranking**, and **Close problems**.
 - `script.execute` requires **Execute scripts** under **Access to actions**.
 - The `token.*` methods require **Manage API tokens** under **Access to actions**. With per-user authentication, the user configured in the data source manages tokens for other users, which Zabbix allows only for roles with this permission.
 
