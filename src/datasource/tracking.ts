@@ -4,6 +4,7 @@ import { ZabbixMetricsQuery } from './types/query';
 import {
   MODE_ITEMID,
   MODE_ITSERVICE,
+  MODE_LOGS,
   MODE_MACROS,
   METRICS_SOURCE_APM,
   MODE_METRICS,
@@ -43,6 +44,9 @@ export const trackRequest = (request: DataQueryRequest<ZabbixMetricsQuery>): voi
         break;
       case MODE_MACROS:
         properties.queryType = 'Macros';
+        break;
+      case MODE_LOGS:
+        properties.queryType = 'Logs';
         break;
     }
 
