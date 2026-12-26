@@ -34,7 +34,7 @@ test('resolves {ITEM.VALUE} per problem when several events from one trigger lan
   await expect(rows).toHaveCount(3);
 
   for (let i = 0; i < 3; i++) {
-    await rows.nth(i).locator('button:has(i.fa-info-circle)').click();
+    await rows.nth(i).getByRole('button', { name: 'Show problem details' }).click();
   }
 
   // Each of the three problems must show the value that generated it, not the
