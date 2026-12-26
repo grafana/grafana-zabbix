@@ -17,18 +17,6 @@ type BaseQuery = { queryType: QueryType; datasourceUid?: string } & DataQuery;
 
 export type MetricsSource = typeof c.METRICS_SOURCE_ITEM | typeof c.METRICS_SOURCE_APM;
 
-// Attribute scopes apmmetric.get can filter on: data point attributes, resource attributes
-// and instrumentation scope attributes
-export type ApmMetricAttributeScope = 'metric' | 'resource' | 'scope';
-
-export interface ApmMetricAttributeFilter {
-  scope: ApmMetricAttributeScope;
-  key: string;
-  value: string;
-  // 0 Contains, 1 Equals, 2 Does not contain, 3 Does not equal, 4 Exists, 5 Does not exist
-  operator: number;
-}
-
 export type ApmSumMode = 'auto' | 'rate' | 'increase' | 'raw';
 export type ApmHistogramMode = 'quantiles' | 'average' | 'count' | 'buckets';
 export type ApmAggregation = 'sum' | 'avg' | 'min' | 'max';
@@ -39,7 +27,7 @@ export interface ApmMetricQuery {
   service?: string;
   // Exact metric name
   metric?: string;
-  attributes?: ApmMetricAttributeFilter[];
+  attributes?: ApmAttributeFilter[];
   // How Sum metrics are returned. 'auto': rate for monotonic sums, raw values otherwise
   sumMode?: ApmSumMode;
   // How Histogram and Exponential histogram metrics are returned ('quantiles' when absent)
@@ -58,14 +46,15 @@ export interface ApmMetricQuery {
 
 export type LogsSource = typeof c.LOGS_SOURCE_ITEM | typeof c.LOGS_SOURCE_APM;
 
-// OTEL attribute scopes of the Zabbix 8.0 APM log object (apmlog.get)
-export type ApmAttributeScope = 'resource' | 'scope' | 'log';
+// OTEL attribute scopes the Zabbix 8.0 APM API filters on: resource and scope attributes, plus
+// log record attributes (apmlog.get) or metric data point attributes (apmmetric.get)
+export type ApmAttributeScope = 'resource' | 'scope' | 'log' | 'metric';
 
 export interface ApmAttributeFilter {
   scope: ApmAttributeScope;
   key: string;
   value: string;
-  // apmlog.get attribute operators: 0 Contains, 1 Equals, 2 Does not contain,
+  // APM attribute operators: 0 Contains, 1 Equals, 2 Does not contain,
   // 3 Does not equal, 4 Exists, 5 Does not exist
   operator: number;
 }

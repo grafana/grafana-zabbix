@@ -444,7 +444,7 @@ describe('ZabbixDatasource', () => {
   describe('When querying APM logs', () => {
     beforeEach(() => {
       ctx.ds.replaceTemplateVars = (str) => str;
-      ctx.ds.zabbix.supportsApmLogs = jest.fn().mockResolvedValue(true);
+      ctx.ds.zabbix.supportsApm = jest.fn().mockResolvedValue(true);
       ctx.ds.zabbix.zabbixAPI.getAPMLogs = jest.fn().mockResolvedValue([
         {
           timestamp: 1794394366205144253,
@@ -592,7 +592,7 @@ describe('ZabbixDatasource', () => {
     });
 
     it('should fail with a clear error when Zabbix is older than 8.0', async () => {
-      ctx.ds.zabbix.supportsApmLogs = jest.fn().mockResolvedValue(false);
+      ctx.ds.zabbix.supportsApm = jest.fn().mockResolvedValue(false);
       await expect(ctx.ds.frontendQuery(ctx.options)).rejects.toThrow('APM logs require Zabbix 8.0 or higher');
     });
 

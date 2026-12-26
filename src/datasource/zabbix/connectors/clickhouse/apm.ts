@@ -1,8 +1,8 @@
-import { ApmMetricAttributeFilter, ApmMetricAttributeScope } from '../../../types/query';
+import { ApmAttributeFilter, ApmAttributeScope } from '../../../types/query';
 
 /**
- * SQL for reading APM (OpenTelemetry) metrics straight from the Zabbix 8.0 telemetry
- * tables in ClickHouse. Unlike apmmetric.get, ClickHouse can downsample: every query
+ * SQL for the Zabbix 8.0 APM (OpenTelemetry) telemetry tables in ClickHouse: the attribute
+ * filter and quoting helpers shared with APM logs, and the APM metrics queries. Unlike apmmetric.get, ClickHouse can downsample: every query
  * returns at most one data point per series and interval, shaped like a raw data point
  * so the plugin backend converts it the same way as points read through the API.
  */
@@ -15,13 +15,14 @@ export const APM_METRIC_TABLES = [
   { type: 3, table: 'otel_metrics_exponential_histogram' },
 ];
 
-const ATTRIBUTE_COLUMNS: Record<ApmMetricAttributeScope, string> = {
+// Attribute map columns of the otel_metrics_* tables, by filter scope
+export const METRIC_ATTRIBUTE_COLUMNS: Partial<Record<ApmAttributeScope, string>> = {
   metric: 'Attributes',
   resource: 'ResourceAttributes',
   scope: 'ScopeAttributes',
 };
 
-// Attribute filter operators of apmmetric.get
+// APM attribute filter operators
 const OP_CONTAINS = 0;
 const OP_EQUALS = 1;
 const OP_NOT_CONTAINS = 2;
@@ -36,7 +37,7 @@ const DELTA = 1;
 export interface ApmMetricPointsQueryOptions {
   services: string[];
   metrics: string[];
-  attributes?: ApmMetricAttributeFilter[];
+  attributes?: ApmAttributeFilter[];
   // Unix seconds, both inclusive
   timeFrom: number;
   timeTill: number;
@@ -62,10 +63,15 @@ function toSeconds(value: number): number {
 }
 
 /**
- * Conditions for attribute filters, with the semantics of the Zabbix API: conditions
- * on the same attribute and operator are alternatives, everything else must match.
+ * Conditions for attribute filters, with the semantics of the Zabbix API (as in its
+ * CClickHouseHelper::addAttributeFilter): conditions on the same attribute and operator
+ * are alternatives, everything else must match. Filters whose scope has no column in
+ * `columns` are not applied.
  */
-export function buildAttributeConditions(filters: ApmMetricAttributeFilter[] = []): string[] {
+export function buildAttributeConditions(
+  filters: ApmAttributeFilter[] = [],
+  columns: Partial<Record<ApmAttributeScope, string>>
+): string[] {
   const grouped = new Map<string, { column: string; key: string; operators: Map<number, string[]> }>();
   for (const filter of filters) {
     if (!filter.key || !filter.key.trim()) {
@@ -76,7 +82,10 @@ export function buildAttributeConditions(filters: ApmMetricAttributeFilter[] = [
     if (operator === OP_CONTAINS && value === '') {
       operator = OP_EXISTS;
     }
-    const column = ATTRIBUTE_COLUMNS[filter.scope] ?? ATTRIBUTE_COLUMNS.metric;
+    const column = columns[filter.scope];
+    if (!column) {
+      continue;
+    }
     const groupKey = `${column}\u0000${filter.key}`;
     if (!grouped.has(groupKey)) {
       grouped.set(groupKey, { column, key: filter.key, operators: new Map() });
@@ -136,7 +145,7 @@ function buildWhere(
   timeTill: number,
   services: string[],
   metrics: string[],
-  attributes?: ApmMetricAttributeFilter[]
+  attributes?: ApmAttributeFilter[]
 ): string {
   const conditions = [
     `TimeUnix >= toDateTime64(${toSeconds(timeFrom)}, 9)`,
@@ -148,7 +157,7 @@ function buildWhere(
   if (services.length > 0) {
     conditions.push(`ServiceName IN (${quoteList(services)})`);
   }
-  conditions.push(...buildAttributeConditions(attributes));
+  conditions.push(...buildAttributeConditions(attributes, METRIC_ATTRIBUTE_COLUMNS));
   return conditions.join(' AND ');
 }
 

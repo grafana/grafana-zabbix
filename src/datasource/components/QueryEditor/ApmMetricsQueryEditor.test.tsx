@@ -15,8 +15,8 @@ jest.mock('../../../components', () => ({
   },
 }));
 
-jest.mock('./ApmMetricAttributeFiltersEditor', () => ({
-  ApmMetricAttributeFiltersEditor: (props: any) => {
+jest.mock('./ApmAttributeFiltersEditor', () => ({
+  ApmAttributeFiltersEditor: (props: any) => {
     attributeFiltersSpy(props);
     return null;
   },
@@ -111,7 +111,7 @@ describe('ApmMetricsQueryEditor', () => {
       'http.server.request.count',
       'checkout'
     );
-    expect(attributeFiltersSpy.mock.lastCall[0].attributes.metric).toEqual({ 'http.route': ['/pay'] });
+    expect(attributeFiltersSpy.mock.lastCall[0].suggestions.metric).toEqual({ 'http.route': ['/pay'] });
   });
 
   it('shows only the conversion that applies to the type of the selected metric', async () => {

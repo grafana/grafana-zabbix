@@ -216,8 +216,7 @@ export const QueryEditor = ({
 
   const isApmMetrics = queryType === c.MODE_METRICS && query.metricsSource === c.METRICS_SOURCE_APM;
   // The source is offered on Zabbix 8.0+, and for a query that already uses APM metrics
-  const showMetricsSource =
-    queryType === c.MODE_METRICS && (isApmMetrics || datasource.zabbix.supportsApmMetricsSync());
+  const showMetricsSource = queryType === c.MODE_METRICS && (isApmMetrics || datasource.zabbix.supportsApmSync());
 
   const onMetricsSourceChange = (option: ComboboxOption<MetricsSource>) => {
     onChangeInternal({ ...query, metricsSource: option.value });

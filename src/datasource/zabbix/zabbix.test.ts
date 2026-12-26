@@ -838,11 +838,11 @@ describe('Zabbix', () => {
   });
 
   describe('APM metrics lookups', () => {
-    it('supportsApmMetricsSync() requires Zabbix 8.0', () => {
+    it('supportsApmSync() requires Zabbix 8.0', () => {
       zabbix.version = '7.4.2';
-      expect(zabbix.supportsApmMetricsSync()).toBe(false);
+      expect(zabbix.supportsApmSync()).toBe(false);
       zabbix.version = '8.0.0';
-      expect(zabbix.supportsApmMetricsSync()).toBe(true);
+      expect(zabbix.supportsApmSync()).toBe(true);
     });
 
     it('getApmMetricCatalog() lists the services and metrics seen in the sampled data points', async () => {

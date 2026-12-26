@@ -415,13 +415,6 @@ export class Zabbix implements ZabbixConnector {
     });
   }
 
-  // Zabbix 8.0+ exposes APM (OpenTelemetry) metrics over the API (apmmetric.get)
-  supportsApmMetricsSync() {
-    const version = this.version || this.zabbixAPI.version;
-    // Unknown version: offer the feature, the backend reports a clear error if unsupported
-    return version ? semver.gte(version, c.ZABBIX_APM_METRICS_MIN_VERSION) : true;
-  }
-
   /**
    * Services and metrics seen in the newest APM data points of the time range.
    * Zabbix has no method that lists metric names, so they are sampled from the data.
@@ -496,13 +489,13 @@ export class Zabbix implements ZabbixConnector {
     return buildApmMetricAttributes(points);
   }
 
-  // Zabbix 8.0+ exposes OTEL/APM data over the API (apmlog.get and friends)
-  async supportsApmLogs() {
+  // Zabbix 8.0+ exposes OTEL/APM data over the API (apmlog.get, apmmetric.get and friends)
+  async supportsApm() {
     const version = await this.getVersion();
     return version ? semver.gte(version, c.ZABBIX_APM_MIN_VERSION) : false;
   }
 
-  supportsApmLogsSync() {
+  supportsApmSync() {
     const version = this.version || this.zabbixAPI.version;
     // Unknown version: offer the feature, the query path reports a clear error if unsupported
     return version ? semver.gte(version, c.ZABBIX_APM_MIN_VERSION) : true;

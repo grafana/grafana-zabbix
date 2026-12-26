@@ -8,14 +8,15 @@ import { useInterpolatedQuery } from '../../hooks/useInterpolatedQuery';
 import {
   ApmAggregation,
   ApmHistogramMode,
-  ApmMetricAttributeFilter,
+  ApmAttributeFilter,
+  ApmAttributeScope,
   ApmMetricQuery,
   ApmSumMode,
   ZabbixMetricsQuery,
 } from '../../types/query';
 import { ApmMetricInfo } from '../../zabbix/types';
 import { MetricPicker } from '../../../components';
-import { ApmMetricAttributeFiltersEditor } from './ApmMetricAttributeFiltersEditor';
+import { ApmAttributeFiltersEditor } from './ApmAttributeFiltersEditor';
 import { QueryEditorRow } from './QueryEditorRow';
 import { getVariableOptions } from './utils';
 
@@ -34,6 +35,12 @@ const APM_METRIC_TYPE_NAMES: Record<number, string> = {
   [c.APM_METRIC_TYPE_HISTOGRAM]: 'Histogram',
   [c.APM_METRIC_TYPE_EXPONENTIAL_HISTOGRAM]: 'Exponential histogram',
 };
+
+const metricAttributeScopes: Array<ComboboxOption<ApmAttributeScope>> = [
+  { value: 'metric', label: 'Metric', description: 'Data point attributes' },
+  { value: 'resource', label: 'Resource', description: 'Resource attributes' },
+  { value: 'scope', label: 'Scope', description: 'Instrumentation scope attributes' },
+];
 
 const sumModeOptions: Array<ComboboxOption<ApmSumMode>> = [
   { value: 'auto', label: 'Auto', description: 'Rate for monotonic sums (counters), raw values otherwise' },
@@ -189,10 +196,11 @@ export const ApmMetricsQueryEditor = ({ query, datasource, range, onChange }: Pr
           labelWidth={LABEL_WIDTH}
           tooltip="Return only the series whose attributes match all of the conditions."
         >
-          <ApmMetricAttributeFiltersEditor
+          <ApmAttributeFiltersEditor
             value={apm.attributes}
-            attributes={attributes}
-            onChange={(filters: ApmMetricAttributeFilter[]) => onApmChange({ attributes: filters })}
+            scopes={metricAttributeScopes}
+            suggestions={attributes}
+            onChange={(filters: ApmAttributeFilter[]) => onApmChange({ attributes: filters })}
           />
         </InlineField>
       </QueryEditorRow>

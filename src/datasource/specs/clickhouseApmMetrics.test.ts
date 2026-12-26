@@ -5,8 +5,9 @@ import {
   buildApmMetricPointsQuery,
   buildApmMetricTablesQuery,
   buildAttributeConditions,
+  METRIC_ATTRIBUTE_COLUMNS,
   quoteString,
-} from '../zabbix/connectors/clickhouse/apmMetrics';
+} from '../zabbix/connectors/clickhouse/apm';
 import { ClickHouseConnector } from '../zabbix/connectors/clickhouse/clickhouseConnector';
 
 jest.mock(
@@ -30,14 +31,17 @@ describe('ClickHouse APM metrics SQL', () => {
 
   describe('buildAttributeConditions()', () => {
     it('maps scopes to columns and operators to conditions', () => {
-      const conditions = buildAttributeConditions([
-        { scope: 'metric', key: 'http.route', value: '/pay', operator: 1 },
-        { scope: 'resource', key: 'host.name', value: 'web', operator: 0 },
-        { scope: 'scope', key: 'lib', value: '', operator: 4 },
-        { scope: 'metric', key: 'debug', value: '', operator: 5 },
-        { scope: 'metric', key: 'status', value: '500', operator: 3 },
-        { scope: 'metric', key: 'path', value: 'health', operator: 2 },
-      ]);
+      const conditions = buildAttributeConditions(
+        [
+          { scope: 'metric', key: 'http.route', value: '/pay', operator: 1 },
+          { scope: 'resource', key: 'host.name', value: 'web', operator: 0 },
+          { scope: 'scope', key: 'lib', value: '', operator: 4 },
+          { scope: 'metric', key: 'debug', value: '', operator: 5 },
+          { scope: 'metric', key: 'status', value: '500', operator: 3 },
+          { scope: 'metric', key: 'path', value: 'health', operator: 2 },
+        ],
+        METRIC_ATTRIBUTE_COLUMNS
+      );
 
       expect(conditions).toEqual([
         "(mapContains(Attributes, 'http.route') AND Attributes['http.route'] IN ('/pay'))",
@@ -50,10 +54,13 @@ describe('ClickHouse APM metrics SQL', () => {
     });
 
     it('treats conditions on the same attribute and operator as alternatives, like the Zabbix API', () => {
-      const conditions = buildAttributeConditions([
-        { scope: 'metric', key: 'http.route', value: '/pay', operator: 1 },
-        { scope: 'metric', key: 'http.route', value: '/cart', operator: 1 },
-      ]);
+      const conditions = buildAttributeConditions(
+        [
+          { scope: 'metric', key: 'http.route', value: '/pay', operator: 1 },
+          { scope: 'metric', key: 'http.route', value: '/cart', operator: 1 },
+        ],
+        METRIC_ATTRIBUTE_COLUMNS
+      );
       expect(conditions).toEqual([
         "(mapContains(Attributes, 'http.route') AND Attributes['http.route'] IN ('/pay', '/cart'))",
       ]);
@@ -61,24 +68,33 @@ describe('ClickHouse APM metrics SQL', () => {
 
     it('reads an empty Contains as Exists and skips conditions without a key', () => {
       expect(
-        buildAttributeConditions([
-          { scope: 'metric', key: 'http.route', value: '', operator: 0 },
-          { scope: 'metric', key: ' ', value: 'x', operator: 1 },
-        ])
+        buildAttributeConditions(
+          [
+            { scope: 'metric', key: 'http.route', value: '', operator: 0 },
+            { scope: 'metric', key: ' ', value: 'x', operator: 1 },
+          ],
+          METRIC_ATTRIBUTE_COLUMNS
+        )
       ).toEqual(["mapContains(Attributes, 'http.route')"]);
     });
 
     it('drops contradicting Exists and Does not exist conditions on one attribute', () => {
       expect(
-        buildAttributeConditions([
-          { scope: 'metric', key: 'a', value: '', operator: 4 },
-          { scope: 'metric', key: 'a', value: '', operator: 5 },
-        ])
+        buildAttributeConditions(
+          [
+            { scope: 'metric', key: 'a', value: '', operator: 4 },
+            { scope: 'metric', key: 'a', value: '', operator: 5 },
+          ],
+          METRIC_ATTRIBUTE_COLUMNS
+        )
       ).toEqual([]);
     });
 
     it('quotes keys and values', () => {
-      const [condition] = buildAttributeConditions([{ scope: 'metric', key: "k'", value: "v'", operator: 1 }]);
+      const [condition] = buildAttributeConditions(
+        [{ scope: 'metric', key: "k'", value: "v'", operator: 1 }],
+        METRIC_ATTRIBUTE_COLUMNS
+      );
       expect(condition).toBe("(mapContains(Attributes, 'k\\'') AND Attributes['k\\''] IN ('v\\''))");
     });
   });

@@ -27,7 +27,6 @@ export const ZABBIX_APM_MIN_VERSION = '8.0.0';
 export const METRICS_SOURCE_ITEM = 'item';
 // APM (OpenTelemetry) metrics, Zabbix 8.0+ (apmmetric.get)
 export const METRICS_SOURCE_APM = 'apm';
-export const ZABBIX_APM_METRICS_MIN_VERSION = '8.0.0';
 // Raw data points one APM metrics query fetches by default (apmmetric.get cannot downsample)
 export const DEFAULT_APM_METRICS_MAX_POINTS = 50000;
 export const MAX_APM_METRICS_MAX_POINTS = 500000;

@@ -506,7 +506,7 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
    * Query APM/OTEL logs via apmlog.get (Zabbix 8.0+)
    */
   async queryApmLogsData(target, timeRange) {
-    const supported = await this.zabbix.supportsApmLogs();
+    const supported = await this.zabbix.supportsApm();
     if (!supported) {
       throw new Error('APM logs require Zabbix 8.0 or higher');
     }
