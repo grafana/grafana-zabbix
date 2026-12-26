@@ -5,15 +5,22 @@ import { ApmAttributeFilter, ApmAttributeScope } from 'datasource/types/query';
 interface Props {
   value?: ApmAttributeFilter[];
   onChange: (filters: ApmAttributeFilter[]) => void;
+  // Attribute scopes offered per filter; defaults to the apmlog.get scopes
+  scopes?: Array<ComboboxOption<ApmAttributeScope>>;
 }
 
-const scopeOptions: Array<ComboboxOption<ApmAttributeScope>> = [
+const logAttributeScopes: Array<ComboboxOption<ApmAttributeScope>> = [
   { value: 'resource', label: 'Resource' },
   { value: 'scope', label: 'Scope' },
   { value: 'log', label: 'Log' },
 ];
 
-// apmlog.get attribute filter operators
+export const traceAttributeScopes: Array<ComboboxOption<ApmAttributeScope>> = [
+  { value: 'resource', label: 'Resource' },
+  { value: 'span', label: 'Span' },
+];
+
+// apmlog.get / apmtrace.get attribute filter operators
 const operatorOptions: Array<ComboboxOption<number>> = [
   { value: 0, label: 'Contains' },
   { value: 1, label: 'Equals' },
@@ -26,13 +33,13 @@ const operatorOptions: Array<ComboboxOption<number>> = [
 const OP_EXISTS = 4;
 const OP_NOT_EXISTS = 5;
 
-export const ApmAttributeFiltersEditor = ({ value, onChange }: Props) => {
+export const ApmAttributeFiltersEditor = ({ value, onChange, scopes = logAttributeScopes }: Props) => {
   const filters = value ?? [];
   // Text being typed; one is enough because only one input has focus. Saved to the query on blur.
   const [draft, setDraft] = useState<{ index: number; field: 'key' | 'value'; text: string }>();
 
   const onAdd = () => {
-    onChange([...filters, { scope: 'resource', key: '', value: '', operator: 0 }]);
+    onChange([...filters, { scope: scopes[0].value, key: '', value: '', operator: 0 }]);
   };
 
   const onRemove = (index: number) => {
@@ -65,7 +72,7 @@ export const ApmAttributeFiltersEditor = ({ value, onChange }: Props) => {
             <Combobox
               value={filter.scope}
               onChange={(option: ComboboxOption<ApmAttributeScope>) => onFieldChange(index, 'scope', option.value)}
-              options={scopeOptions}
+              options={scopes}
               width={13}
             />
             <Input {...getTextInputProps(index, 'key')} width={19} placeholder="Attribute key" />

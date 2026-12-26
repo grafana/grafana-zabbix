@@ -2,6 +2,8 @@ export type zabbixMethodName =
   | 'alert.get'
   | 'apiinfo.version'
   | 'apmlog.get'
+  | 'apmspan.get'
+  | 'apmtrace.get'
   | 'application.get'
   | 'event.acknowledge'
   | 'event.get'

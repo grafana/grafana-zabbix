@@ -279,6 +279,8 @@ func TestValidateAPIMethod(t *testing.T) {
 		"host.get",
 		"history.get",
 		"apmlog.get",
+		"apmspan.get",
+		"apmtrace.get",
 		"item.get",
 		"event.acknowledge",
 		"script.execute",

@@ -111,6 +111,8 @@ var AllowedAPIMethods = map[string]bool{
 	"alert.get":         true,
 	"apiinfo.version":   true,
 	"apmlog.get":        true,
+	"apmspan.get":       true,
+	"apmtrace.get":      true,
 	"application.get":   true,
 	"event.acknowledge": true,
 	"event.get":         true,
