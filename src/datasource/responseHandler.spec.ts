@@ -1,5 +1,10 @@
 import { DataFrameType, FieldType, MutableDataFrame, TIME_SERIES_TIME_FIELD_NAME } from '@grafana/data';
-import responseHandler, { convertToWide, isConvertibleToWide, TIME_SERIES_MULTI_META } from './responseHandler';
+import responseHandler, {
+  alignFrames,
+  convertToWide,
+  isConvertibleToWide,
+  TIME_SERIES_MULTI_META,
+} from './responseHandler';
 
 describe('isConvertibleToWide', () => {
   const timeSeries = (refId: string) =>
@@ -86,5 +91,30 @@ describe('handleTriggersResponse count frame', () => {
     expect(frame.name).toBe('Count A');
     expect(frame.fields[1].name).toBe('Value');
     expect(frame.fields[1].values.at(0)).toBe(3);
+  });
+});
+
+describe('alignFrames', () => {
+  it('pads every field of a shifted frame so field lengths stay equal', () => {
+    const frames = alignFrames([
+      new MutableDataFrame({
+        fields: [
+          { name: 'Time', type: FieldType.time, values: [1000, 2000, 3000] },
+          { name: 'Service A', type: FieldType.number, values: [1, 2, 3] },
+        ],
+      }),
+      new MutableDataFrame({
+        fields: [
+          { name: 'Time', type: FieldType.time, config: { custom: { itemInterval: 1000 } }, values: [3000] },
+          { name: 'Service B', type: FieldType.number, values: [30] },
+          { name: 'Service C', type: FieldType.number, values: [300] },
+        ],
+      }),
+    ]);
+
+    expect(frames[1].fields[0].values.toArray()).toStrictEqual([1000, 2000, 3000]);
+    expect(frames[1].fields[1].values.toArray()).toStrictEqual([null, null, 30]);
+    expect(frames[1].fields[2].values.toArray()).toStrictEqual([null, null, 300]);
+    expect(frames[1].length).toStrictEqual(3);
   });
 });

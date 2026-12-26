@@ -864,6 +864,10 @@ export function isDataplaneDataFrame(data: DataFrame): boolean {
   return isTimeSeries && version !== undefined && (version[0] > 0 || version[1] > 0);
 }
 
+export function isLogsDataFrame(data: DataFrame): boolean {
+  return data.meta?.preferredVisualisationType === 'logs';
+}
+
 export function nonTimeSeriesDataFrame(data: DataFrame): boolean {
   return !data.fields.find((f) => f.type === FieldType.time || f.name === TIME_SERIES_TIME_FIELD_NAME);
 }
