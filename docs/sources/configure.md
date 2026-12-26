@@ -229,6 +229,33 @@ Larger messages mean higher memory usage in both Grafana and the plugin. Before 
 
 For more information about the `[plugin.plugin_id]` section and about overriding configuration with environment variables, refer to [Configure Grafana](https://grafana.com/docs/grafana/<GRAFANA_VERSION>/setup-grafana/configure-grafana/#pluginplugin_id).
 
+## Return metrics in the data plane format
+
+The `alexanderzobnin-zabbix-datasource.metrics-dataplane` feature flag makes metric queries return their results in the Grafana [data plane time series format](https://grafana.com/developers/dataplane/timeseries). The flag is off by default. While it's off, the data source returns results in the same shape as before.
+
+When the flag is on:
+
+- Each series is returned as a separate frame of type `timeseries-multi`, and its value field is named after the series, for example `srv01: CPU load`, instead of `Value`. Legends show the same names as before.
+- Series are no longer merged into a single wide frame, even when they share timestamps.
+- IT service SLA results are returned as `timeseries-wide` frames, and Triggers count results as `timeseries-multi` frames.
+- Server-side expressions and alert rules process the series through the Grafana data plane. Alert labels such as `host`, `item` and `item_key` don't change.
+
+Before you turn on the flag, check dashboards that depend on the previous shape:
+
+- Transformations and overrides that match the field name `Value`, such as **Organize fields**, **Filter fields by name** or field overrides by name, need the series name instead.
+- Bar chart, Pie chart and XY chart panels that show several series need a **Join by field** transformation on the time field. Table panels show a frame selector instead of merged columns.
+
+### Turn on the flag in self-managed Grafana
+
+In Grafana 11.6 or later, add the flag to the `[feature_toggles]` section of the Grafana configuration file, and then restart Grafana:
+
+```ini
+[feature_toggles]
+alexanderzobnin-zabbix-datasource.metrics-dataplane = true
+```
+
+If your Grafana instance evaluates feature flags through an OpenFeature (OFREP) provider, as Grafana Cloud does, the provider decides the flag and the `[feature_toggles]` setting has no effect.
+
 ## Verify the connection
 
 Click **Save & test** to verify the connection. A successful test displays the message "**Zabbix API version**" followed by the detected version number. If Direct DB Connection is enabled, the message also includes the database connector type.

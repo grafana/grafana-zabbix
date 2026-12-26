@@ -3,12 +3,14 @@ import {
   extractRegexLiteral,
   extractRegexLiterals,
   getItemNameSearchValues,
+  isDataplaneDataFrame,
   matchesProblemName,
   parseLegacyProblemTags,
   problemTagsToQueryParam,
   wildcardToRegex,
 } from './utils';
 import { TagOperatorValue } from './components/QueryEditor/types';
+import { DataFrame, DataFrameType, FieldType } from '@grafana/data';
 
 describe('wildcardToRegex', () => {
   it('matches a prefix wildcard, anchored and case-insensitive', () => {
@@ -343,5 +345,28 @@ describe('problemTagsToQueryParam', () => {
     expect(problemTagsToQueryParam([{ tag: 'app:component', value: 'db', operator: '0' as any }])).toEqual([
       { tag: 'app:component', value: 'db', operator: 0 },
     ]);
+  });
+});
+
+describe('isDataplaneDataFrame', () => {
+  const frame = (meta?: DataFrame['meta']): DataFrame => ({
+    meta,
+    fields: [{ name: 'Time', type: FieldType.time, values: [1000], config: {} }],
+    length: 1,
+  });
+
+  it('accepts versioned timeseries-multi and timeseries-wide frames', () => {
+    expect(isDataplaneDataFrame(frame({ type: DataFrameType.TimeSeriesMulti, typeVersion: [0, 1] }))).toBe(true);
+    expect(isDataplaneDataFrame(frame({ type: DataFrameType.TimeSeriesWide, typeVersion: [0, 1] }))).toBe(true);
+  });
+
+  // Multi-metric table sparkline frames declare the type without a version.
+  it('rejects a timeseries-multi frame without a type version', () => {
+    expect(isDataplaneDataFrame(frame({ type: DataFrameType.TimeSeriesMulti }))).toBe(false);
+    expect(isDataplaneDataFrame(frame({ type: DataFrameType.TimeSeriesMulti, typeVersion: [0, 0] }))).toBe(false);
+  });
+
+  it('rejects frames without a data plane type', () => {
+    expect(isDataplaneDataFrame(frame())).toBe(false);
   });
 });

@@ -22,6 +22,7 @@ func Test_resourceMux_rejectsArbitraryPaths(t *testing.T) {
 		"/zabbix-api-typo",
 		"/zabbix-api/extra",
 		"/db-connection-post/extra",
+		"/feature-flags/extra",
 	}
 	for _, path := range paths {
 		t.Run(path, func(t *testing.T) {

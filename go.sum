@@ -106,6 +106,8 @@ github.com/gopherjs/gopherjs v0.0.0-20181103185306-d547d1d9531e h1:JKmoR8x90Iww1
 github.com/gopherjs/gopherjs v0.0.0-20181103185306-d547d1d9531e/go.mod h1:wJfORRmW1u3UXTncJ5qlYoELFm8eSnnEO6hX4iZ3EWY=
 github.com/gorilla/mux v1.8.1 h1:TuBL49tXwgrFYWhqrNgrUNEY92u81SPhu7sTdzQEiWY=
 github.com/gorilla/mux v1.8.1/go.mod h1:AKf9I4AEqPTmMytcMc0KkNouC66V3BtZ4qD5fmWSiMQ=
+github.com/grafana/dataplane/sdata v0.0.9 h1:AGL1LZnCUG4MnQtnWpBPbQ8ZpptaZs14w6kE/MWfg7s=
+github.com/grafana/dataplane/sdata v0.0.9/go.mod h1:Jvs5ddpGmn6vcxT7tCTWAZ1mgi4sbcdFt9utQx5uMAU=
 github.com/grafana/dsconfig/dsconfig v0.0.14 h1:3WlQt3ZC+I7TvN3r7mMoEodjJdl2g3CFxUaYIsGroJo=
 github.com/grafana/dsconfig/dsconfig v0.0.14/go.mod h1:H7NL18SPxEN1fUr+Y3ROdaABB2mwA/AaLJxJzX3Hcuo=
 github.com/grafana/dsconfig/schema v0.0.14 h1:2bdjQkqan7WqSyVBPrI1FDa0Q2bzEmBFDRV3qdSp1Iw=

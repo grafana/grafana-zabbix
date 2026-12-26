@@ -1,4 +1,4 @@
-import { DataFrame, FieldType, TIME_SERIES_TIME_FIELD_NAME } from '@grafana/data';
+import { DataFrame, DataFrameType, FieldType, TIME_SERIES_TIME_FIELD_NAME } from '@grafana/data';
 import { getTemplateSrv } from '@grafana/runtime';
 import dataProcessor from '../dataProcessor';
 
@@ -458,6 +458,37 @@ describe('DataProcessor', () => {
       expect(result.name).toBe('metric.without.numbers');
 
       consoleSpy.mockRestore();
+    });
+  });
+
+  describe('value field name under the metrics-dataplane flag', () => {
+    const buildFrame = (meta?: DataFrame['meta']): DataFrame => ({
+      name: 'srv01: CPU load',
+      meta,
+      fields: [
+        { name: TIME_SERIES_TIME_FIELD_NAME, type: FieldType.time, values: [1000], config: {} },
+        { name: 'Value', type: FieldType.number, values: [1], config: { displayNameFromDS: 'srv01: CPU load' } },
+      ],
+      length: 1,
+    });
+    const aliasCases: Array<[string, (frame: DataFrame) => DataFrame, string]> = [
+      ['setAlias', (frame) => dataProcessor.metricFunctions.setAlias('cpu', frame), 'cpu'],
+      ['replaceAlias', (frame) => dataProcessor.metricFunctions.replaceAlias('srv01: ', '', frame), 'CPU load'],
+      ['setAliasByRegex', (frame) => dataProcessor.metricFunctions.setAliasByRegex('CPU \\w+', frame), 'CPU load'],
+    ];
+
+    it.each(aliasCases)('%s renames the value field of a data plane frame', (_name, applyAlias, alias) => {
+      const result = applyAlias(buildFrame({ type: DataFrameType.TimeSeriesMulti, typeVersion: [0, 1] }));
+
+      expect(result.fields[1].config.displayNameFromDS).toBe(alias);
+      expect(result.fields[1].name).toBe(alias);
+    });
+
+    it.each(aliasCases)('%s keeps the value field name of a legacy frame', (_name, applyAlias, alias) => {
+      const result = applyAlias(buildFrame());
+
+      expect(result.fields[1].config.displayNameFromDS).toBe(alias);
+      expect(result.fields[1].name).toBe('Value');
     });
   });
 
