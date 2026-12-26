@@ -853,6 +853,10 @@ export function isMacrosDataFrame(data: DataFrame): boolean {
   return data.name === 'macros';
 }
 
+export function isLogsDataFrame(data: DataFrame): boolean {
+  return data.meta?.preferredVisualisationType === 'logs';
+}
+
 export function isTracesDataFrame(data: DataFrame): boolean {
   return data.meta?.preferredVisualisationType === 'trace' || data.meta?.custom?.zabbixTraces === true;
 }

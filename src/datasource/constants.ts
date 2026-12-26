@@ -15,10 +15,16 @@ export const MODE_TRIGGERS = '4';
 export const MODE_PROBLEMS = '5';
 export const MODE_MACROS = '6';
 export const MODE_MULTIMETRIC_TABLE = '7';
+// '8' is skipped: a legacy macros mode remapped by migrations for queries without schema (< 11)
+export const MODE_LOGS = '9';
+
+// Logs query data sources
+export const LOGS_SOURCE_ITEM = 'item';
+export const LOGS_SOURCE_APM = 'apm';
+export const ZABBIX_APM_MIN_VERSION = '8.0.0';
 
 // Traces query (Zabbix 8.0+ APM)
 export const MODE_TRACES = '10';
-export const ZABBIX_APM_MIN_VERSION = '8.0.0';
 export const TRACES_MODE_SEARCH = 'search';
 export const TRACES_MODE_TRACE_ID = 'traceId';
 // apmtrace.get itself looks this far (seconds) outside the time range for spans of a matching trace
@@ -47,6 +53,9 @@ export const ZBX_ACK_ACTION_UNACK = 16;
 // Suppress/unsuppress require Zabbix 6.2+
 export const ZBX_ACK_ACTION_SUPPRESS = 32;
 export const ZBX_ACK_ACTION_UNSUPPRESS = 64;
+// Rank as cause/symptom require Zabbix 6.4+
+export const ZBX_ACK_ACTION_RANK_CAUSE = 128;
+export const ZBX_ACK_ACTION_RANK_SYMPTOM = 256;
 
 export const TRIGGER_SEVERITY = [
   { val: 0, text: 'Not classified' },
@@ -63,6 +72,7 @@ export const MIN_SLA_INTERVAL = 3600;
 export const RANGE_VARIABLE_VALUE = 'range_series';
 
 export const DEFAULT_ZABBIX_PROBLEMS_LIMIT = 1001;
+export const DEFAULT_ZABBIX_LOGS_LIMIT = 1000;
 export const DEFAULT_ZABBIX_TRACES_LIMIT = 1000;
 
 export const ITEM_COUNT_WARNING_THRESHOLD = 500;

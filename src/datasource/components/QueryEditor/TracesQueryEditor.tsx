@@ -40,7 +40,7 @@ const statusOptions: Array<ComboboxOption<ApmTraceStatus>> = [
 
 export const TracesQueryEditor = ({ query, datasource, onChange }: Props) => {
   const queryMode: TracesQueryMode = query.tracesQueryMode || c.TRACES_MODE_SEARCH;
-  const apmSupported = datasource.zabbix.supportsApmTracesSync();
+  const apmSupported = datasource.zabbix.supportsApmLogsSync();
 
   const onFilterChange = (prop: keyof ApmTracesFilter) => {
     return (v: FormEvent<HTMLInputElement>) => {

@@ -11,20 +11,32 @@ export type QueryType =
   | typeof c.MODE_PROBLEMS
   | typeof c.MODE_MACROS
   | typeof c.MODE_MULTIMETRIC_TABLE
+  | typeof c.MODE_LOGS
   | typeof c.MODE_TRACES;
 
 type BaseQuery = { queryType: QueryType; datasourceUid?: string } & DataQuery;
 
-// OTEL attribute scopes that apmtrace.get can filter on
-export type ApmAttributeScope = 'resource' | 'span';
+export type LogsSource = typeof c.LOGS_SOURCE_ITEM | typeof c.LOGS_SOURCE_APM;
+
+// OTEL attribute scopes of the Zabbix 8.0 APM objects: resource/scope/log for
+// apmlog.get, resource/span for apmtrace.get
+export type ApmAttributeScope = 'resource' | 'scope' | 'log' | 'span';
 
 export interface ApmAttributeFilter {
   scope: ApmAttributeScope;
   key: string;
   value: string;
-  // Attribute operators: 0 Contains, 1 Equals, 2 Does not contain,
+  // apmlog.get / apmtrace.get attribute operators: 0 Contains, 1 Equals, 2 Does not contain,
   // 3 Does not equal, 4 Exists, 5 Does not exist
   operator: number;
+}
+
+export interface ApmLogsFilter {
+  service?: string;
+  traceId?: string;
+  // OTEL SeverityNumber lower bound (1-24), 0 = any
+  minSeverity?: number;
+  attributes?: ApmAttributeFilter[];
 }
 
 export type TracesQueryMode = typeof c.TRACES_MODE_SEARCH | typeof c.TRACES_MODE_TRACE_ID;
@@ -74,6 +86,9 @@ export type ZabbixMetricsQuery = {
   options?: ZabbixQueryOptions;
   // Mutli-metric table
   tableConfig?: MultiMetricTableConfig;
+  // Logs: data source ('item' when absent, for queries saved before APM support)
+  logsSource?: LogsSource;
+  apmFilter?: ApmLogsFilter;
   // Traces: 'search' when absent
   tracesQueryMode?: TracesQueryMode;
   traceFilter?: ApmTracesFilter;

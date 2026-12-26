@@ -278,6 +278,7 @@ func TestValidateAPIMethod(t *testing.T) {
 	allowedMethods := []string{
 		"host.get",
 		"history.get",
+		"apmlog.get",
 		"apmspan.get",
 		"apmtrace.get",
 		"item.get",
