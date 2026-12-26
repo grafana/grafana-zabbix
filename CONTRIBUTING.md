@@ -35,7 +35,7 @@ npm run server       # == docker compose up --build
 npm run build && docker compose restart grafana
 ```
 
-Switch the Zabbix version with `ZABBIX_VERSION` (default `7.0`, the latest LTS):
+Switch the Zabbix version with `ZABBIX_VERSION` (default `7.0`):
 
 ```sh
 ZABBIX_VERSION=8.0 docker compose up -d --wait
@@ -44,9 +44,9 @@ ZABBIX_VERSION=8.0 docker compose up -d --wait
 When switching an existing stack to another Zabbix version, run `docker compose down -v`
 first; the database keeps the schema of the version that created it.
 
-For richer, version-specific scenarios — including TLS + HTTP basic auth (5.0/6.0/7.0)
-and Zabbix proxy (5.0) — use the per-version stacks under [`devenv/`](./devenv); those
-are also what the `compatibility-*` integration workflows run against.
+For richer, version-specific scenarios — including TLS + HTTP basic auth (6.0/7.0) —
+use the per-version stacks under [`devenv/`](./devenv); those are also what the
+`integration` workflow runs against.
 
 The stack also gives you a real Zabbix backend to poke at directly — a deterministic
 seeded dataset (host, items, triggers, open problems), dashboards provisioned to query

@@ -217,7 +217,7 @@ func (ds *Zabbix) requestUncached(ctx context.Context, apiReq *ZabbixAPIRequest)
 
 // GetItemsWithLastValue fetches items of the given type ("num" or "text") with their lastvalue populated,
 // on the hosts matching the group/host filters and the optional host tag filters.
-func (z *Zabbix) GetItemsWithLastValue(ctx context.Context, groupFilter, hostFilter, appFilter, itemTagFilter, itemFilter, itemType string, hostTagFilters []HostTagFilter, evalType string) ([]*Item, error) {
+func (z *Zabbix) GetItemsWithLastValue(ctx context.Context, groupFilter, hostFilter, itemTagFilter, itemFilter, itemType string, hostTagFilters []HostTagFilter, evalType string) ([]*Item, error) {
 	var allItems []*Item
 	hosts, err := z.GetHosts(ctx, groupFilter, hostFilter, hostTagFilters, evalType)
 	if err != nil {
@@ -245,7 +245,7 @@ func (z *Zabbix) GetItemsWithLastValue(ctx context.Context, groupFilter, hostFil
 	}
 
 	// Request with lastvalue
-	allItems, err = z.GetAllItems(ctx, hostids, nil, itemType, false, itemTagFilter, true)
+	allItems, err = z.GetAllItems(ctx, hostids, itemType, false, itemTagFilter, true)
 	if err != nil {
 		return nil, err
 	}

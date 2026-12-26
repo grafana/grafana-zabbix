@@ -186,7 +186,6 @@ func TestItemTagCache(t *testing.T) {
 	items, err := zabbixClient.GetAllItems(
 		context.Background(),
 		nil,
-		nil,
 		"num",
 		false,
 		"Application: test, interface: test",
@@ -209,7 +208,6 @@ func TestItemTagCache(t *testing.T) {
 	zabbixClient.api.SetAuth("test")
 	items, err = zabbixClient.GetAllItems(
 		context.Background(),
-		nil,
 		nil,
 		"num",
 		false,
@@ -245,7 +243,7 @@ func TestGetItemsWithLastValue_WithHostTags(t *testing.T) {
 	})
 
 	hostTags := []HostTagFilter{{Tag: "env", Value: "prod", Operator: "1"}}
-	items, err := client.GetItemsWithLastValue(context.Background(), "Servers", "/.*/", "", "", "/CPU/", "num", hostTags, "2")
+	items, err := client.GetItemsWithLastValue(context.Background(), "Servers", "/.*/", "", "/CPU/", "num", hostTags, "2")
 	require.NoError(t, err)
 	require.Len(t, items, 1)
 

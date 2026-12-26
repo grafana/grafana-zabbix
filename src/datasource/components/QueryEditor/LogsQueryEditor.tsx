@@ -83,29 +83,8 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
     return options;
   }, [interpolatedQuery.group.filter, interpolatedQuery.hostTags, interpolatedQuery.evaltype]);
 
-  const loadAppOptions = async (group: string, host: string) => {
-    const apps = await datasource.zabbix.getAllApps(group, host);
-    let options: Array<ComboboxOption<string>> = apps?.map((app) => ({
-      value: app.name,
-      label: app.name,
-    }));
-    options = uniqBy(options, (o) => o.value);
-    options.unshift(...getVariableOptions());
-    return options;
-  };
-
-  const [{ loading: appsLoading, value: appOptions }, fetchApps] = useAsyncFn(async () => {
-    const options = await loadAppOptions(interpolatedQuery.group.filter, interpolatedQuery.host.filter);
-    return options;
-  }, [interpolatedQuery.group.filter, interpolatedQuery.host.filter]);
-
   const loadTagOptions = async (group: string, host: string) => {
-    const tagsAvailable = await datasource.zabbix.isZabbix54OrHigher();
-    if (!tagsAvailable) {
-      return [];
-    }
-
-    const items = await datasource.zabbix.getAllItems(group, host, null, null, { itemtype: 'log' });
+    const items = await datasource.zabbix.getAllItems(group, host, null, { itemtype: 'log' });
     const tags: ZBXItemTag[] = flatten(items.map((item: ZBXItem) => item.tags || []));
 
     const tagList = uniqBy(tags, (t) => t.tag + t.value || '').map((t) => itemTagToString(t));
@@ -123,14 +102,14 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
     return options;
   }, [interpolatedQuery.group.filter, interpolatedQuery.host.filter]);
 
-  const loadItemOptions = async (group: string, host: string, app: string, itemTag: string) => {
+  const loadItemOptions = async (group: string, host: string, itemTag: string) => {
     const options = {
       itemtype: 'log',
       showDisabledItems: query.options.showDisabledItems,
       hostTags: interpolatedQuery.hostTags,
       evaltype: interpolatedQuery.evaltype,
     };
-    const items = await datasource.zabbix.getAllItems(group, host, app, itemTag, options);
+    const items = await datasource.zabbix.getAllItems(group, host, itemTag, options);
     let itemOptions: Array<ComboboxOption<string>> = items?.map((item) => ({
       value: item.name,
       label: item.name,
@@ -144,14 +123,12 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
     const options = await loadItemOptions(
       interpolatedQuery.group.filter,
       interpolatedQuery.host.filter,
-      interpolatedQuery.application.filter,
       interpolatedQuery.itemTag.filter
     );
     return options;
   }, [
     interpolatedQuery.group.filter,
     interpolatedQuery.host.filter,
-    interpolatedQuery.application.filter,
     interpolatedQuery.itemTag.filter,
     interpolatedQuery.hostTags,
     interpolatedQuery.evaltype,
@@ -162,7 +139,6 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
   const hostTagFilters = interpolatedQuery.hostTags;
   const evalType = interpolatedQuery.evaltype;
   const hostFilter = interpolatedQuery.host?.filter;
-  const appFilter = interpolatedQuery.application?.filter;
   const tagFilter = interpolatedQuery.itemTag?.filter;
 
   useEffect(() => {
@@ -178,16 +154,12 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
   }, [groupFilter, hostTagFilters, evalType]);
 
   useEffect(() => {
-    fetchApps();
-  }, [groupFilter, hostFilter]);
-
-  useEffect(() => {
     fetchTags();
   }, [groupFilter, hostFilter]);
 
   useEffect(() => {
     fetchItems();
-  }, [groupFilter, hostFilter, appFilter, tagFilter, hostTagFilters, evalType]);
+  }, [groupFilter, hostFilter, tagFilter, hostTagFilters, evalType]);
 
   const onTextFilterChange = (v: FormEvent<HTMLInputElement>) => {
     const newValue = v?.currentTarget?.value;
@@ -240,7 +212,6 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
     [onChange, query]
   );
 
-  const supportsApplications = datasource.zabbix.supportsApplications();
   const logsSource: LogsSource = query.logsSource || c.LOGS_SOURCE_ITEM;
   const apmSupported = datasource.zabbix.supportsApmLogsSync();
 
@@ -381,32 +352,17 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
             </InlineField>
           </QueryEditorRow>
           <QueryEditorRow>
-            {supportsApplications && (
-              <InlineField label="Application" labelWidth={12}>
-                <MetricPicker
-                  width={24}
-                  value={query.application.filter}
-                  options={appOptions}
-                  isLoading={appsLoading}
-                  onChange={onFilterChange('application')}
-                  createCustomValue={true}
-                  placeholder="Application name"
-                />
-              </InlineField>
-            )}
-            {!supportsApplications && (
-              <InlineField label="Item tag" labelWidth={12}>
-                <MetricPicker
-                  width={24}
-                  value={query.itemTag.filter}
-                  options={tagOptions}
-                  isLoading={tagsLoading}
-                  onChange={onFilterChange('itemTag')}
-                  createCustomValue={true}
-                  placeholder="Item tag name"
-                />
-              </InlineField>
-            )}
+            <InlineField label="Item tag" labelWidth={12}>
+              <MetricPicker
+                width={24}
+                value={query.itemTag.filter}
+                options={tagOptions}
+                isLoading={tagsLoading}
+                onChange={onFilterChange('itemTag')}
+                createCustomValue={true}
+                placeholder="Item tag name"
+              />
+            </InlineField>
             <InlineField label="Item" labelWidth={12}>
               <MetricPicker
                 width={24}

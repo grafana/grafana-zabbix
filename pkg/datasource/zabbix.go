@@ -51,24 +51,11 @@ func (ds *ZabbixDatasourceInstance) TestConnection(ctx context.Context) (string,
 func (ds *ZabbixDatasourceInstance) queryNumericItems(ctx context.Context, query *QueryModel) ([]*data.Frame, error) {
 	groupFilter := query.Group.Filter
 	hostFilter := query.Host.Filter
-	appFilter := query.Application.Filter
 	itemTagFilter := query.ItemTag.Filter
 	itemFilter := query.Item.Filter
 	showDisabled := query.Options.ShowDisabledItems
 
-	var items []*zabbix.Item
-	var err error
-	zabbixVersion, err := ds.zabbix.GetVersion(ctx)
-	if err != nil {
-		ds.logger.Warn("Error getting Zabbix version")
-	}
-
-	if zabbixVersion >= 54 {
-		items, err = ds.zabbix.GetItems(ctx, groupFilter, hostFilter, itemTagFilter, itemFilter, "num", showDisabled, query.HostTags, string(query.EvalType))
-	} else {
-		items, err = ds.zabbix.GetItemsBefore54(ctx, groupFilter, hostFilter, appFilter, itemFilter, "num", showDisabled, query.HostTags, string(query.EvalType))
-	}
-
+	items, err := ds.zabbix.GetItems(ctx, groupFilter, hostFilter, itemTagFilter, itemFilter, "num", showDisabled, query.HostTags, string(query.EvalType))
 	if err != nil {
 		return nil, err
 	}
@@ -306,7 +293,7 @@ func (ds *ZabbixDatasourceInstance) queryMultiMetricTable(ctx context.Context, q
 		// item.get is filtered by host and value type only: GetItemsWithLastValue matches its item
 		// filter against names in memory after the request. So fetch everything and apply the
 		// pattern, by name or by key, once here.
-		entityItems, err = ds.zabbix.GetItemsWithLastValue(ctx, query.Group.Filter, query.Host.Filter, query.Application.Filter, "", "/.*/", "num", query.HostTags, string(query.EvalType))
+		entityItems, err = ds.zabbix.GetItemsWithLastValue(ctx, query.Group.Filter, query.Host.Filter, "", "/.*/", "num", query.HostTags, string(query.EvalType))
 		if err != nil {
 			ds.logger.Error("Error fetching entity items", "error", err)
 			return nil, err
@@ -365,7 +352,7 @@ func (ds *ZabbixDatasourceInstance) queryMultiMetricTable(ctx context.Context, q
 	// stray keys or wrong matches. The numeric pool is then exactly the entity items fetched above,
 	// so only host rows and text columns need another item.get.
 	fetchMetricPool := func(itemType string) ([]*zabbix.Item, error) {
-		return ds.zabbix.GetItemsWithLastValue(ctx, query.Group.Filter, query.Host.Filter, query.Application.Filter, "", "/.*/", itemType, query.HostTags, string(query.EvalType))
+		return ds.zabbix.GetItemsWithLastValue(ctx, query.Group.Filter, query.Host.Filter, "", "/.*/", itemType, query.HostTags, string(query.EvalType))
 	}
 
 	hasNumMetrics, hasTextMetrics := false, false

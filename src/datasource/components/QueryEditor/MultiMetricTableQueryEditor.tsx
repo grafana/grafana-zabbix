@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useAsync, useAsyncFn } from 'react-use';
+import { useAsyncFn } from 'react-use';
 import { uniqBy } from 'lodash';
 import { css } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
@@ -71,7 +71,6 @@ export const MultiMetricTableQueryEditor = ({ query, datasource, onChange }: Pro
     group: query.group || { filter: '' },
     host: query.host || { filter: '' },
     hostTags: query.hostTags || [],
-    application: query.application || { filter: '' },
     itemTag: query.itemTag || { filter: '' },
     tableConfig: query.tableConfig || {
       entityPattern: {
@@ -162,7 +161,6 @@ export const MultiMetricTableQueryEditor = ({ query, datasource, onChange }: Pro
       interpolatedQuery.group.filter,
       interpolatedQuery.host.filter,
       null,
-      null,
       { itemtype: 'num', hostTags: interpolatedQuery.hostTags, evaltype: interpolatedQuery.evaltype }
     );
     return fetched || [];
@@ -182,7 +180,6 @@ export const MultiMetricTableQueryEditor = ({ query, datasource, onChange }: Pro
     const fetched: ZBXItem[] = await datasource.zabbix.getAllItems(
       interpolatedQuery.group.filter,
       interpolatedQuery.host.filter,
-      null,
       null,
       { itemtype: 'text', hostTags: interpolatedQuery.hostTags, evaltype: interpolatedQuery.evaltype }
     );
@@ -231,9 +228,6 @@ export const MultiMetricTableQueryEditor = ({ query, datasource, onChange }: Pro
     () => scopeToEntityPattern(textItems),
     [textItems, rowsFromHost, tableConfig.entityPattern.pattern, tableConfig.entityPattern.searchType]
   );
-
-  // Item tags exist on Zabbix 5.4+ only.
-  const { value: itemTagsSupported } = useAsync(() => datasource.zabbix.isZabbix54OrHigher(), [datasource]);
 
   // Tag name suggestions come from the items matching the Table Rows pattern.
   const tagNameOptions = useMemo<Array<ComboboxOption<string>>>(() => {
@@ -712,7 +706,7 @@ export const MultiMetricTableQueryEditor = ({ query, datasource, onChange }: Pro
           )}
 
           {/* Tag Columns Section */}
-          {!rowsFromHost && itemTagsSupported && (
+          {!rowsFromHost && (
             <div className={styles.subsection}>
               <div className={styles.subsectionHeader}>
                 <h6 className={styles.subsectionTitle}>

@@ -39,9 +39,8 @@ If you're new to Zabbix, the following terms are used throughout this documentat
 |------|-------------|
 | **Host group** | A logical grouping of hosts in Zabbix, such as "Linux servers" or "Network devices". |
 | **Host** | A networked device that Zabbix monitors, identified by name or IP address. |
-| **Application** | A grouping of items on a host (Zabbix versions before 5.4). Replaced by item tags in Zabbix 5.4+. |
 | **Item** | A specific metric collected from a host, such as CPU load or free memory. |
-| **Item tag** | A key-value label attached to an item (Zabbix 5.4+). Replaces applications for organizing items. |
+| **Item tag** | A key-value label attached to an item, used for organizing items. |
 | **Trigger** | A logical expression that evaluates item data and defines a problem threshold. |
 | **Problem** | An event generated when a trigger enters a problem state. |
 | **IT service** | A business-level service monitored through Zabbix SLA tracking. |
@@ -57,10 +56,9 @@ Use Metrics queries to retrieve numeric time series data from Zabbix items. This
 | Field | Description |
 |-------|-------------|
 | **Group** | The host group to query. Supports regex and template variables. |
-| **Host tag** | Filter hosts by tag (Zabbix 5.4+). Click the **+** button to add one or more tag filters. Each filter has a tag name, an operator, and an optional value. Available operators: Exists, Equals, Contains, Does not exist, Does not equal, Does not contain. When multiple filters are active, choose **AND/OR** or **OR** evaluation. Tags inherited from linked templates are matched too. Tag names and values support template variables; a multi-value variable in a tag value matches any of the selected values. |
+| **Host tag** | Filter hosts by tag. Click the **+** button to add one or more tag filters. Each filter has a tag name, an operator, and an optional value. Available operators: Exists, Equals, Contains, Does not exist, Does not equal, Does not contain. When multiple filters are active, choose **AND/OR** or **OR** evaluation. Tags inherited from linked templates are matched too. Tag names and values support template variables; a multi-value variable in a tag value matches any of the selected values. |
 | **Host** | The host to query. Supports regex and template variables. |
-| **Application** | Filter items by application. Visible on Zabbix versions before 5.4. Replaced by **Item tag** on Zabbix 5.4+. |
-| **Item tag** | Filter items by tag. Visible on Zabbix 5.4+. Replaces **Application**. Supports template variables. |
+| **Item tag** | Filter items by tag. Supports template variables. |
 | **Item** | The item to query. Supports regex and template variables. |
 
 Expand the **Options** section to access additional settings:
@@ -80,7 +78,6 @@ Use Text queries to retrieve text and log data from Zabbix items with text value
 |-------|-------------|
 | **Group** | The host group to query. Supports regex and template variables. |
 | **Host** | The host to query. Supports regex and template variables. |
-| **Application** | Filter items by application. This field is always visible regardless of Zabbix version. On Zabbix 5.4+, where applications have been removed, leave this field empty. |
 | **Item** | The text item to query. Supports regex and template variables. |
 | **Text filter** | Filter returned text values by a search string. |
 | **Use capture groups** | Extract parts of the text value using regex capture groups in the text filter. |
@@ -105,10 +102,9 @@ The **Source** selector chooses where the log lines come from:
 | Field | Description |
 |-------|-------------|
 | **Group** | The host group to query. Supports regex and template variables. |
-| **Host tag** | Filter hosts by tag (Zabbix 5.4+). Click the **+** button to add one or more tag filters. Each filter has a tag name, an operator, and an optional value. When multiple filters are active, choose **AND/OR** or **OR** evaluation. |
+| **Host tag** | Filter hosts by tag. Click the **+** button to add one or more tag filters. Each filter has a tag name, an operator, and an optional value. When multiple filters are active, choose **AND/OR** or **OR** evaluation. |
 | **Host** | The host to query. Supports regex and template variables. |
-| **Application** | Filter items by application. Visible on Zabbix versions before 5.4. Replaced by **Item tag** on Zabbix 5.4+. |
-| **Item tag** | Filter items by tag. Visible on Zabbix 5.4+. Replaces **Application**. Supports template variables. |
+| **Item tag** | Filter items by tag. Supports template variables. |
 | **Item** | The log item to query. Supports regex and template variables. |
 | **Line filter** | A regular expression used to keep only matching log lines. Zabbix first narrows the lines by the fixed text in the expression, for example `Failed` in `Failed.*root`, and returns the newest ones up to **Line limit**. The expression is then applied to those lines. An expression without fixed text of at least three characters, or with a `(?...)` group or a multi-value variable, can't be narrowed, so only the newest lines are searched. If older matches are missing, increase **Line limit** or narrow the time range. If Zabbix stores history in Elasticsearch, this narrowing can fail or miss lines, because Elasticsearch doesn't search log values as plain text. To turn it off, wrap the expression in a `(?:...)` group, for example `(?:Failed password)`. |
 
@@ -162,11 +158,10 @@ Use Triggers queries to count triggers matching specific criteria. This query ty
 | **Group** | The host group to filter. Supports regex and template variables. |
 | **Host** | The host to filter. Supports regex and template variables. |
 | **Proxy** | Filter by Zabbix proxy (visible when **Count by** is set to Problems). |
-| **Application** | Filter by application (Zabbix versions before 5.4). |
-| **Item tag** | Filter by item tag (Zabbix 5.4+, visible when **Count by** is set to Items). |
+| **Item tag** | Filter by item tag (visible when **Count by** is set to Items). |
 | **Problem** | Filter by problem name (visible when **Count by** is set to Problems). |
 | **Item** | Filter by item name (visible when **Count by** is set to Items). |
-| **Tags** | Filter by tags in `tag1:value1, tag2:value2` format (Zabbix 5.4+). |
+| **Tags** | Filter by tags in `tag1:value1, tag2:value2` format. |
 | **Min severity** | Minimum trigger severity: Not classified, Information, Warning, Average, High, or Disaster. |
 | **Count** | Toggle to return the count as a numeric value. |
 
@@ -186,9 +181,8 @@ Use Problems queries to retrieve Zabbix problem events. This query type returns 
 | **Group** | The host group to filter. Supports regex and template variables. |
 | **Host** | The host to filter. Supports regex and template variables. |
 | **Proxy** | Filter by Zabbix proxy. |
-| **Application** | Filter by application (Zabbix versions before 5.4). |
 | **Problem** | Filter by problem name, matched against the trigger name. A plain value must match exactly. Use a `*` wildcard (for example, `High CPU*`) or a regex wrapped in forward slashes (for example, `/CPU/`) for partial matches. |
-| **Tags** | Filter by tags. Each tag filter has a tag name, an operator, and a value. All operators offered by Zabbix are supported: Exists, Equals, Contains, Does not exist, Does not equal, and Does not contain. On Zabbix versions before 5.4 only Equals and Contains are available. Tag names and values support template variables. |
+| **Tags** | Filter by tags. Each tag filter has a tag name, an operator, and a value. All operators offered by Zabbix are supported: Exists, Equals, Contains, Does not exist, Does not equal, and Does not contain. Tag names and values support template variables. |
 | **Tag evaluation** | How to combine multiple tag filters: AND/OR or OR. |
 | **Show** | Which problems to display: Problems (current), Recent problems, or History. |
 | **Severity** | Filter by one or more severity levels (multi-select). |
@@ -226,7 +220,7 @@ The following fields select the hosts and add optional identifying columns:
 | Field | Description |
 |-------|-------------|
 | **Group** | The host group to query. Supports regex and template variables. |
-| **Host tag** | Filter hosts by tag (Zabbix 5.4+). Works the same way as in [Metrics](#metrics) queries. |
+| **Host tag** | Filter hosts by tag. Works the same way as in [Metrics](#metrics) queries. |
 | **Host** | The host to query. Supports regex and template variables. |
 | **Show Group column** | Add a Group column with the groups of the row's host that match the **Group** field. |
 | **Show Host column** | Add a Host column. The column is added automatically when the rows come from more than one host. |
@@ -240,7 +234,7 @@ The **Table Rows** section defines the rows:
 | **Pattern** | The items the rows are built from: an exact item name or key, or a regex wrapped in forward slashes, such as `/Interface .*/`. Supports regex and template variables. Metric columns select their items within this set. |
 | **Extract pattern** | Optional regex with capture groups, written without slashes, such as `Interface (.*): .*`. The captured values identify the entity, so items on the same host with the same captured values share a row. Without an extract pattern or a tag column, each matching item becomes its own row. |
 | **Extracted Columns (from capture groups)** | Click **Add extracted column** to turn a capture group into a column. Set a **Column name** and the **Capture group** number. Visible when **Extract pattern** is set. |
-| **Columns from item tags** | Click **Add tag column** to turn the value of an item tag into a column (Zabbix 5.4+). Set the **Tag** and, optionally, a **Column name**, which defaults to the tag name. Tag values identify the entity together with the host and any captured values, so the tag should exist on every item matched by **Pattern**. |
+| **Columns from item tags** | Click **Add tag column** to turn the value of an item tag into a column. Set the **Tag** and, optionally, a **Column name**, which defaults to the tag name. Tag values identify the entity together with the host and any captured values, so the tag should exist on every item matched by **Pattern**. |
 
 The **Metric Columns** section defines the value columns. Click **Add metric column** to add one:
 
@@ -261,7 +255,7 @@ Keep the following in mind when you build a Multi-metric Table query:
 
 ## Use regex in queries
 
-You can use JavaScript regular expressions in the **Group**, **Host**, **Application**, **Item tag**, and **Item** fields to match multiple values. Wrap regex patterns in forward slashes (`/pattern/`).
+You can use JavaScript regular expressions in the **Group**, **Host**, **Item tag**, and **Item** fields to match multiple values. Wrap regex patterns in forward slashes (`/pattern/`).
 
 ### Select multiple items
 
@@ -375,7 +369,7 @@ Show inbound and outbound traffic for every network interface in a host group on
 - **Metric column:** **Column** `In`, **Pattern** `/Bits received/`, **Aggregation** Average
 - **Metric column:** **Column** `Out`, **Pattern** `/Bits sent/`, **Aggregation** Average
 
-The table has the columns Host, Interface, In, and Out. On Zabbix 5.4+, if the items carry a tag with the interface name, such as the `interface` tag in the Zabbix 7.0 Linux templates, you can leave **Extract pattern** empty and add a tag column for that tag instead.
+The table has the columns Host, Interface, In, and Out. If the items carry a tag with the interface name, such as the `interface` tag in the Zabbix 7.0 Linux templates, you can leave **Extract pattern** empty and add a tag column for that tag instead.
 
 ### Show host-level metrics in one table
 

@@ -21,7 +21,6 @@ const buildDatasource = (): any => ({
     getAllGroups: jest.fn().mockResolvedValue([]),
     getAllHosts: jest.fn().mockResolvedValue([]),
     getAllItems: jest.fn().mockResolvedValue([]),
-    isZabbix54OrHigher: jest.fn().mockResolvedValue(false),
     version: '7.0.0',
   },
   interpolateVariablesInQueries: jest.fn((queries: any[]) => queries),

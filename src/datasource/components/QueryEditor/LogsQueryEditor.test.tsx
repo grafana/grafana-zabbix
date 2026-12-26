@@ -23,10 +23,7 @@ describe('LogsQueryEditor', () => {
         version: '8.0.0',
         getAllGroups: jest.fn().mockResolvedValue([]),
         getAllHosts: jest.fn().mockResolvedValue([{ name: 'web-1', tags: [{ tag: 'env', value: 'prod' }] }]),
-        getAllApps: jest.fn().mockResolvedValue([]),
         getAllItems: jest.fn().mockResolvedValue([]),
-        isZabbix54OrHigher: jest.fn().mockResolvedValue(true),
-        supportsApplications: () => false,
         supportsApmLogsSync: () => true,
       },
     };
