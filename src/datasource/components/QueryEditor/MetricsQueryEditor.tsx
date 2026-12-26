@@ -2,6 +2,7 @@ import { flatten, uniqBy } from 'lodash';
 import React, { useCallback, useEffect } from 'react';
 import { useAsyncFn } from '../../hooks/useAsyncFn';
 
+import { ScopedVars } from '@grafana/data';
 import { InlineField, ComboboxOption } from '@grafana/ui';
 import { QueryEditorRow } from './QueryEditorRow';
 import { MetricPicker } from '../../../components';
@@ -18,10 +19,11 @@ export interface Props {
   datasource: ZabbixDatasource;
   onChange: (query: ZabbixMetricsQuery) => void;
   onItemCountChange?: (count: number) => void;
+  scopedVars?: ScopedVars;
 }
 
-export const MetricsQueryEditor = ({ query, datasource, onChange, onItemCountChange }: Props) => {
-  const interpolatedQuery = useInterpolatedQuery(datasource, query);
+export const MetricsQueryEditor = ({ query, datasource, onChange, onItemCountChange, scopedVars }: Props) => {
+  const interpolatedQuery = useInterpolatedQuery(datasource, query, scopedVars);
 
   const loadGroupOptions = async () => {
     const groups = await datasource.zabbix.getAllGroups();
@@ -61,8 +63,8 @@ export const MetricsQueryEditor = ({ query, datasource, onChange, onItemCountCha
   };
 
   const [{ loading: hostTagsLoading, value: hostTagsData }, fetchHostTags] = useAsyncFn(async () => {
-    return await loadHostTagOptions(query.group.filter);
-  }, [query.group.filter]);
+    return await loadHostTagOptions(interpolatedQuery.group.filter);
+  }, [interpolatedQuery.group.filter]);
   const hostTagsOptions = hostTagsData?.tagOptions;
   const hostTagValueOptions = hostTagsData?.valueOptions;
 
