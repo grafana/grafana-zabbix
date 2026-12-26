@@ -39,7 +39,7 @@ const modal = (page: Page) => page.getByRole('dialog');
 const expandProblem = async (page: Page, problemName: string) => {
   // Other fixtures and Zabbix's own live problems push the backdated 9000002 off
   // the default 10-row first page, so show more rows before looking for it.
-  await page.locator('select[name="pagination-v8-select"]').selectOption({ label: '100 rows' });
+  await page.locator('select[name="pagination-v8-select"]').selectOption({ value: '100' });
   const row = page.getByRole('row').filter({ hasText: problemName }).first();
   await row.locator('td.custom-expander button').click();
   await expect(page.getByRole('button', { name: 'Acknowledge problem' })).toBeVisible();
