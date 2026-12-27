@@ -19,18 +19,15 @@ import (
 
 // ZabbixAPIQuery handles query requests to Zabbix API
 func (ds *ZabbixDatasourceInstance) ZabbixAPIQuery(ctx context.Context, apiReq *zabbix.ZabbixAPIRequest) (*ZabbixAPIResourceResponse, error) {
-	resultJson, err := ds.zabbix.Request(ctx, apiReq)
+	result, err := ds.zabbix.Request(ctx, apiReq)
 	if err != nil {
 		return nil, err
 	}
-	result := resultJson.Interface()
-	return BuildAPIResponse(&result)
-}
-
-func BuildAPIResponse(responseData *interface{}) (*ZabbixAPIResourceResponse, error) {
-	return &ZabbixAPIResourceResponse{
-		Result: *responseData,
-	}, nil
+	if string(result) == "null" {
+		// The frontend expects a null result to be omitted from the response.
+		return &ZabbixAPIResourceResponse{}, nil
+	}
+	return &ZabbixAPIResourceResponse{Result: result}, nil
 }
 
 // TestConnection checks authentication and version of the Zabbix API and returns that info

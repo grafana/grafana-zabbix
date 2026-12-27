@@ -2,6 +2,7 @@ package zabbix
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -10,7 +11,6 @@ import (
 	"github.com/alexanderzobnin/grafana-zabbix/pkg/metrics"
 	"github.com/alexanderzobnin/grafana-zabbix/pkg/settings"
 	"github.com/alexanderzobnin/grafana-zabbix/pkg/zabbixapi"
-	"github.com/bitly/go-simplejson"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
@@ -33,7 +33,7 @@ func New(dsInfo *backend.DataSourceInstanceSettings, zabbixSettings *settings.Za
 	logger := log.New()
 	zabbixCache := NewZabbixCache(zabbixSettings.CacheTTL, 10*time.Minute)
 	// Deliberately a separate cache instance from zabbixCache: that one is
-	// keyed by ZabbixAPIRequest and stores *simplejson.Json API responses.
+	// keyed by ZabbixAPIRequest and stores raw JSON API results.
 	// The cached version is a plain string - sharing the same keyspace would
 	// mean a legitimate apiinfo.version call routed through Request() (it's
 	// an allowed resource-endpoint method) could read this cache entry back
@@ -55,10 +55,7 @@ func (zabbix *Zabbix) GetAPI() *zabbixapi.ZabbixAPI {
 }
 
 // Request wraps request with cache
-func (ds *Zabbix) Request(ctx context.Context, apiReq *ZabbixAPIRequest) (*simplejson.Json, error) {
-	var resultJson *simplejson.Json
-	var err error
-
+func (ds *Zabbix) Request(ctx context.Context, apiReq *ZabbixAPIRequest) (json.RawMessage, error) {
 	version, err := ds.GetVersion(ctx)
 	if err != nil {
 		ds.logger.Error("Error querying Zabbix version", "error", err)
@@ -74,29 +71,25 @@ func (ds *Zabbix) Request(ctx context.Context, apiReq *ZabbixAPIRequest) (*simpl
 
 	cachedResult, queryExistInCache := ds.cache.GetAPIRequest(cacheScope, apiReq)
 	if !queryExistInCache {
-		resultJson, err = ds.request(ctx, apiReq.Method, apiReq.Params)
+		result, err := ds.request(ctx, apiReq.Method, apiReq.Params)
 		if err != nil {
 			return nil, err
 		}
 
 		if IsCachedRequest(apiReq.Method) {
 			ds.logger.Debug("Writing result to cache", "method", apiReq.Method, "version", ds.version)
-			ds.cache.SetAPIRequest(cacheScope, apiReq, resultJson)
+			ds.cache.SetAPIRequest(cacheScope, apiReq, result)
 		}
-	} else {
-		metrics.CacheHitTotal.WithLabelValues(apiReq.Method).Inc()
-		var ok bool
-		resultJson, ok = cachedResult.(*simplejson.Json)
-		if !ok {
-			resultJson = simplejson.New()
-		}
+
+		return result, nil
 	}
 
-	return resultJson, nil
+	metrics.CacheHitTotal.WithLabelValues(apiReq.Method).Inc()
+	return cachedResult, nil
 }
 
 // request checks authentication and makes a request to the Zabbix API.
-func (zabbix *Zabbix) request(ctx context.Context, method string, params ZabbixAPIParams) (*simplejson.Json, error) {
+func (zabbix *Zabbix) request(ctx context.Context, method string, params ZabbixAPIParams) (json.RawMessage, error) {
 	zabbix.logger.Debug("Zabbix request", "method", method, "version", zabbix.version)
 
 	// Skip auth for methods that are not required it
@@ -148,7 +141,8 @@ func (zabbix *Zabbix) request(ctx context.Context, method string, params ZabbixA
 }
 
 func (zabbix *Zabbix) Authenticate(ctx context.Context) error {
-	jsonData, err := simplejson.NewJson(zabbix.dsInfo.JSONData)
+	var jsonData map[string]interface{}
+	err := json.Unmarshal(zabbix.dsInfo.JSONData, &jsonData)
 	if err != nil {
 		return err
 	}
@@ -168,13 +162,13 @@ func (zabbix *Zabbix) Authenticate(ctx context.Context) error {
 		return nil
 	}
 
-	zabbixLogin := jsonData.Get("username").MustString()
+	zabbixLogin, _ := jsonData["username"].(string)
 	var zabbixPassword string
 	if securePassword, exists := zabbix.dsInfo.DecryptedSecureJSONData["password"]; exists {
 		zabbixPassword = securePassword
 	} else {
 		// Fallback
-		zabbixPassword = jsonData.Get("password").MustString()
+		zabbixPassword, _ = jsonData["password"].(string)
 	}
 
 	err = zabbix.api.Authenticate(ctx, zabbixLogin, zabbixPassword, zabbix.version)
@@ -203,7 +197,7 @@ func isNotAuthorized(err error) bool {
 // Requests whose response carries live metric values must use it: item.get is cached for the data
 // source cache TTL (1h by default) because it normally returns item metadata only, so an item.get
 // asking for lastvalue/lastclock would otherwise keep serving the same values for that long.
-func (ds *Zabbix) requestUncached(ctx context.Context, apiReq *ZabbixAPIRequest) (*simplejson.Json, error) {
+func (ds *Zabbix) requestUncached(ctx context.Context, apiReq *ZabbixAPIRequest) (json.RawMessage, error) {
 	version, err := ds.GetVersion(ctx)
 	if err != nil {
 		ds.logger.Error("Error querying Zabbix version", "error", err)

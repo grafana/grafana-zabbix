@@ -663,7 +663,7 @@ func (ds *Zabbix) GetValueMappings(ctx context.Context) ([]ValueMap, error) {
 // cache (not the ZabbixAPIRequest-keyed ZabbixCache used for
 // host.get/item.get/etc.) so the version is only re-fetched once per cache
 // TTL, and so an unrelated apiinfo.version call routed through Request()
-// can never read this string value back expecting a *simplejson.Json.
+// can never read this string value back expecting a raw JSON result.
 const versionCacheKey = "version"
 
 func (ds *Zabbix) GetFullVersion(ctx context.Context) (string, error) {

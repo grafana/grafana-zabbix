@@ -13,7 +13,6 @@ import (
 	"syscall"
 
 	"github.com/alexanderzobnin/grafana-zabbix/pkg/metrics"
-	"github.com/bitly/go-simplejson"
 	"golang.org/x/net/context/ctxhttp"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
@@ -128,7 +127,7 @@ func (api *ZabbixAPI) SetAuth(auth string) {
 }
 
 // Request performs API request
-func (api *ZabbixAPI) Request(ctx context.Context, method string, params ZabbixAPIParams, version int) (*simplejson.Json, error) {
+func (api *ZabbixAPI) Request(ctx context.Context, method string, params ZabbixAPIParams, version int) (json.RawMessage, error) {
 	auth := api.effectiveAuth(ctx)
 	if auth == "" {
 		return nil, backend.DownstreamError(ErrNotAuthenticated)
@@ -137,7 +136,7 @@ func (api *ZabbixAPI) Request(ctx context.Context, method string, params ZabbixA
 	return api.request(ctx, method, params, auth, version)
 }
 
-func (api *ZabbixAPI) RequestWithArrayParams(ctx context.Context, method string, params []interface{}, version int) (*simplejson.Json, error) {
+func (api *ZabbixAPI) RequestWithArrayParams(ctx context.Context, method string, params []interface{}, version int) (json.RawMessage, error) {
 	auth := api.effectiveAuth(ctx)
 	if auth == "" {
 		return nil, backend.DownstreamError(ErrNotAuthenticated)
@@ -147,11 +146,11 @@ func (api *ZabbixAPI) RequestWithArrayParams(ctx context.Context, method string,
 }
 
 // Request performs API request without authentication token
-func (api *ZabbixAPI) RequestUnauthenticated(ctx context.Context, method string, params ZabbixAPIParams, version int) (*simplejson.Json, error) {
+func (api *ZabbixAPI) RequestUnauthenticated(ctx context.Context, method string, params ZabbixAPIParams, version int) (json.RawMessage, error) {
 	return api.request(ctx, method, params, "", version)
 }
 
-func (api *ZabbixAPI) request(ctx context.Context, method string, params ZabbixAPIParams, auth string, version int) (*simplejson.Json, error) {
+func (api *ZabbixAPI) request(ctx context.Context, method string, params ZabbixAPIParams, auth string, version int) (json.RawMessage, error) {
 	apiRequest := map[string]interface{}{
 		"jsonrpc": "2.0",
 		"id":      2,
@@ -202,7 +201,7 @@ func (api *ZabbixAPI) request(ctx context.Context, method string, params ZabbixA
 // requestWithArrayParams performs API request with parameters as an array
 // This is used for methods that require an array of parameters instead of a map
 // currently `token.generate` method
-func (api *ZabbixAPI) requestWithArrayParams(ctx context.Context, method string, params []interface{}, auth string, version int) (*simplejson.Json, error) {
+func (api *ZabbixAPI) requestWithArrayParams(ctx context.Context, method string, params []interface{}, auth string, version int) (json.RawMessage, error) {
 	apiRequest := map[string]interface{}{
 		"jsonrpc": "2.0",
 		"id":      2,
@@ -257,12 +256,16 @@ func (api *ZabbixAPI) Login(ctx context.Context, username string, password strin
 		"password": password,
 	}
 
-	auth, err := api.request(ctx, "user.login", params, "", version)
+	result, err := api.request(ctx, "user.login", params, "", version)
 	if err != nil {
 		return "", err
 	}
 
-	return auth.MustString(), nil
+	var auth string
+	if err := json.Unmarshal(result, &auth); err != nil {
+		return "", backend.DownstreamError(fmt.Errorf("could not read user.login response: %w", err))
+	}
+	return auth, nil
 }
 
 // Login method for Zabbix prior to 5.4
@@ -272,12 +275,16 @@ func (api *ZabbixAPI) LoginDeprecated(ctx context.Context, username string, pass
 		"password": password,
 	}
 
-	auth, err := api.request(ctx, "user.login", params, "", version)
+	result, err := api.request(ctx, "user.login", params, "", version)
 	if err != nil {
 		return "", err
 	}
 
-	return auth.MustString(), nil
+	var auth string
+	if err := json.Unmarshal(result, &auth); err != nil {
+		return "", backend.DownstreamError(fmt.Errorf("could not read user.login response: %w", err))
+	}
+	return auth, nil
 }
 
 // Authenticate performs API authentication and sets authentication token.
@@ -306,15 +313,30 @@ func (api *ZabbixAPI) AuthenticateWithToken(ctx context.Context, token string) e
 	return nil
 }
 
-// GetUserByIdentity queries Zabbix for a user by username or email
-func (api *ZabbixAPI) GetUserByIdentity(ctx context.Context, field, value string, version int) (*simplejson.Json, error) {
+// User is a Zabbix user returned by user.get
+type User struct {
+	ID       string `json:"userid"`
+	Username string `json:"username"`
+}
+
+// GetUserByIdentity queries Zabbix for users by username or email
+func (api *ZabbixAPI) GetUserByIdentity(ctx context.Context, field, value string, version int) ([]User, error) {
 	params := map[string]interface{}{
 		"filter": map[string]interface{}{
 			field: value,
 		},
 		"output": "extend",
 	}
-	return api.Request(ctx, "user.get", params, version)
+	result, err := api.Request(ctx, "user.get", params, version)
+	if err != nil {
+		return nil, err
+	}
+
+	var users []User
+	if err := json.Unmarshal(result, &users); err != nil {
+		return nil, backend.DownstreamError(fmt.Errorf("could not read user.get response: %w", err))
+	}
+	return users, nil
 }
 
 // GenerateUserAPIToken generates or retrieves a Zabbix API token for a user
@@ -332,10 +354,17 @@ func (api *ZabbixAPI) GenerateUserAPIToken(ctx context.Context, userId string, u
 		return "", err
 	}
 
+	var existingTokens []struct {
+		ID string `json:"tokenid"`
+	}
+	if err := json.Unmarshal(resp, &existingTokens); err != nil {
+		return "", backend.DownstreamError(fmt.Errorf("could not read token.get response: %w", err))
+	}
+
 	var tokenId string
-	if resp != nil && len(resp.MustArray()) > 0 {
+	if len(existingTokens) > 0 {
 		// Token exists, use its tokenid
-		tokenId = resp.GetIndex(0).Get("tokenid").MustString()
+		tokenId = existingTokens[0].ID
 		api.logger.Debug("found existing token", "tokenid", tokenId)
 	} else {
 		// Token does not exist, create a new one
@@ -348,17 +377,20 @@ func (api *ZabbixAPI) GenerateUserAPIToken(ctx context.Context, userId string, u
 		if err != nil {
 			return "", err
 		}
-		if createResp == nil {
-			return "", errors.New("failed to create Zabbix API token, response is empty")
-		}
 
 		// token.create returns an object: {"tokenids": ["<id>"]}
-		tokenIds := createResp.Get("tokenids").MustArray()
-		if len(tokenIds) == 0 {
+		// json.Number accepts the id both as a string and as a number.
+		var created struct {
+			TokenIDs []json.Number `json:"tokenids"`
+		}
+		if err := json.Unmarshal(createResp, &created); err != nil {
+			return "", backend.DownstreamError(fmt.Errorf("could not read token.create response: %w", err))
+		}
+		if len(created.TokenIDs) == 0 {
 			return "", errors.New("failed to create Zabbix API token, tokenids array is empty")
 		}
 
-		tokenId = fmt.Sprintf("%v", tokenIds[0])
+		tokenId = created.TokenIDs[0].String()
 		if tokenId == "" {
 			return "", errors.New("failed to create Zabbix API token, tokenid is empty")
 		}
@@ -374,11 +406,17 @@ func (api *ZabbixAPI) GenerateUserAPIToken(ctx context.Context, userId string, u
 		return "", err
 	}
 
-	if genResp == nil || len(genResp.MustArray()) == 0 {
+	var generated []struct {
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal(genResp, &generated); err != nil {
+		return "", backend.DownstreamError(fmt.Errorf("could not read token.generate response: %w", err))
+	}
+	if len(generated) == 0 {
 		return "", errors.New("failed to generate Zabbix API token, response is empty")
 	}
 
-	token := genResp.GetIndex(0).Get("token").MustString()
+	token := generated[0].Token
 	if token == "" {
 		return "", errors.New("failed to generate Zabbix API token, token string is empty")
 	}
@@ -396,18 +434,31 @@ func isDeprecatedUserParamError(err error) bool {
 	return false
 }
 
-func handleAPIResult(response []byte) (*simplejson.Json, error) {
-	jsonResp, err := simplejson.NewJson([]byte(response))
-	if err != nil {
-		// Response is not valid JSON
+// handleAPIResult returns the undecoded result of an API response, so that callers decode it only
+// once, straight into the type they need. A missing result is returned as JSON null.
+func handleAPIResult(response []byte) (json.RawMessage, error) {
+	var resp struct {
+		Error  json.RawMessage `json:"error"`
+		Result json.RawMessage `json:"result"`
+	}
+	// Unlike json.Unmarshal, the decoder ignores anything that follows the JSON document.
+	if err := json.NewDecoder(bytes.NewBuffer(response)).Decode(&resp); err != nil {
 		return nil, backend.DownstreamError(err)
 	}
-	if errJSON, isError := jsonResp.CheckGet("error"); isError {
-		errMessage := fmt.Errorf("%s %s", errJSON.Get("message").MustString(), errJSON.Get("data").MustString())
-		return nil, backend.DownstreamError(errMessage)
+	if resp.Error != nil {
+		var apiError struct {
+			Message string `json:"message"`
+			Data    string `json:"data"`
+		}
+		if err := json.Unmarshal(resp.Error, &apiError); err != nil {
+			return nil, backend.DownstreamError(fmt.Errorf("unexpected Zabbix API error format: %s", resp.Error))
+		}
+		return nil, backend.DownstreamError(fmt.Errorf("%s %s", apiError.Message, apiError.Data))
 	}
-	jsonResult := jsonResp.Get("result")
-	return jsonResult, nil
+	if resp.Result == nil {
+		return json.RawMessage("null"), nil
+	}
+	return resp.Result, nil
 }
 
 // StatusError carries the actual upstream HTTP status code alongside the

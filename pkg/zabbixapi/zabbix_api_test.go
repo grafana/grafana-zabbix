@@ -28,7 +28,7 @@ func TestRetryOnTransientConnectionError(t *testing.T) {
 	resp, err := zabbixApi.RequestUnauthenticated(context.Background(), "test.get", map[string]interface{}{}, version)
 
 	assert.NoError(t, err)
-	assert.Equal(t, "sampleResult", resp.MustString())
+	assert.JSONEq(t, `"sampleResult"`, string(resp))
 	assert.Equal(t, 2, *attempts, "expected exactly one retry after the transient EOF")
 }
 
@@ -96,7 +96,7 @@ func TestZabbixAPIUnauthenticatedQuery(t *testing.T) {
 	zabbixApi, _ := MockZabbixAPI(`{"result":"sampleResult"}`, 200)
 	resp, err := zabbixApi.RequestUnauthenticated(context.Background(), "test.get", map[string]interface{}{}, version)
 
-	assert.Equal(t, "sampleResult", resp.MustString())
+	assert.JSONEq(t, `"sampleResult"`, string(resp))
 	assert.Nil(t, err)
 }
 
@@ -146,7 +146,7 @@ func TestZabbixAPI(t *testing.T) {
 				assert.Equal(t, err, tt.expectedError)
 			} else {
 				assert.NotNil(t, resp)
-				// assert.Equal(t, tt.expectedResult, resp.MustString())
+				// assert.Equal(t, tt.expectedResult, resp)
 				assert.Nil(t, err)
 			}
 		})
@@ -157,14 +157,14 @@ func TestHandleAPIResult(t *testing.T) {
 	tests := []struct {
 		name          string
 		response      string
-		expectedData  interface{}
+		expectedData  string
 		expectedError string
 		isDownstream  bool
 	}{
 		{
 			name:         "Valid JSON with result",
 			response:     `{"result": {"data": "test"}}`,
-			expectedData: map[string]interface{}{"data": "test"},
+			expectedData: `{"data": "test"}`,
 		},
 		{
 			name:          "Invalid JSON",
@@ -181,7 +181,34 @@ func TestHandleAPIResult(t *testing.T) {
 		{
 			name:         "Empty result",
 			response:     `{"result": []}`,
-			expectedData: []interface{}{},
+			expectedData: `[]`,
+		},
+		{
+			name:         "Null result",
+			response:     `{"result": null}`,
+			expectedData: `null`,
+		},
+		{
+			name:         "Missing result",
+			response:     `{"jsonrpc": "2.0", "id": 2}`,
+			expectedData: `null`,
+		},
+		{
+			name:         "Data after the JSON document is ignored",
+			response:     `{"result": "test"}<br />Warning`,
+			expectedData: `"test"`,
+		},
+		{
+			name:          "Empty response",
+			response:      ``,
+			expectedError: "EOF",
+			isDownstream:  true,
+		},
+		{
+			name:          "Unexpected error format",
+			response:      `{"error": "Forbidden"}`,
+			expectedError: `unexpected Zabbix API error format: "Forbidden"`,
+			isDownstream:  true,
 		},
 	}
 
@@ -199,7 +226,7 @@ func TestHandleAPIResult(t *testing.T) {
 			}
 
 			assert.NoError(t, err)
-			assert.Equal(t, tt.expectedData, result.Interface())
+			assert.JSONEq(t, tt.expectedData, string(result))
 		})
 	}
 }

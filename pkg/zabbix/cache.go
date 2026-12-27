@@ -3,6 +3,7 @@ package zabbix
 import (
 	"crypto/sha1"
 	"encoding/hex"
+	"encoding/json"
 	"time"
 
 	"github.com/alexanderzobnin/grafana-zabbix/pkg/cache"
@@ -39,13 +40,17 @@ func NewZabbixCache(ttl time.Duration, cleanupInterval time.Duration) *ZabbixCac
 // per-user requests pass their auth token so responses fetched under one
 // user's Zabbix permissions are never served to another user. Requests using
 // the shared stored credentials pass an empty scope.
-func (c *ZabbixCache) GetAPIRequest(scope string, request *ZabbixAPIRequest) (interface{}, bool) {
+func (c *ZabbixCache) GetAPIRequest(scope string, request *ZabbixAPIRequest) (json.RawMessage, bool) {
 	requestHash := HashString(scope + ":" + request.String())
-	return c.cache.Get(requestHash)
+	response, ok := c.cache.Get(requestHash)
+	if !ok {
+		return nil, false
+	}
+	return response.(json.RawMessage), true
 }
 
 // SetAPIRequest writes request response to cache under the given scope.
-func (c *ZabbixCache) SetAPIRequest(scope string, request *ZabbixAPIRequest, response interface{}) {
+func (c *ZabbixCache) SetAPIRequest(scope string, request *ZabbixAPIRequest, response json.RawMessage) {
 	requestHash := HashString(scope + ":" + request.String())
 	c.cache.Set(requestHash, response)
 }
