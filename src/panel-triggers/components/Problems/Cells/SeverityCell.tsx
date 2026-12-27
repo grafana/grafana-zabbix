@@ -2,11 +2,11 @@ import { TriggerSeverity } from '../../../types';
 import { ProblemDTO } from '../../../../datasource/types';
 import _ from 'lodash';
 import React from 'react';
-import { DEFAULT_OK_COLOR } from '../constants';
+import { DEFAULT_OK_COLOR, PROBLEMS_TABLE_FEATURES } from '../constants';
 import { Cell } from '@tanstack/react-table';
 
 export function SeverityCell(props: {
-  cell: Cell<ProblemDTO, string>;
+  cell: Cell<typeof PROBLEMS_TABLE_FEATURES, ProblemDTO, string>;
   problemSeverityDesc: TriggerSeverity[];
   markAckEvents?: boolean;
   ackEventColor?: string;

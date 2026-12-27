@@ -4,8 +4,13 @@ import React from 'react';
 import { Row } from '@tanstack/react-table';
 import { cx } from '@emotion/css';
 import { GFHeartIcon } from '../../../../components';
+import { PROBLEMS_TABLE_FEATURES } from '../constants';
 
-export function StatusIconCellV8(props: { cellValue: string; row: Row<ProblemDTO>; highlightNewerThan?: string }) {
+export function StatusIconCellV8(props: {
+  cellValue: string;
+  row: Row<typeof PROBLEMS_TABLE_FEATURES, ProblemDTO>;
+  highlightNewerThan?: string;
+}) {
   const { cellValue, row, highlightNewerThan } = props;
   const status = cellValue === '0' ? 'ok' : 'problem';
   let newProblem = false;
