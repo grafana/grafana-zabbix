@@ -184,7 +184,14 @@ export class ZabbixAPIConnector {
   // Zabbix API method wrappers //
   ////////////////////////////////
 
-  acknowledgeEvent(eventid: string, message: string, action?: number, severity?: number, suppress_until?: number) {
+  acknowledgeEvent(
+    eventid: string,
+    message: string,
+    action?: number,
+    severity?: number,
+    suppress_until?: number,
+    cause_eventid?: string
+  ) {
     if (!action) {
       action = semver.gte(this.version, '4.0.0') ? ZBX_ACK_ACTION_ADD_MESSAGE : ZBX_ACK_ACTION_NONE;
     }
@@ -202,6 +209,11 @@ export class ZabbixAPIConnector {
     // Required when action contains the "suppress event" flag; 0 means suppress indefinitely
     if (suppress_until !== undefined) {
       params.suppress_until = suppress_until;
+    }
+
+    // Required when action contains the "change event rank to symptom" flag
+    if (cause_eventid !== undefined) {
+      params.cause_eventid = cause_eventid;
     }
 
     return this.request('event.acknowledge', params);
@@ -342,6 +354,10 @@ export class ZabbixAPIConnector {
       // Return only text metrics
       params.filter.value_type = [1, 2, 4];
     }
+    if (itemtype === 'log') {
+      // Return only log items
+      params.filter.value_type = [2];
+    }
 
     if (options.nameSearch?.length) {
       // Macros ($1, {$MACRO}) are expanded client-side and may resolve to the searched text, keep them too
@@ -427,7 +443,7 @@ export class ZabbixAPIConnector {
    * @param  {Number} timeTill   Time in seconds
    * @return {Array}  Array of Zabbix history objects
    */
-  getHistory(items, timeFrom, timeTill, limit?) {
+  getHistory(items, timeFrom, timeTill, limit?, sortOrder?: 'ASC' | 'DESC', valueSearch?: string[]) {
     // Group items by value type and perform request for each value type
     const grouped_items = _.groupBy(items, 'value_type');
     const promises = _.map(grouped_items, (items, value_type) => {
@@ -437,7 +453,8 @@ export class ZabbixAPIConnector {
         history: value_type,
         itemids: itemids,
         sortfield: 'clock',
-        sortorder: 'ASC',
+        // DESC is used with a limit to get the most recent entries (log queries)
+        sortorder: sortOrder || 'ASC',
         time_from: timeFrom,
       };
 
@@ -452,10 +469,26 @@ export class ZabbixAPIConnector {
         params.limit = limit;
       }
 
+      // Case-insensitive substring match on the value, any of the given texts
+      if (valueSearch?.length) {
+        params.search = { value: valueSearch };
+        if (valueSearch.length > 1) {
+          params.searchByAny = true;
+        }
+      }
+
       return this.request('history.get', params);
     });
 
     return Promise.all(promises).then(_.flatten);
+  }
+
+  /**
+   * Query OTEL/APM log records from Zabbix 8.0+ (apmlog.get).
+   * Timestamps in returned records are unix nanoseconds; time_from/time_till are unix seconds.
+   */
+  getAPMLogs(params: any): Promise<any[]> {
+    return this.request('apmlog.get', params);
   }
 
   /**
