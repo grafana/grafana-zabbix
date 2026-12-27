@@ -185,6 +185,17 @@ describe('ClickHouseConnector', () => {
       expect(query).not.toContain('skipped: no key');
     });
 
+    it('should send filter values with their whitespace unchanged', async () => {
+      const target = {
+        apmFilter: { attributes: [{ scope: 'log', key: 'msg', value: 'card\tdeclined\n  retry', operator: 1 }] },
+        textFilter: 'payment  failed',
+      };
+      await ctx.connector.getAPMLogs(target, 15000, 15100);
+      const query = ctx.connector.invokeClickHouseQuery.mock.calls[0][0];
+      expect(query).toContain("positionCaseInsensitive(Body, 'payment  failed') > 0");
+      expect(query).toContain("LogAttributes['msg'] = 'card\tdeclined\n  retry'");
+    });
+
     it('should escape quotes and backslashes in filter values', () => {
       const target = {
         apmFilter: { service: "o'brien" },
