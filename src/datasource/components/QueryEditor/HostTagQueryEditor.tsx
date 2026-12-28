@@ -84,7 +84,7 @@ export const HostTagQueryEditor = ({
   );
 
   return (
-    <div>
+    <Stack direction="column" gap={hostTagFilters.length ? 1 : 0}>
       <Stack direction="row">
         <Tooltip content="Add host tag filter">
           <Button icon="plus" variant="secondary" aria-label="Add new host tag filter" onClick={onAddHostTagFilter} />
@@ -144,6 +144,6 @@ export const HostTagQueryEditor = ({
           );
         })}
       </Stack>
-    </div>
+    </Stack>
   );
 };
