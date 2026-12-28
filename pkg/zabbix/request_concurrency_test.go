@@ -507,3 +507,90 @@ func TestRetrySleepAndSemaphoreQueueRespectContextCancellation(t *testing.T) {
 		assert.EqualValues(t, 1, itemCalls.Load(), "canceled queued request must never reach Zabbix API")
 	})
 }
+
+func TestSharedFetchContextUsesQueryBudgetNotHTTPTimeout(t *testing.T) {
+	client, err := New(BasicDatasourceInfo, &settings.ZabbixDatasourceSettings{
+		Timeout:      50 * time.Millisecond,
+		QueryTimeout: 3 * time.Second,
+	}, nil)
+	require.NoError(t, err)
+
+	t.Run("uses caller deadline when present", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		wantDeadline := time.Now().Add(5 * time.Second)
+
+		fetchCtx, fetchCancel := client.sharedFetchContext(ctx)
+		defer fetchCancel()
+		gotDeadline, ok := fetchCtx.Deadline()
+		require.True(t, ok)
+		assert.WithinDuration(t, wantDeadline, gotDeadline, 50*time.Millisecond)
+	})
+
+	t.Run("falls back to QueryTimeout without caller deadline", func(t *testing.T) {
+		fetchCtx, fetchCancel := client.sharedFetchContext(context.Background())
+		defer fetchCancel()
+		deadline, ok := fetchCtx.Deadline()
+		require.True(t, ok)
+		assert.WithinDuration(t, time.Now().Add(3*time.Second), deadline, 100*time.Millisecond)
+	})
+
+	t.Run("still detaches caller cancellation", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		fetchCtx, fetchCancel := client.sharedFetchContext(ctx)
+		defer fetchCancel()
+		cancel()
+		assert.NoError(t, fetchCtx.Err(), "shared fetch must survive initiating caller cancellation")
+	})
+}
+
+func TestSemaphoreQueueWaitDoesNotStealHTTPBudget(t *testing.T) {
+	firstStarted := make(chan struct{})
+	releaseFirst := make(chan struct{})
+	var problemCalls atomic.Int32
+
+	client := newConcurrencyTestClient(t, 1, func(_ *http.Request, payload ApiRequestPayload) (*http.Response, error) {
+		if payload.Method == "apiinfo.version" {
+			return jsonHTTPResponse(200, `{"result":"7.0.0"}`), nil
+		}
+		problemCalls.Add(1)
+		if payload.Params["limit"] == float64(1) {
+			close(firstStarted)
+			<-releaseFirst
+		}
+		return jsonHTTPResponse(200, `{"result":[{"eventid":"1"}]}`), nil
+	})
+	// Simulate a short per-attempt HTTP timeout (e.g. 30s in prod): the OLD code used this
+	// value as the total budget including semaphore queue wait.
+	client.settings.Timeout = 100 * time.Millisecond
+	client.settings.QueryTimeout = 2 * time.Second
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	firstDone := make(chan error, 1)
+	go func() {
+		_, err := client.Request(ctx, &ZabbixAPIRequest{Method: "problem.get", Params: ZabbixAPIParams{"limit": 1}})
+		firstDone <- err
+	}()
+
+	<-firstStarted
+	secondDone := make(chan error, 1)
+	go func() {
+		_, err := client.Request(ctx, &ZabbixAPIRequest{Method: "problem.get", Params: ZabbixAPIParams{"limit": 2}})
+		secondDone <- err
+	}()
+
+	// Keep the semaphore slot busy well beyond the 100ms settings.Timeout budget.
+	time.Sleep(250 * time.Millisecond)
+	close(releaseFirst)
+
+	require.NoError(t, <-firstDone)
+	select {
+	case err := <-secondDone:
+		require.NoError(t, err, "queued read must survive queue wait longer than settings.Timeout")
+	case <-time.After(2 * time.Second):
+		t.Fatal("queued read timed out instead of completing after semaphore release")
+	}
+	assert.EqualValues(t, 2, problemCalls.Load())
+}

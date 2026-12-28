@@ -154,13 +154,19 @@ func (ds *Zabbix) Request(ctx context.Context, apiReq *ZabbixAPIRequest) (*simpl
 // sharedFetchContext keeps context values (auth token, refresher) from ctx while
 // ignoring caller cancellation and enforcing a bounded overall fetch deadline.
 func (zabbix *Zabbix) sharedFetchContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	timeout := zabbix.settings.Timeout
-	if timeout <= 0 {
-		timeout = 30 * time.Second
+	// Overall budget must match the caller's query budget (QueryTimeout, e.g. 60s),
+	// not settings.Timeout (per-attempt HTTP timeout, default 30s): time spent
+	// queued on the semaphore must not be stolen from the HTTP round trip.
+	// Individual HTTP attempts remain bounded by http.Client.Timeout.
+	detached := context.WithoutCancel(ctx)
+	if deadline, ok := ctx.Deadline(); ok {
+		return context.WithDeadline(detached, deadline)
 	}
-	// Bound detached work to one HTTP-timeout budget: failed attempts can still retry
-	// quickly, but abandoned F5 requests cannot keep retrying for minutes afterwards.
-	return context.WithTimeout(context.WithoutCancel(ctx), timeout)
+	timeout := zabbix.settings.QueryTimeout
+	if timeout <= 0 {
+		timeout = 60 * time.Second
+	}
+	return context.WithTimeout(detached, timeout)
 }
 
 func isReadMethod(method string) bool {
