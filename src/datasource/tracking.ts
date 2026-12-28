@@ -5,6 +5,7 @@ import {
   MODE_INVENTORY,
   MODE_ITEMID,
   MODE_ITSERVICE,
+  MODE_LOGS,
   MODE_MACROS,
   MODE_METRICS,
   MODE_PROBLEMS,
@@ -46,6 +47,9 @@ export const trackRequest = (request: DataQueryRequest<ZabbixMetricsQuery>): voi
         break;
       case MODE_INVENTORY:
         properties.queryType = 'Inventory';
+        break;
+      case MODE_LOGS:
+        properties.queryType = 'Logs';
         break;
     }
 

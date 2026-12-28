@@ -30,7 +30,7 @@
             "uid": "zabbix-e2e"
           },
           "refId": "A",
-          "queryType": "9",
+          "queryType": "10",
           "group": {
             "filter": "E2E Inventory"
           },
@@ -120,7 +120,7 @@
             "uid": "zabbix-e2e"
           },
           "refId": "A",
-          "queryType": "9",
+          "queryType": "10",
           "group": {
             "filter": "E2E Inventory"
           },
