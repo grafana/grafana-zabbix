@@ -3,7 +3,10 @@ package zabbix
 import (
 	"context"
 	"errors"
+	"math/rand/v2"
+	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/alexanderzobnin/grafana-zabbix/pkg/cache"
@@ -14,6 +17,13 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
+	"golang.org/x/sync/singleflight"
+)
+
+const (
+	defaultMaxConcurrentRequests = 20
+	defaultRetryBaseDelay        = 250 * time.Millisecond
+	maxTransientHTTPRetries      = 2
 )
 
 // Zabbix is a wrapper for Zabbix API. It wraps Zabbix API queries and performs authentication, adds caching,
@@ -24,8 +34,15 @@ type Zabbix struct {
 	settings     *settings.ZabbixDatasourceSettings
 	cache        *ZabbixCache
 	versionCache *cache.Cache
-	version      int
+	version      atomic.Int64
 	logger       log.Logger
+	// sem bounds concurrent HTTP calls to this Zabbix datasource instance across
+	// both QueryData and CallResource (ZabbixAPIHandler), which share this client.
+	sem          chan struct{}
+	requestGroup singleflight.Group
+	versionGroup singleflight.Group
+	// retryBaseDelay is immutable after New; stored per instance for test isolation.
+	retryBaseDelay time.Duration
 }
 
 // New returns new instance of Zabbix client.
@@ -40,13 +57,20 @@ func New(dsInfo *backend.DataSourceInstanceSettings, zabbixSettings *settings.Za
 	// and fail its own type assertion, silently returning an empty result.
 	versionCache := cache.NewCache(zabbixSettings.CacheTTL, 10*time.Minute)
 
+	maxConcurrent := zabbixSettings.MaxConcurrentRequests
+	if maxConcurrent <= 0 {
+		maxConcurrent = defaultMaxConcurrentRequests
+	}
+
 	return &Zabbix{
-		api:          zabbixAPI,
-		dsInfo:       dsInfo,
-		settings:     zabbixSettings,
-		cache:        zabbixCache,
-		versionCache: versionCache,
-		logger:       logger,
+		api:            zabbixAPI,
+		dsInfo:         dsInfo,
+		settings:       zabbixSettings,
+		cache:          zabbixCache,
+		versionCache:   versionCache,
+		logger:         logger,
+		sem:            make(chan struct{}, maxConcurrent),
+		retryBaseDelay: defaultRetryBaseDelay,
 	}, nil
 }
 
@@ -54,17 +78,14 @@ func (zabbix *Zabbix) GetAPI() *zabbixapi.ZabbixAPI {
 	return zabbix.api
 }
 
-// Request wraps request with cache
+// Request wraps request with cache and coalesces overlapping identical read requests.
 func (ds *Zabbix) Request(ctx context.Context, apiReq *ZabbixAPIRequest) (*simplejson.Json, error) {
-	var resultJson *simplejson.Json
-	var err error
-
 	version, err := ds.GetVersion(ctx)
 	if err != nil {
 		ds.logger.Error("Error querying Zabbix version", "error", err)
-		ds.version = -1
+		ds.version.Store(-1)
 	} else {
-		ds.version = version
+		ds.version.Store(int64(version))
 	}
 
 	// Partition the response cache by the per-user token so responses fetched
@@ -73,38 +94,154 @@ func (ds *Zabbix) Request(ctx context.Context, apiReq *ZabbixAPIRequest) (*simpl
 	cacheScope := zabbixapi.PerUserTokenFromContext(ctx)
 
 	cachedResult, queryExistInCache := ds.cache.GetAPIRequest(cacheScope, apiReq)
-	if !queryExistInCache {
-		resultJson, err = ds.request(ctx, apiReq.Method, apiReq.Params)
+	if queryExistInCache {
+		metrics.CacheHitTotal.WithLabelValues(apiReq.Method).Inc()
+		resultJson, ok := cachedResult.(*simplejson.Json)
+		if !ok {
+			resultJson = simplejson.New()
+		}
+		return resultJson, nil
+	}
+
+	if !isReadMethod(apiReq.Method) {
+		return ds.request(ctx, apiReq.Method, apiReq.Params)
+	}
+
+	// Key by the same scope+request hash as the response cache so singleflight
+	// never shares responses across different per-user Zabbix tokens.
+	sfKey := HashString(cacheScope + ":" + apiReq.String())
+	ch := ds.requestGroup.DoChan(sfKey, func() (interface{}, error) {
+		// Re-check cache inside singleflight in case another group just filled it.
+		if IsCachedRequest(apiReq.Method) {
+			if cached, ok := ds.cache.GetAPIRequest(cacheScope, apiReq); ok {
+				return cached, nil
+			}
+		}
+
+		// Detach from the initiating caller's cancellation so one user pressing F5
+		// doesn't abort the shared fetch for everyone else waiting on it. Keep ctx
+		// values (per-user token, refresher) and bound the fetch by a timeout.
+		fetchCtx, cancel := ds.sharedFetchContext(ctx)
+		defer cancel()
+
+		resultJson, err := ds.request(fetchCtx, apiReq.Method, apiReq.Params)
 		if err != nil {
 			return nil, err
 		}
 
 		if IsCachedRequest(apiReq.Method) {
-			ds.logger.Debug("Writing result to cache", "method", apiReq.Method, "version", ds.version)
+			ds.logger.Debug("Writing result to cache", "method", apiReq.Method, "version", ds.version.Load())
 			ds.cache.SetAPIRequest(cacheScope, apiReq, resultJson)
 		}
-	} else {
-		metrics.CacheHitTotal.WithLabelValues(apiReq.Method).Inc()
-		var ok bool
-		resultJson, ok = cachedResult.(*simplejson.Json)
+		return resultJson, nil
+	})
+
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case res := <-ch:
+		if res.Err != nil {
+			return nil, res.Err
+		}
+		resultJson, ok := res.Val.(*simplejson.Json)
 		if !ok {
 			resultJson = simplejson.New()
 		}
+		return resultJson, nil
 	}
+}
 
-	return resultJson, nil
+// sharedFetchContext keeps context values (auth token, refresher) from ctx while
+// ignoring caller cancellation and enforcing a bounded overall fetch deadline.
+func (zabbix *Zabbix) sharedFetchContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	timeout := zabbix.settings.Timeout
+	if timeout <= 0 {
+		timeout = 30 * time.Second
+	}
+	// Bound detached work to one HTTP-timeout budget: failed attempts can still retry
+	// quickly, but abandoned F5 requests cannot keep retrying for minutes afterwards.
+	return context.WithTimeout(context.WithoutCancel(ctx), timeout)
+}
+
+func isReadMethod(method string) bool {
+	// Zabbix JSON-RPC naming convention: *.get methods (and apiinfo.version) are read-only.
+	return method == "apiinfo.version" || strings.HasSuffix(method, ".get")
+}
+
+func isRetryableStatusError(err error) bool {
+	var statusErr *zabbixapi.StatusError
+	if !errors.As(err, &statusErr) {
+		return false
+	}
+	switch statusErr.StatusCode {
+	case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return true
+	default:
+		return false
+	}
+}
+
+func (zabbix *Zabbix) retryBackoff(attempt int) time.Duration {
+	capDelay := zabbix.retryBaseDelay
+	for i := 0; i < attempt; i++ {
+		capDelay *= 3
+	}
+	// Full jitter avoids synchronizing retries of many panels after a shared 502/503/504.
+	return time.Duration(rand.Float64() * float64(capDelay))
+}
+
+// executeRequest runs an API call bounded by the shared semaphore, retrying
+// transient upstream 502/503/504 responses only for read-only methods.
+func (zabbix *Zabbix) executeRequest(ctx context.Context, method string, params ZabbixAPIParams) (*simplejson.Json, error) {
+	for attempt := 0; ; attempt++ {
+		result, err := zabbix.executeOnce(ctx, method, params)
+		if err == nil ||
+			ctx.Err() != nil ||
+			attempt >= maxTransientHTTPRetries ||
+			!isReadMethod(method) ||
+			!isRetryableStatusError(err) {
+			return result, err
+		}
+
+		timer := time.NewTimer(zabbix.retryBackoff(attempt))
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, ctx.Err()
+		case <-timer.C:
+		}
+	}
+}
+
+// executeOnce acquires a semaphore slot for the duration of a single HTTP round
+// trip (including reading the response body inside api.Request). Slots are NOT
+// held during backoff sleeps between retries.
+func (zabbix *Zabbix) executeOnce(ctx context.Context, method string, params ZabbixAPIParams) (*simplejson.Json, error) {
+	select {
+	case zabbix.sem <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	defer func() { <-zabbix.sem }()
+
+	version := int(zabbix.version.Load())
+	if method == "apiinfo.version" {
+		return zabbix.api.RequestUnauthenticated(ctx, method, params, version)
+	}
+	return zabbix.api.Request(ctx, method, params, version)
 }
 
 // request checks authentication and makes a request to the Zabbix API.
 func (zabbix *Zabbix) request(ctx context.Context, method string, params ZabbixAPIParams) (*simplejson.Json, error) {
-	zabbix.logger.Debug("Zabbix request", "method", method, "version", zabbix.version)
+	version := int(zabbix.version.Load())
+	zabbix.logger.Debug("Zabbix request", "method", method, "version", version)
 
 	// Skip auth for methods that are not required it
 	if method == "apiinfo.version" {
-		return zabbix.api.RequestUnauthenticated(ctx, method, params, zabbix.version)
+		return zabbix.executeRequest(ctx, method, params)
 	}
 
-	result, err := zabbix.api.Request(ctx, method, params, zabbix.version)
+	result, err := zabbix.executeRequest(ctx, method, params)
 	notAuthorized := isNotAuthorized(err)
 	isTokenAuth := zabbix.settings.AuthType == settings.AuthTypeToken
 	// When the request carries a per-user token, never silently re-login with the
@@ -129,7 +266,7 @@ func (zabbix *Zabbix) request(ctx context.Context, method string, params ZabbixA
 		// Retry with the fresh token. The refresher is cleared so a second
 		// rejection fails instead of looping.
 		retryCtx := zabbixapi.WithTokenRefresher(zabbixapi.WithPerUserToken(ctx, newToken), nil)
-		return zabbix.api.Request(retryCtx, method, params, zabbix.version)
+		return zabbix.executeRequest(retryCtx, method, params)
 	}
 	if err == backend.DownstreamError(zabbixapi.ErrNotAuthenticated) || (notAuthorized && !isTokenAuth) {
 		if notAuthorized {
@@ -177,7 +314,7 @@ func (zabbix *Zabbix) Authenticate(ctx context.Context) error {
 		zabbixPassword = jsonData.Get("password").MustString()
 	}
 
-	err = zabbix.api.Authenticate(ctx, zabbixLogin, zabbixPassword, zabbix.version)
+	err = zabbix.api.Authenticate(ctx, zabbixLogin, zabbixPassword, int(zabbix.version.Load()))
 	if err != nil {
 		zabbix.logger.Error("Zabbix authentication error", "error", err)
 		return err
@@ -207,9 +344,9 @@ func (ds *Zabbix) requestUncached(ctx context.Context, apiReq *ZabbixAPIRequest)
 	version, err := ds.GetVersion(ctx)
 	if err != nil {
 		ds.logger.Error("Error querying Zabbix version", "error", err)
-		ds.version = -1
+		ds.version.Store(-1)
 	} else {
-		ds.version = version
+		ds.version.Store(int64(version))
 	}
 
 	return ds.request(ctx, apiReq.Method, apiReq.Params)

@@ -33,6 +33,7 @@ type zabbixJSONDataConformance struct {
 	CacheTTL                    string                   `json:"cacheTTL,omitempty"`
 	Timeout                     int64                    `json:"timeout,omitempty"`
 	QueryTimeout                int64                    `json:"queryTimeout,omitempty"`
+	MaxConcurrentRequests       int64                    `json:"maxConcurrentRequests,omitempty"`
 	DisableDataAlignment        bool                     `json:"disableDataAlignment,omitempty"`
 	DisableReadOnlyUsersAck     bool                     `json:"disableReadOnlyUsersAck,omitempty"`
 	PerUserAuth                 bool                     `json:"perUserAuth,omitempty"`

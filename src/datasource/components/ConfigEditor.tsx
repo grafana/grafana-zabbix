@@ -359,6 +359,41 @@ export const ConfigEditor = (props: Props) => {
               }}
             />
           </Field>
+          <Field
+            label={
+              <Label>
+                <EditorStack gap={0.5}>
+                  <span>Max Concurrent API Requests</span>
+                  <Tooltip
+                    content={
+                      <span>
+                        Maximum number of simultaneous requests sent from this data source instance to the Zabbix API.
+                        Additional requests wait in a queue instead of overwhelming PHP-FPM. Default is 20.
+                      </span>
+                    }
+                  >
+                    <Icon name="info-circle" size="sm" />
+                  </Tooltip>
+                </EditorStack>
+              </Label>
+            }
+          >
+            <Input
+              width={40}
+              type="number"
+              value={options.jsonData.maxConcurrentRequests}
+              placeholder="20"
+              onChange={(event) => {
+                onOptionsChange({
+                  ...options,
+                  jsonData: {
+                    ...options.jsonData,
+                    maxConcurrentRequests: parseInt(event.currentTarget.value, 10) || undefined,
+                  },
+                });
+              }}
+            />
+          </Field>
         </ConfigSubSection>
 
         <ConfigSubSection title="Trends">

@@ -123,6 +123,26 @@ func TestReadZabbixSettings_PerUserAuthExcludeUsers(t *testing.T) {
 	assert.Equal(t, []string{"admin", "service-account"}, s.PerUserAuthExcludeUsers)
 }
 
+func TestReadZabbixSettings_MaxConcurrentRequests(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		json string
+		want int
+	}{
+		{name: "default when omitted", json: `{}`, want: 20},
+		{name: "default when zero", json: `{"maxConcurrentRequests": 0}`, want: 20},
+		{name: "default when negative", json: `{"maxConcurrentRequests": -5}`, want: 20},
+		{name: "custom number", json: `{"maxConcurrentRequests": 40}`, want: 40},
+		{name: "custom legacy string", json: `{"maxConcurrentRequests": "12"}`, want: 12},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s, err := ReadZabbixSettings(&backend.DataSourceInstanceSettings{JSONData: []byte(tt.json)})
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, s.MaxConcurrentRequests)
+		})
+	}
+}
+
 func TestReadZabbixSettings_PerUserAuthFieldDefaultsToUsername(t *testing.T) {
 	dsInstance := &backend.DataSourceInstanceSettings{
 		JSONData: []byte(`{"perUserAuth": true}`),

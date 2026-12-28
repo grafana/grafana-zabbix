@@ -135,6 +135,19 @@
       }
     },
     {
+      "id": "zabbix.maxConcurrentRequests",
+      "key": "maxConcurrentRequests",
+      "label": "Max Concurrent API Requests",
+      "description": "Maximum number of simultaneous HTTP requests sent from this data source instance to the Zabbix API. Additional requests queue in memory instead of overwhelming PHP-FPM, and respect query timeout and context cancellation. Values less than or equal to 0 fall back to the default of 20.",
+      "valueType": "number",
+      "target": "jsonData",
+      "defaultValue": 20,
+      "ui": {
+        "component": "input",
+        "placeholder": "20"
+      }
+    },
+    {
       "id": "trends.enabled",
       "key": "trends",
       "label": "Enable Trends",
@@ -436,7 +449,8 @@
         "plugin_sdk_settings.keepCookies",
         "zabbix.cacheTTL",
         "plugin_sdk_settings.timeout",
-        "zabbix.queryTimeout"
+        "zabbix.queryTimeout",
+        "zabbix.maxConcurrentRequests"
       ]
     },
     {

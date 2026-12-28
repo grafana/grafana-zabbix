@@ -15,6 +15,7 @@ export type ZabbixDSOptions = {
   cacheTTL: string;
   timeout?: number | string;
   queryTimeout?: number;
+  maxConcurrentRequests?: number;
   dbConnectionEnable: boolean;
   dbConnectionDatasourceUID?: string;
   dbConnectionDatasourceName?: string;

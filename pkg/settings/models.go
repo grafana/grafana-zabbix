@@ -21,6 +21,9 @@ type ZabbixDatasourceSettingsDTO struct {
 	// This controls the total time allowed for a complete query execution (which may involve multiple API calls).
 	// Queries exceeding this limit will be automatically terminated. Default is 60 seconds.
 	QueryTimeout interface{} `json:"queryTimeout"`
+	// MaxConcurrentRequests caps how many Zabbix API requests this datasource instance runs concurrently.
+	// Values <= 0 fall back to 20.
+	MaxConcurrentRequests interface{} `json:"maxConcurrentRequests"`
 
 	DisableDataAlignment    bool     `json:"disableDataAlignment"`
 	DisableReadOnlyUsersAck bool     `json:"disableReadOnlyUsersAck"`
@@ -43,6 +46,8 @@ type ZabbixDatasourceSettings struct {
 	// This controls the total time allowed for a complete query execution (which may involve multiple API calls).
 	// Queries exceeding this limit will be automatically terminated. Default is 60 seconds.
 	QueryTimeout time.Duration
+	// MaxConcurrentRequests caps concurrent Zabbix API HTTP calls per datasource instance. Default is 20.
+	MaxConcurrentRequests int
 
 	DisableDataAlignment    bool     `json:"disableDataAlignment"`
 	DisableReadOnlyUsersAck bool     `json:"disableReadOnlyUsersAck"`

@@ -112,7 +112,8 @@ export class ZabbixAPIConnector {
       const isTransient = RETRYABLE_HTTP_STATUSES.includes(status);
 
       if (isTransient && attempt < MAX_RETRY_ATTEMPTS) {
-        const backoffMs = RETRY_BASE_DELAY_MS * Math.pow(3, attempt);
+        // Full jitter: avoid synchronizing retries from all panels on a dashboard refresh.
+        const backoffMs = Math.round(Math.random() * RETRY_BASE_DELAY_MS * Math.pow(3, attempt));
         console.warn(
           `Zabbix API request "${method}" failed with ${status}, retrying in ${backoffMs}ms (attempt ${attempt + 1}/${MAX_RETRY_ATTEMPTS})`
         );
