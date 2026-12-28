@@ -371,7 +371,7 @@ Place hosts on a Geomap panel using the coordinates stored in their inventory.
 - **Query type:** Inventory
 - **Group:** `Production`
 - **Host:** `/.*/`
-- **Fields:** leave empty to return `location_lat` and `location_lon`, or add fields such as `site_city` to show them in tooltips.
+- **Fields:** leave empty to return only the coordinates. To show more fields in tooltips, select `location_lat`, `location_lon` and the extra fields, such as `site_city`. The default fields are used only when **Fields** is empty.
 - In the Geomap panel, keep the layer **Location mode** set to **Auto**.
 
 ### Report an SLA value
