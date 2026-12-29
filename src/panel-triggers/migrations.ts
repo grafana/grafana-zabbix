@@ -227,7 +227,13 @@ export const problemsPanelMigrationHandler = (panel: PanelModel<Partial<Problems
     dataLinks: panel.dataLinks ?? options.dataLinks,
   };
 
-  return { ...legacyOptions, ...options };
+  const migrated = { ...legacyOptions, ...options };
+  // Panels saved before the "auto" page size existed relied on the old default of 10 rows.
+  // Keep that for them; new panels skip this handler and get "auto".
+  if (migrated.pageSize === undefined) {
+    migrated.pageSize = 10;
+  }
+  return migrated;
 };
 
 // This is called when the panel changes from another panel
