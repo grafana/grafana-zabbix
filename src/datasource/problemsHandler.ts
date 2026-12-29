@@ -347,7 +347,7 @@ function isUsableUrl(url: string): boolean {
 
 /**
  * Expands the macros of a trigger URL that the problem data and user macros can resolve.
- * macroHostids lists the trigger hosts, then their templates nearest first.
+ * macroHostids lists the trigger hosts by ID, then their templates nearest first.
  * Returns '' (no link) when a secret or vault macro wins or the result is not an absolute URL with an allowed scheme.
  */
 export function expandTriggerUrl(
@@ -359,9 +359,9 @@ export function expandTriggerUrl(
   if (!problem.url) {
     return '';
   }
-  // shortcut: {HOST.*} use the first trigger host, which is right for single-host triggers;
-  // numbered macros ({HOST.HOST2}) and multi-host ordering need the trigger expression.
-  const host = problem.hosts?.[0];
+  // shortcut: {HOST.*} stay unexpanded on multi-host triggers, as does {HOST.HOST2}: Zabbix takes the host
+  // from the trigger expression. Parse the expression to support them.
+  const host = problem.hosts?.length === 1 ? problem.hosts[0] : undefined;
   const builtins: Record<string, string | undefined> = {
     '{TRIGGER.ID}': problem.triggerid,
     '{EVENT.ID}': problem.eventid,

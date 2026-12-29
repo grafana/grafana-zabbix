@@ -791,13 +791,14 @@ export class Zabbix implements ZabbixConnector {
     }
 
     // A problem's hosts, then their templates level by level, lowest ID first as Zabbix does.
+    const byId = (a: string, b: string) => Number(a) - Number(b);
     const macroHostidsOf = (p: ProblemDTO) => {
       const ordered: string[] = [];
-      for (let level = hostidsOf(p); level.length;) {
+      for (let level = hostidsOf(p).sort(byId); level.length;) {
         ordered.push(...level);
         level = _.uniq(level.flatMap((id) => parents[id] || []))
           .filter((id) => !ordered.includes(id))
-          .sort((a, b) => Number(a) - Number(b));
+          .sort(byId);
       }
       return ordered;
     };

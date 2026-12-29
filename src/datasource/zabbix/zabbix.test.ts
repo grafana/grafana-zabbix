@@ -1059,6 +1059,29 @@ describe('Zabbix', () => {
       expect(result.map((p) => p.url)).toEqual(['', '']);
     });
 
+    it('takes user macros from the lowest host ID, whatever order the API returns the hosts in', async () => {
+      zabbix.zabbixAPI.getParentTemplates = jest.fn(async (ids: string[]) => ids.map((hostid) => ({ hostid })));
+      zabbix.zabbixAPI.getMacros = jest.fn().mockResolvedValue([
+        { macro: '{$WIKI}', value: 'https://wiki.host-100', hostid: '100' },
+        { macro: '{$WIKI}', value: 'https://wiki.host-20', hostid: '20' },
+      ]);
+      const hosts = [{ hostid: '100' }, { hostid: '20' }];
+      const [result] = await zabbix.expandProblemUrls([problem('{$WIKI}', '100', { hosts })]);
+      expect(result.url).toBe('https://wiki.host-20');
+      expect(result.hosts).toEqual(hosts);
+    });
+
+    it('leaves {HOST.*} unexpanded when the trigger has more than one host', async () => {
+      const hosts = [
+        { hostid: '20', host: 'host-20', name: 'Host 20' },
+        { hostid: '10', host: 'host-10', name: 'Host 10' },
+      ];
+      const [result] = await zabbix.expandProblemUrls([
+        problem('https://x/{HOST.ID}/{HOST.HOST}/{HOST.NAME}?t={TRIGGER.ID}', '20', { hosts }),
+      ]);
+      expect(result.url).toBe('https://x/{HOST.ID}/{HOST.HOST}/{HOST.NAME}?t=500');
+    });
+
     it('stops walking templates after a bounded number of levels', async () => {
       zabbix.zabbixAPI.getParentTemplates = jest.fn(async (ids: string[]) =>
         ids.map((id) => ({ hostid: id, parentTemplates: [{ templateid: String(Number(id) + 1) }] }))
