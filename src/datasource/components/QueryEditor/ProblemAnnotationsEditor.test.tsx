@@ -102,6 +102,20 @@ describe('ProblemAnnotationsEditor', () => {
     expect(screen.getByTestId('annotation-trigger-match-count')).toHaveTextContent('3 of 3 triggers');
   });
 
+  it('reloads the triggers when the item tag filters change', async () => {
+    const datasource = buildDatasource();
+    const query = { ...baseQuery, problemAnnotations: { enabled: true } };
+    const props = { datasource: datasource as any, onChange: jest.fn() };
+    const { rerender } = render(<ProblemAnnotationsEditor query={query} {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Problem annotations' }));
+    await waitFor(() => expect(datasource.getProblemAnnotationItemIds).toHaveBeenCalledTimes(1));
+
+    const itemTags: any = [{ tag: 'component', value: 'cpu', operator: '1' }];
+    rerender(<ProblemAnnotationsEditor query={{ ...query, itemTags }} {...props} />);
+    await waitFor(() => expect(datasource.getProblemAnnotationItemIds).toHaveBeenCalledTimes(2));
+    expect(datasource.getProblemAnnotationItemIds).toHaveBeenLastCalledWith(expect.objectContaining({ itemTags }));
+  });
+
   it('saves a typed regex as the trigger filter and counts its matches', async () => {
     const datasource = buildDatasource();
     const onChange = jest.fn();

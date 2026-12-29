@@ -496,6 +496,7 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
       showDisabledItems: target.options?.showDisabledItems,
       hostTags: target.hostTags,
       evaltype: target.evaltype,
+      itemTagsEvalType: target.itemTagsEvalType,
     };
     return this.zabbix.getItemsFromTarget(target, options).then((items) => {
       return this.zabbix.getHistoryLogs(items, timeRange, target);

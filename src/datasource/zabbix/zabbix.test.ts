@@ -958,6 +958,15 @@ describe('Zabbix', () => {
         itemTagsEvalType: undefined,
       });
     });
+
+    it('uses the itemTagsEvalType option of a non-Metrics query (Logs)', async () => {
+      zabbix.getItems = jest.fn().mockResolvedValue([]);
+      const itemTags = [{ tag: 'component', value: 'log', operator: '1' as any }];
+      await zabbix.getItemsFromTarget({ queryType: '9', itemTags }, { itemtype: 'log', itemTagsEvalType: '0' });
+      const args = jest.mocked(zabbix.getItems).mock.calls[0];
+      expect(args[3]).toEqual(itemTags);
+      expect(args[5]).toMatchObject({ itemtype: 'log', itemTagsEvalType: '0' });
+    });
   });
 
   describe('getHostsFromICTarget and getHostsApsFromTarget', () => {
