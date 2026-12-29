@@ -16,7 +16,21 @@ import {
   ShowProblemTypes,
 } from './types/query';
 import { HostTagOperatorValue, TagOperatorValue } from './components/QueryEditor/types';
-import { ZabbixDSOptions } from './types/config';
+import { SeverityOverride, ZabbixDSOptions } from './types/config';
+import {
+  buildProblemAnnotationsFrame,
+  canDrawAnnotations,
+  collectItemIdsByRefId,
+  isProblemAnnotationsTarget,
+  PROBLEM_ANNOTATIONS_LIMIT,
+  PROBLEM_ANNOTATIONS_WAIT_MS,
+  ProblemAnnotationEvent,
+  ProblemAnnotationTrigger,
+  recoveryClocksFrom,
+  selectProblemEvents,
+  selectTriggers,
+  triggersOfItems,
+} from './problemAnnotations';
 import {
   BackendSrvRequest,
   config,
@@ -37,10 +51,11 @@ import {
   OrgRole,
   ScopedVars,
   toDataFrame,
+  LoadingState,
 } from '@grafana/data';
 import { AnnotationQueryEditor } from './components/AnnotationQueryEditor';
 import { trackRequest } from './tracking';
-import { from, map, Observable, switchMap } from 'rxjs';
+import { from, map, merge, Observable, of, share, switchMap, takeUntil, timer } from 'rxjs';
 import { getDataSourceInstanceSettings } from '@grafana/plugin-compat/datasources';
 
 export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, ZabbixDSOptions> {
@@ -51,6 +66,8 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
   disableDataAlignment: boolean;
   enableDirectDBConnection: boolean;
   enableDebugLog: boolean;
+  problemAnnotationsByDefault: boolean;
+  severityOverrides?: SeverityOverride[];
   instanceSettings: DataSourceInstanceSettings<ZabbixDSOptions>;
   zabbix: Zabbix;
 
@@ -81,6 +98,8 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     // Other options
     this.disableReadOnlyUsersAck = jsonData.disableReadOnlyUsersAck;
     this.disableDataAlignment = jsonData.disableDataAlignment;
+    this.problemAnnotationsByDefault = jsonData.problemAnnotationsByDefault ?? false;
+    this.severityOverrides = jsonData.severityOverrides;
 
     // Direct DB Connection options
     this.enableDirectDBConnection = jsonData.dbConnectionEnable || false;
@@ -144,19 +163,61 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
         ...request,
         targets: interpolatedTargets.filter(this.isBackendTarget),
       });
+    // Item ids of the series each query returned, for problem annotations. Read before
+    // the wide conversion, which merges several queries' series into one frame.
+    let backendItemIds = new Map<string, Set<string>>();
 
     return backendResponse.pipe(
       map(applyFEFuncs),
       map(responseHandler.convertZabbixUnits),
+      map((queryResponse) => {
+        backendItemIds = collectItemIdsByRefId(queryResponse.data);
+        return queryResponse;
+      }),
       map(this.convertToWide),
       switchMap((queryResponse) =>
         from(Promise.all([dbConnectionResponsePromise, frontendResponsePromise, annotationResponsePromise])).pipe(
-          map(([dbConnectionRes, frontendRes, annotationRes]) =>
-            this.mergeQueries(queryResponse, dbConnectionRes, frontendRes, annotationRes)
+          switchMap(([dbConnectionRes, frontendRes, annotationRes]) =>
+            this.addProblemAnnotations(
+              { ...request, targets: interpolatedTargets },
+              this.mergeQueries(queryResponse, dbConnectionRes, frontendRes, annotationRes),
+              new Map([...backendItemIds, ...collectItemIdsByRefId(dbConnectionRes?.data)])
+            )
           )
         )
       )
     );
+  }
+
+  /**
+   * Emits the response with its problem annotations. When they take longer than
+   * PROBLEM_ANNOTATIONS_WAIT_MS, the data is emitted first and Grafana then replaces it
+   * with the complete response. The first one is marked as streaming because dashboards
+   * don't draw the data of a loading response until the panel has loaded once.
+   */
+  addProblemAnnotations(
+    request: DataQueryRequest<ZabbixMetricsQuery>,
+    response: DataQueryResponse,
+    itemIdsByRefId: Map<string, Set<string>>
+  ): Observable<DataQueryResponse> {
+    if (!this.getProblemAnnotationTargets(request).length) {
+      return of(response);
+    }
+
+    const complete = from(this.queryProblemAnnotations(request, itemIdsByRefId)).pipe(
+      map((annotations) => ({ ...response, data: [...response.data, ...annotations.data] })),
+      share()
+    );
+    const dataFirst = timer(PROBLEM_ANNOTATIONS_WAIT_MS).pipe(
+      map(() => ({ ...response, state: LoadingState.Streaming })),
+      takeUntil(complete)
+    );
+    return merge(dataFirst, complete);
+  }
+
+  getProblemAnnotationTargets(request: DataQueryRequest<ZabbixMetricsQuery>): ZabbixMetricsQuery[] {
+    const enabledByDefault = this.problemAnnotationsByDefault && canDrawAnnotations(request.panelPluginId);
+    return request.targets.filter((t) => isProblemAnnotationsTarget(t, enabledByDefault));
   }
 
   async frontendQuery(request: DataQueryRequest<ZabbixMetricsQuery>): Promise<DataQueryResponse> {
@@ -181,6 +242,13 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
           return [];
         }
         return this.queryTextData(target, timeRange);
+      } else if (target.queryType === c.MODE_LOGS) {
+        // Logs query
+        // Don't request undefined targets
+        if (!target.group || !target.host || !target.item) {
+          return [];
+        }
+        return this.queryLogsData(target, timeRange);
       } else if (target.queryType === c.MODE_ITSERVICE) {
         // IT services query
         const isOldVersion = oldVersionTargets.includes(target.refId);
@@ -194,6 +262,8 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
       } else if (target.queryType === c.MODE_MACROS) {
         // UserMacro query
         return this.queryUserMacrosData(target);
+      } else if (target.queryType === c.MODE_INVENTORY) {
+        return this.queryInventoryData(target);
       } else {
         return [];
       }
@@ -209,6 +279,7 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
           isDataFrame(data[0]) &&
           !utils.isProblemsDataFrame(data[0]) &&
           !utils.isMacrosDataFrame(data[0]) &&
+          !utils.isLogsDataFrame(data[0]) &&
           !utils.nonTimeSeriesDataFrame(data[0])
         ) {
           data = responseHandler.alignFrames(data);
@@ -376,6 +447,14 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
       const frame: DataFrame = response.data[i];
       const target = utils.getRequestTarget(request, frame.refId);
 
+      // A frame may carry a refId that doesn't map to any request target, e.g. the per-metric
+      // sparkline frames emitted by the Multi-Metric table use the column name as their refId so
+      // that "Time series to table" produces a Trend column per metric. Such frames have no alias
+      // functions to apply; skip them instead of dereferencing a null target.
+      if (!target) {
+        continue;
+      }
+
       // Apply alias functions
       const aliasFunctions = utils.bindFunctionDefs(target.functions, 'Alias');
       utils.sequence(aliasFunctions)(frame);
@@ -389,6 +468,8 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
   queryTextData(target, timeRange) {
     const options = {
       itemtype: 'text',
+      hostTags: target.hostTags,
+      evaltype: target.evaltype,
     };
     // valuemap.get doesn't depend on items, so start it first; a failure must not fail the query
     const valueMappingsPromise: Promise<any[]> = target.options?.useZabbixValueMapping
@@ -404,6 +485,35 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
         responseHandler.seriesToDataFrame(s, target, valueMappings, FieldType.string)
       );
     });
+  }
+
+  /**
+   * Query target data for Logs (items with the Log value type)
+   */
+  queryLogsData(target, timeRange) {
+    if (target.logsSource === c.LOGS_SOURCE_APM) {
+      return this.queryApmLogsData(target, timeRange);
+    }
+    const options = {
+      itemtype: 'log',
+      showDisabledItems: target.options?.showDisabledItems,
+      hostTags: target.hostTags,
+      evaltype: target.evaltype,
+    };
+    return this.zabbix.getItemsFromTarget(target, options).then((items) => {
+      return this.zabbix.getHistoryLogs(items, timeRange, target);
+    });
+  }
+
+  /**
+   * Query APM/OTEL logs via apmlog.get (Zabbix 8.0+)
+   */
+  async queryApmLogsData(target, timeRange) {
+    const supported = await this.zabbix.supportsApmLogs();
+    if (!supported) {
+      throw new Error('APM logs require Zabbix 8.0 or higher');
+    }
+    return this.zabbix.getApmLogs(target, timeRange);
   }
 
   /**
@@ -464,6 +574,16 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     const hostmacroids = _.map(macros, 'hostmacroid');
     const userMacros = await this.zabbix.getUserMacros(hostmacroids);
     return responseHandler.handleMacro(userMacros, target);
+  }
+
+  async queryInventoryData(target: ZabbixMetricsQuery) {
+    const hosts = await this.zabbix.getHosts(target.group.filter, target.host.filter);
+    if (!hosts.length) {
+      return [];
+    }
+    const fields = target.inventoryFields?.length ? target.inventoryFields : c.DEFAULT_INVENTORY_FIELDS;
+    const inventory = await this.zabbix.getHostInventory(_.map(hosts, 'hostid'), fields);
+    return responseHandler.handleInventory(inventory, fields, target);
   }
 
   async queryTriggersData(target: ZabbixMetricsQuery, timeRange, request) {
@@ -678,6 +798,7 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     const actionCapabilities = {
       unacknowledge: this.zabbix.supportsUnacknowledge(),
       suppress: this.zabbix.supportsProblemSuppression(),
+      rank: this.zabbix.supportsCauseSymptomProblems(),
     };
 
     let proxies;
@@ -918,17 +1039,16 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
         }
 
         // Hide acknowledged events if option enabled
-        if (annotation.hideAcknowledged) {
-          problems = _.filter(problems, (p) => {
-            return !p.acknowledges?.length;
-          });
+        if (annotation.options.hideAcknowledged) {
+          // A problem can have ack history (e.g. a comment or unacknowledge) and still be unacknowledged.
+          problems = _.filter(problems, (p) => p.acknowledged !== '1');
         }
 
         return _.map(problems, (p) => {
           const formattedAcknowledges = utils.formatAcknowledges(p.acknowledges);
 
           let annotationTags: string[] = [];
-          if (annotation.showHostname) {
+          if (annotation.options.showHostname) {
             annotationTags = _.map(p.hosts, 'name');
           }
 
@@ -941,6 +1061,99 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
           };
         });
       });
+  }
+
+  /**
+   * Panel annotations for the problems of the triggers that reference the items the
+   * request's Metrics / Item ID queries returned. Runs in the frontend for both the
+   * API and the Direct DB paths, so alert rule evaluation never sees it.
+   *
+   * At most two Zabbix calls per panel, whatever the number of queries: one cached
+   * trigger.get for all items and one event.get for problems and recoveries. Item ids
+   * come from the returned series; a query is resolved again only when its series
+   * carry none (no data, or series built by aggregation functions).
+   * A failure here must not fail the panel's data, so it only logs.
+   */
+  async queryProblemAnnotations(
+    request: DataQueryRequest<ZabbixMetricsQuery>,
+    itemIdsByRefId: Map<string, Set<string>> = new Map()
+  ): Promise<DataQueryResponse> {
+    const targets = this.getProblemAnnotationTargets(request);
+    if (!targets.length) {
+      return { data: [] };
+    }
+
+    try {
+      const timeFrom = Math.ceil(dateMath.toDateTime(request.range.from, {})?.unix() ?? 0);
+      const timeTo = Math.ceil(dateMath.toDateTime(request.range.to, {})?.unix() ?? 0);
+
+      const targetItemIds = await Promise.all(
+        targets.map(async (target) => {
+          const fromSeries = itemIdsByRefId.get(target.refId);
+          return fromSeries?.size ? [...fromSeries] : this.getProblemAnnotationItemIds(target);
+        })
+      );
+      const allItemIds = _.uniq(targetItemIds.flat()).sort();
+      if (!allItemIds.length) {
+        return { data: [] };
+      }
+
+      const itemTriggers: ProblemAnnotationTrigger[] = await this.zabbix.getItemTriggers(allItemIds);
+      const targetTriggerIds = targets.map(
+        (target, i) =>
+          new Set(
+            selectTriggers(triggersOfItems(itemTriggers, targetItemIds[i]), target.problemAnnotations).map(
+              (t) => t.triggerid
+            )
+          )
+      );
+      const triggerids = _.uniq(targetTriggerIds.flatMap((ids) => [...ids])).sort();
+      if (!triggerids.length) {
+        return { data: [] };
+      }
+
+      const events: ProblemAnnotationEvent[] = await this.zabbix.getTriggerEvents(
+        triggerids,
+        timeFrom,
+        timeTo,
+        PROBLEM_ANNOTATIONS_LIMIT
+      );
+      const problems = _.uniqBy(
+        targets.flatMap((target, i) => selectProblemEvents(events, targetTriggerIds[i], target.problemAnnotations)),
+        'eventid'
+      );
+      if (!problems.length) {
+        return { data: [] };
+      }
+
+      const frame = buildProblemAnnotationsFrame({
+        events: problems,
+        triggers: itemTriggers,
+        recoveryClocks: recoveryClocksFrom(events),
+        rangeEndMs: timeTo * 1000,
+        severityOverrides: this.severityOverrides,
+      });
+      return { data: [frame] };
+    } catch (error) {
+      console.warn('Zabbix: could not load problem annotations', error);
+      return { data: [] };
+    }
+  }
+
+  async getProblemAnnotationItemIds(target: ZabbixMetricsQuery): Promise<string[]> {
+    if (target.queryType === c.MODE_ITEMID) {
+      // Already interpolated by interpolateVariablesInQueries
+      return _.compact(
+        String(target.itemids)
+          .split(',')
+          .map((id) => id.trim())
+      );
+    }
+    const items = await this.zabbix.getItemsFromTarget(target, {
+      itemtype: 'num',
+      showDisabledItems: target.options?.showDisabledItems,
+    });
+    return _.map(items, 'itemid');
   }
 
   isUseTrends(timeRange, target: ZabbixMetricsQuery) {
@@ -957,6 +1170,16 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
   }
 
   isBackendTarget = (target: any): boolean => {
+    // The Multi-Metric table is always handled by the Go backend via the Zabbix API. Its "last"
+    // aggregation uses item.get `lastvalue` (no history at all), while other aggregations and
+    // sparklines fetch history through the API. The direct DB connection only accelerates the normal
+    // metric/itemid history path, so it does not apply here; route this to the backend either way.
+    // (Without this, an enabled DB connection makes this target match neither the backend nor the DB
+    // path, so it falls through to frontendQuery and silently returns no data.)
+    if (target.queryType === c.MODE_MULTIMETRIC_TABLE) {
+      return true;
+    }
+
     if (this.enableDirectDBConnection) {
       return false;
     }
@@ -1159,7 +1382,35 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
           scopedVars,
           utils.zabbixItemIdsTemplateFormat
         ),
-        textFilter: utils.replaceTemplateVars(this.templateSrv, query.textFilter, scopedVars),
+        // APM log filters are exact values or substrings, never regexes, so they are
+        // interpolated as plain text (replaceTemplateVars would wrap them in /^...$/)
+        textFilter:
+          query.queryType === c.MODE_LOGS && query.logsSource === c.LOGS_SOURCE_APM
+            ? this.templateSrv.replace(query.textFilter, scopedVars)
+            : utils.replaceTextFilterVars(this.templateSrv, query.textFilter, scopedVars),
+        apmFilter: query.apmFilter
+          ? {
+              ...query.apmFilter,
+              service: this.templateSrv.replace(query.apmFilter.service, scopedVars),
+              traceId: this.templateSrv.replace(query.apmFilter.traceId, scopedVars),
+              attributes: query.apmFilter.attributes?.map((a) => ({
+                ...a,
+                value: this.templateSrv.replace(a.value, scopedVars),
+              })),
+            }
+          : query.apmFilter,
+        ...(query.problemAnnotations?.triggerFilter
+          ? {
+              problemAnnotations: {
+                ...query.problemAnnotations,
+                triggerFilter: utils.replaceTemplateVars(
+                  this.templateSrv,
+                  query.problemAnnotations.triggerFilter,
+                  scopedVars
+                ),
+              },
+            }
+          : {}),
         functions: utils.replaceVariablesInFuncParams(this.templateSrv, query.functions, scopedVars),
         tags: {
           ...query.tags,
@@ -1193,6 +1444,21 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
         item: {
           ...query.item,
           filter: utils.replaceTemplateVars(this.templateSrv, query.item?.filter, scopedVars),
+        },
+        tableConfig: query.tableConfig && {
+          ...query.tableConfig,
+          entityPattern: {
+            ...query.tableConfig.entityPattern,
+            pattern: utils.replaceTemplateVarsInPattern(
+              this.templateSrv,
+              query.tableConfig.entityPattern?.pattern,
+              scopedVars
+            ),
+          },
+          metrics: query.tableConfig.metrics?.map((metric) => ({
+            ...metric,
+            pattern: utils.replaceTemplateVarsInPattern(this.templateSrv, metric.pattern, scopedVars),
+          })),
         },
       };
     });

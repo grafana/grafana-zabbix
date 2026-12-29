@@ -284,6 +284,422 @@ describe('ZabbixDatasource', () => {
         expect(tableData.fields.find((f) => f.name === 'Last value')?.values[0]).toEqual('Linux last');
       });
     });
+
+    it('should pass hostTags and evaltype to getItemsFromTarget', async () => {
+      const hostTags = [{ tag: 'env', value: 'prod', operator: '0' as any }];
+      ctx.options.targets[0].hostTags = hostTags;
+      ctx.options.targets[0].evaltype = '0' as any;
+
+      await ctx.ds.frontendQuery(ctx.options);
+
+      expect(ctx.ds.zabbix.getItemsFromTarget).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          itemtype: 'text',
+          hostTags,
+          evaltype: '0',
+        })
+      );
+    });
+
+    describe('interpolateVariablesInQueries', () => {
+      beforeEach(() => {
+        ctx.ds.templateSrv = {
+          replace: jest.fn((str: string, scopedVars?: any) => {
+            if (str === undefined || str === null) {
+              return str;
+            }
+            const varName = str.replace(/^\$/, '');
+            if (scopedVars && scopedVars[varName]) {
+              return scopedVars[varName].value;
+            }
+            return str.replace(/\$tag\b/g, 'environment').replace(/\$tag_value\b/g, 'production');
+          }),
+        };
+      });
+
+      it('replaces template variables in hostTags tag and value literally', () => {
+        const query: any = {
+          refId: 'A',
+          schema: 1,
+          queryType: '2',
+          hostTags: [{ tag: '$tag', value: '$tag_value', operator: '0' }],
+        };
+
+        const result = ctx.ds.interpolateVariablesInQueries([query], {});
+
+        expect(result[0].hostTags).toEqual([{ tag: 'environment', value: 'production', operator: '0' }]);
+      });
+
+      it('resolves scoped variables in hostTags', () => {
+        const query: any = {
+          refId: 'A',
+          schema: 1,
+          queryType: '2',
+          hostTags: [{ tag: '$scoped_tag', value: '$scoped_val', operator: '1' }],
+        };
+
+        const scopedVars = {
+          scoped_tag: { value: 'datacenter' },
+          scoped_val: { value: 'us-east-1' },
+        };
+
+        const result = ctx.ds.interpolateVariablesInQueries([query], scopedVars);
+
+        expect(result[0].hostTags).toEqual([{ tag: 'datacenter', value: 'us-east-1', operator: '1' }]);
+      });
+
+      it('handles undefined hostTags', () => {
+        const query: any = {
+          refId: 'A',
+          schema: 1,
+          queryType: '2',
+        };
+
+        const result = ctx.ds.interpolateVariablesInQueries([query], {});
+
+        expect(result[0].hostTags).toBeUndefined();
+      });
+
+      it('preserves other hostTag properties during interpolation', () => {
+        const query: any = {
+          refId: 'A',
+          schema: 1,
+          queryType: '2',
+          hostTags: [
+            { tag: '$tag', value: '$tag_value', operator: '1' },
+            { tag: 'static', value: 'value', operator: '0' },
+          ],
+        };
+
+        const result = ctx.ds.interpolateVariablesInQueries([query], {});
+
+        expect(result[0].hostTags).toEqual([
+          { tag: 'environment', value: 'production', operator: '1' },
+          { tag: 'static', value: 'value', operator: '0' },
+        ]);
+      });
+    });
+  });
+
+  describe('When querying logs data', () => {
+    beforeEach(() => {
+      ctx.ds.replaceTemplateVars = (str) => str;
+      ctx.ds.zabbix.zabbixAPI.getHistory = jest.fn().mockReturnValue(
+        Promise.resolve([
+          {
+            id: '3',
+            clock: '1500010400',
+            itemid: '10100',
+            ns: '900111000',
+            value: 'sshd[1445]: Failed password for root',
+            severity: '4',
+            source: 'sshd',
+            logeventid: '0',
+            timestamp: '0',
+          },
+          {
+            id: '1',
+            clock: '1500010200',
+            itemid: '10100',
+            ns: '900111000',
+            value: 'systemd[1]: Started OpenSSH server daemon',
+            severity: '1',
+            source: '',
+            logeventid: '0',
+            timestamp: '0',
+          },
+          {
+            id: '2',
+            clock: '1500010300',
+            itemid: '10100',
+            ns: '900111000',
+            value: 'kernel: some unclassified line',
+            severity: '0',
+            source: '',
+            logeventid: '0',
+            timestamp: '0',
+          },
+        ])
+      );
+
+      ctx.ds.zabbix.getItemsFromTarget = jest.fn().mockReturnValue(
+        Promise.resolve([
+          {
+            hosts: [{ hostid: '10001', name: 'Zabbix server' }],
+            hostid: '10001',
+            itemid: '10100',
+            name: 'Syslog',
+            key_: 'log[/var/log/messages]',
+            value_type: '2',
+          },
+        ])
+      );
+
+      ctx.options.targets = [
+        {
+          group: { filter: '' },
+          host: { filter: 'Zabbix server' },
+          application: { filter: '' },
+          item: { filter: 'Syslog' },
+          textFilter: '',
+          queryType: '9',
+          options: {},
+        },
+      ];
+    });
+
+    it('should return a logs data frame sorted by time', async () => {
+      const result = (await ctx.ds.frontendQuery(ctx.options)) as DataQueryResponse;
+      expect(result.data.length).toBe(1);
+
+      const frame = result.data[0];
+      expect(frame.fields.map((f) => f.name)).toEqual(['timestamp', 'body', 'severity', 'id', 'labels']);
+      expect(frame.meta.preferredVisualisationType).toBe('logs');
+      expect(frame.meta.type).toBe('log-lines');
+
+      const bodyField = frame.fields.find((f) => f.name === 'body');
+      expect(bodyField.values).toEqual([
+        'systemd[1]: Started OpenSSH server daemon',
+        'kernel: some unclassified line',
+        'sshd[1445]: Failed password for root',
+      ]);
+
+      const severityField = frame.fields.find((f) => f.name === 'severity');
+      expect(severityField.values).toEqual(['info', '', 'error']);
+
+      const labelsField = frame.fields.find((f) => f.name === 'labels');
+      expect(labelsField.values[2]).toEqual({
+        host: 'Zabbix server',
+        item: 'Syslog',
+        item_key: 'log[/var/log/messages]',
+        source: 'sshd',
+      });
+    });
+
+    it('should filter log lines with the line filter regex', async () => {
+      ctx.options.targets[0].textFilter = 'Failed password';
+      const result = (await ctx.ds.frontendQuery(ctx.options)) as DataQueryResponse;
+
+      const frame = result.data[0];
+      const bodyField = frame.fields.find((f) => f.name === 'body');
+      expect(bodyField.values).toEqual(['sshd[1445]: Failed password for root']);
+      expect(frame.meta.custom.searchWords).toEqual(['Failed password']);
+    });
+
+    it('should request log items and pass the line limit to history.get', async () => {
+      ctx.options.targets[0].options = { limit: 500 };
+      await ctx.ds.frontendQuery(ctx.options);
+
+      expect(ctx.ds.zabbix.getItemsFromTarget).toHaveBeenCalledWith(
+        expect.objectContaining({ queryType: '9' }),
+        expect.objectContaining({ itemtype: 'log' })
+      );
+      const getHistoryArgs = ctx.ds.zabbix.zabbixAPI.getHistory.mock.calls[0];
+      expect(getHistoryArgs[3]).toBe(500);
+      expect(getHistoryArgs[4]).toBe('DESC');
+    });
+
+    it.each([{}, { limit: 0 }])('should fetch the newest 1000 lines when the line limit is %j', async (options) => {
+      ctx.options.targets[0].options = options;
+      await ctx.ds.frontendQuery(ctx.options);
+
+      const getHistoryArgs = ctx.ds.zabbix.zabbixAPI.getHistory.mock.calls[0];
+      expect(getHistoryArgs[3]).toBe(1000);
+      expect(getHistoryArgs[4]).toBe('DESC');
+    });
+
+    it.each([
+      ['Failed password', ['Failed password']],
+      ['Failed .* for root', [' for root']],
+      ['Failed password|Started OpenSSH', ['Failed password', 'Started OpenSSH']],
+      // No text is guaranteed to be in every match, so nothing can be pre-filtered
+      ['^\\d+$', undefined],
+      ['(?!Failed).*', undefined],
+      ['', undefined],
+    ])('should pre-filter history.get with the fixed text of the line filter %j', async (textFilter, search) => {
+      ctx.options.targets[0].textFilter = textFilter;
+      await ctx.ds.frontendQuery(ctx.options);
+
+      expect(ctx.ds.zabbix.zabbixAPI.getHistory.mock.calls[0][5]).toEqual(search);
+    });
+
+    it('should give lines with the same item, clock and ns unique ids when Zabbix returns no id', async () => {
+      const line = { clock: '1500010200', itemid: '10100', ns: '0', severity: '0', source: '', logeventid: '0' };
+      ctx.ds.zabbix.zabbixAPI.getHistory = jest.fn().mockResolvedValue([
+        { ...line, value: 'first' },
+        { ...line, value: 'second' },
+      ]);
+      const result = (await ctx.ds.frontendQuery(ctx.options)) as DataQueryResponse;
+
+      const ids = result.data[0].fields.find((f) => f.name === 'id').values;
+      expect(new Set(ids).size).toBe(2);
+    });
+  });
+
+  describe('When querying APM logs', () => {
+    beforeEach(() => {
+      ctx.ds.replaceTemplateVars = (str) => str;
+      ctx.ds.zabbix.supportsApmLogs = jest.fn().mockResolvedValue(true);
+      ctx.ds.zabbix.zabbixAPI.getAPMLogs = jest.fn().mockResolvedValue([
+        {
+          timestamp: 1794394366205144253,
+          traceid: 'abc123',
+          spanid: 'def456',
+          trace_flags: 0,
+          severity_text: 'ERROR',
+          severity_number: 17,
+          service_name: 'checkout',
+          body: 'payment gateway timeout',
+          resource_schema_url: '',
+          resource_attributes: { 'service.name': 'checkout', 'host.name': 'node-1' },
+          scope_schema_url: '',
+          scope_name: '',
+          scope_version: '',
+          // The Zabbix PHP API serializes empty maps as []
+          scope_attributes: [],
+          log_attributes: { app: 'server' },
+          event_name: '',
+        },
+        {
+          timestamp: 1794394300000000000,
+          traceid: '',
+          spanid: '',
+          trace_flags: 0,
+          severity_text: '',
+          severity_number: 9,
+          service_name: 'payments',
+          body: 'payment settled',
+          resource_attributes: [],
+          scope_attributes: [],
+          log_attributes: [],
+          event_name: '',
+        },
+      ]);
+
+      ctx.options.targets = [
+        {
+          group: { filter: '' },
+          host: { filter: '' },
+          application: { filter: '' },
+          item: { filter: '' },
+          textFilter: '',
+          queryType: '9',
+          logsSource: 'apm',
+          apmFilter: {},
+          options: { limit: 500 },
+        },
+      ];
+    });
+
+    it('should return a logs data frame sorted by time with OTEL severity mapping', async () => {
+      const result = (await ctx.ds.frontendQuery(ctx.options)) as DataQueryResponse;
+      expect(result.data.length).toBe(1);
+
+      const frame = result.data[0];
+      expect(frame.fields.map((f) => f.name)).toEqual(['timestamp', 'body', 'severity', 'id', 'labels']);
+      expect(frame.meta.preferredVisualisationType).toBe('logs');
+      expect(frame.meta.type).toBe('log-lines');
+
+      // Ascending time order, nanoseconds converted to milliseconds
+      const timeField = frame.fields.find((f) => f.name === 'timestamp');
+      expect(timeField.values).toEqual([1794394300000, 1794394366205]);
+
+      const severityField = frame.fields.find((f) => f.name === 'severity');
+      // severity_text wins when known; falls back to severity_number ranges (9 = info)
+      expect(severityField.values).toEqual(['info', 'error']);
+
+      const labelsField = frame.fields.find((f) => f.name === 'labels');
+      expect(labelsField.values[1]).toEqual({
+        'service.name': 'checkout',
+        'host.name': 'node-1',
+        app: 'server',
+        service: 'checkout',
+        traceid: 'abc123',
+        spanid: 'def456',
+      });
+      // Empty [] attributes don't pollute labels
+      expect(labelsField.values[0]).toEqual({ service: 'payments' });
+    });
+
+    it('should build apmlog.get params from the query model', async () => {
+      ctx.options.targets[0].textFilter = 'gateway';
+      ctx.options.targets[0].apmFilter = {
+        service: 'checkout',
+        traceId: 'abc123',
+        minSeverity: 17,
+        attributes: [
+          { scope: 'resource', key: 'host.name', value: 'node-1', operator: 1 },
+          { scope: 'log', key: 'app', value: '', operator: 4 },
+          { scope: 'log', key: '', value: 'ignored', operator: 0 },
+        ],
+      };
+      await ctx.ds.frontendQuery(ctx.options);
+
+      const params = ctx.ds.zabbix.zabbixAPI.getAPMLogs.mock.calls[0][0];
+      expect(params.sortfield).toBe('timestamp');
+      expect(params.sortorder).toBe('DESC');
+      expect(params.limit).toBe(500);
+      expect(params.time_from).toBeLessThan(params.time_till);
+      expect(params.filter).toEqual({
+        service_name: 'checkout',
+        traceid: 'abc123',
+        severity_number: [17, 18, 19, 20, 21, 22, 23, 24],
+      });
+      expect(params.search).toEqual({ body: 'gateway' });
+      expect(params.resource_attributes).toEqual([{ key: 'host.name', value: 'node-1', operator: 1 }]);
+      // Filters with an empty key are dropped
+      expect(params.log_attributes).toEqual([{ key: 'app', value: '', operator: 4 }]);
+      expect(params.scope_attributes).toBeUndefined();
+    });
+
+    it('should interpolate APM log filters as plain text', () => {
+      ctx.ds.templateSrv.replace = jest.fn((str) => (str ? str.replace('$svc', 'checkout') : str));
+      const [query] = ctx.ds.interpolateVariablesInQueries(
+        [
+          {
+            ...ctx.options.targets[0],
+            textFilter: '$svc failed',
+            apmFilter: {
+              service: '$svc',
+              traceId: 'abc',
+              attributes: [{ scope: 'resource', key: 'service.name', value: '$svc', operator: 0 }],
+            },
+          },
+        ],
+        {}
+      );
+      // Not wrapped into a /^...$/ regex like the item filters
+      expect(query.textFilter).toBe('checkout failed');
+      expect(query.apmFilter.service).toBe('checkout');
+      expect(query.apmFilter.traceId).toBe('abc');
+      expect(query.apmFilter.attributes[0].value).toBe('checkout');
+    });
+
+    it('should interpolate the item logs line filter as a regex pattern', () => {
+      ctx.ds.templateSrv.replace = jest.fn((str: string, _scoped: any, format?: Function) =>
+        str?.replace('$svc', format ? format('a.b') : 'a.b')
+      );
+      const [query] = ctx.ds.interpolateVariablesInQueries(
+        [{ ...ctx.options.targets[0], logsSource: 'item', textFilter: '.*$svc.*' }],
+        {}
+      );
+      expect(query.textFilter).toBe('.*a\\.b.*');
+    });
+
+    it('should fail with a clear error when Zabbix is older than 8.0', async () => {
+      ctx.ds.zabbix.supportsApmLogs = jest.fn().mockResolvedValue(false);
+      await expect(ctx.ds.frontendQuery(ctx.options)).rejects.toThrow('APM logs require Zabbix 8.0 or higher');
+    });
+
+    it('should not touch the item logs path when logsSource is absent', async () => {
+      delete ctx.options.targets[0].logsSource;
+      ctx.ds.zabbix.getItemsFromTarget = jest.fn().mockResolvedValue([]);
+      ctx.ds.zabbix.getHistoryLogs = jest.fn().mockResolvedValue([]);
+      await ctx.ds.frontendQuery(ctx.options);
+      expect(ctx.ds.zabbix.getItemsFromTarget).toHaveBeenCalled();
+      expect(ctx.ds.zabbix.zabbixAPI.getAPMLogs).not.toHaveBeenCalled();
+    });
   });
 
   describe('When querying numeric data', () => {
@@ -362,6 +778,309 @@ describe('ZabbixDatasource', () => {
         '',
         expect.objectContaining({ symptom: true, timeFrom: 100, timeTo: 200 })
       );
+    });
+  });
+
+  describe('When querying annotations', () => {
+    const problems = [
+      { name: 'High CPU', value: '1', timestamp: 100, hosts: [{ name: 'web01' }], acknowledged: '0', acknowledges: [] },
+      {
+        name: 'Disk full',
+        value: '1',
+        timestamp: 200,
+        acknowledged: '1',
+        hosts: [{ name: 'db01' }],
+        acknowledges: [{ clock: 150, username: 'Admin', name: 'Zabbix', surname: 'Administrator', message: 'On it' }],
+      },
+      {
+        name: 'Ping loss',
+        value: '1',
+        timestamp: 300,
+        hosts: [{ name: 'sw01' }],
+        // Commented but not acknowledged: must stay visible.
+        acknowledged: '0',
+        acknowledges: [{ clock: 250, username: 'Admin', name: 'Zabbix', surname: 'Administrator', message: 'Looking' }],
+      },
+    ];
+    const buildAnnotationTarget = (options: any = {}) => ({
+      group: { filter: '' },
+      host: { filter: '' },
+      application: { filter: '' },
+      trigger: { filter: '' },
+      options: { minSeverity: 0, showOkEvents: false, hideAcknowledged: false, showHostname: false, ...options },
+    });
+    const run = (options: any = {}) =>
+      ctx.ds.annotationQueryLegacy({ range: ctx.options.range, targets: [buildAnnotationTarget(options)] });
+
+    beforeEach(() => {
+      ctx.ds.zabbix.getProblemsHistory = jest.fn().mockResolvedValue(problems);
+    });
+
+    it('hides acknowledged events when options.hideAcknowledged is set', async () => {
+      expect((await run()).map((a) => a.time)).toEqual([100000, 200000, 300000]);
+      expect((await run({ hideAcknowledged: true })).map((a) => a.time)).toEqual([100000, 300000]);
+    });
+
+    it('adds host names as tags when options.showHostname is set', async () => {
+      expect((await run()).map((a) => a.tags)).toEqual([[], [], []]);
+      expect((await run({ showHostname: true })).map((a) => a.tags)).toEqual([['web01'], ['db01'], ['sw01']]);
+    });
+
+    it('shows the acknowledging user login', async () => {
+      const [, acked] = await run();
+      expect(acked.text).toContain('Admin (Zabbix Administrator)');
+    });
+  });
+
+  describe('When querying problem annotations for metric queries', () => {
+    const metricsTarget = (problemAnnotations?: any, extra: any = {}) => ({
+      refId: 'A',
+      queryType: '0',
+      group: { filter: 'Linux' },
+      host: { filter: 'web-01' },
+      application: { filter: '' },
+      itemTag: { filter: '' },
+      item: { filter: 'CPU utilization' },
+      options: {},
+      problemAnnotations,
+      ...extra,
+    });
+
+    const triggerA = { triggerid: '10', description: 'High CPU', priority: '4', items: [{ itemid: '1' }] };
+    const triggerB = { triggerid: '11', description: 'Low memory', priority: '2', items: [{ itemid: '2' }] };
+    // Problems are told apart by their start: 200 (CPU, acknowledged), 100 (CPU), 300 (memory)
+    const eventIds: Record<number, string> = { 1700000900000: '200', 1700000000000: '100', 1700000100000: '300' };
+    const ids = (res: any) =>
+      res.data[0].fields.find((f: any) => f.name === 'time').values.map((time: number) => eventIds[time]);
+    const itemIds = (entries: Array<[string, string[]]>) => new Map(entries.map(([ref, v]) => [ref, new Set(v)]));
+
+    beforeEach(() => {
+      ctx.ds.zabbix.getItemsFromTarget = jest.fn().mockResolvedValue([{ itemid: '1' }, { itemid: '2' }]);
+      ctx.ds.zabbix.getItemTriggers = jest.fn().mockResolvedValue([triggerA, triggerB]);
+      ctx.ds.zabbix.getTriggerEvents = jest.fn().mockResolvedValue([
+        { eventid: '101', objectid: '10', clock: '1700000300', value: '0', name: 'High CPU', severity: '0' },
+        {
+          eventid: '200',
+          objectid: '10',
+          clock: '1700000900',
+          value: '1',
+          name: 'High CPU',
+          severity: '4',
+          r_eventid: '0',
+          acknowledged: '1',
+        },
+        {
+          eventid: '100',
+          objectid: '10',
+          clock: '1700000000',
+          value: '1',
+          name: 'High CPU',
+          severity: '4',
+          r_eventid: '101',
+        },
+        {
+          eventid: '300',
+          objectid: '11',
+          clock: '1700000100',
+          value: '1',
+          name: 'Low memory',
+          severity: '2',
+          r_eventid: '0',
+        },
+      ]);
+    });
+
+    it('does nothing for queries saved without the setting', async () => {
+      const res = await ctx.ds.queryProblemAnnotations({ ...ctx.options, targets: [metricsTarget()] });
+
+      expect(res.data).toEqual([]);
+      expect(ctx.ds.zabbix.getItemsFromTarget).not.toHaveBeenCalled();
+      expect(ctx.ds.zabbix.getItemTriggers).not.toHaveBeenCalled();
+      expect(ctx.ds.zabbix.getTriggerEvents).not.toHaveBeenCalled();
+    });
+
+    it('uses the item ids of the returned series without resolving the query again', async () => {
+      const target = metricsTarget({ enabled: true });
+
+      await ctx.ds.queryProblemAnnotations({ ...ctx.options, targets: [target] }, itemIds([['A', ['2']]]));
+
+      expect(ctx.ds.zabbix.getItemsFromTarget).not.toHaveBeenCalled();
+      expect(ctx.ds.zabbix.getItemTriggers).toHaveBeenCalledWith(['2']);
+      // Only the trigger of item 2
+      expect(ctx.ds.zabbix.getTriggerEvents.mock.calls[0][0]).toEqual(['11']);
+    });
+
+    it('resolves the query only when its series carry no item ids', async () => {
+      const target = metricsTarget({ enabled: true });
+
+      await ctx.ds.queryProblemAnnotations({ ...ctx.options, targets: [target] }, itemIds([['B', ['9']]]));
+
+      expect(ctx.ds.zabbix.getItemsFromTarget).toHaveBeenCalledTimes(1);
+      expect(ctx.ds.zabbix.getItemTriggers).toHaveBeenCalledWith(['1', '2']);
+    });
+
+    it('annotates with problems, ending each region at its recovery from the same events call', async () => {
+      const target = metricsTarget({ enabled: true });
+
+      const res = await ctx.ds.queryProblemAnnotations({ ...ctx.options, targets: [target] });
+
+      expect(ctx.ds.zabbix.getTriggerEvents).toHaveBeenCalledTimes(1);
+      const [triggerids, , , limit] = ctx.ds.zabbix.getTriggerEvents.mock.calls[0];
+      expect(triggerids).toEqual(['10', '11']);
+      expect(limit).toBe(2000);
+      expect(res.data).toHaveLength(1);
+      expect(res.data[0].meta.dataTopic).toBe('annotations');
+      expect(ids(res)).toEqual(['200', '100', '300']);
+      const timeEnd = res.data[0].fields.find((f: any) => f.name === 'timeEnd').values;
+      expect(timeEnd[1]).toBe(1700000300000);
+    });
+
+    it('makes one trigger and one events call for a panel with several queries', async () => {
+      const targets = [
+        metricsTarget({ enabled: true, minSeverity: 4 }),
+        metricsTarget({ enabled: true, triggerFilter: '/memory/' }, { refId: 'B' }),
+      ];
+
+      const res = await ctx.ds.queryProblemAnnotations(
+        { ...ctx.options, targets },
+        itemIds([
+          ['A', ['1']],
+          ['B', ['2']],
+        ])
+      );
+
+      expect(ctx.ds.zabbix.getItemTriggers).toHaveBeenCalledTimes(1);
+      expect(ctx.ds.zabbix.getItemTriggers).toHaveBeenCalledWith(['1', '2']);
+      expect(ctx.ds.zabbix.getTriggerEvents).toHaveBeenCalledTimes(1);
+      expect(ctx.ds.zabbix.getTriggerEvents.mock.calls[0][0]).toEqual(['10', '11']);
+      // A: CPU problems at High or above; B: memory problems of any severity
+      expect(ids(res)).toEqual(['200', '100', '300']);
+    });
+
+    it("applies each query's own filters", async () => {
+      const targets = [
+        metricsTarget({ enabled: true, hideAcknowledged: true }),
+        metricsTarget({ enabled: true, minSeverity: 3 }, { refId: 'B' }),
+      ];
+
+      const res = await ctx.ds.queryProblemAnnotations(
+        { ...ctx.options, targets },
+        itemIds([
+          ['A', ['1']],
+          ['B', ['2']],
+        ])
+      );
+
+      // A hides acknowledged 200; B's Warning 300 is below Average
+      expect(ids(res)).toEqual(['100']);
+    });
+
+    it('skips the events call when the trigger filter matches nothing', async () => {
+      const target = metricsTarget({ enabled: true, triggerFilter: 'No such trigger' });
+
+      const res = await ctx.ds.queryProblemAnnotations({ ...ctx.options, targets: [target] });
+
+      expect(ctx.ds.zabbix.getTriggerEvents).not.toHaveBeenCalled();
+      expect(res.data).toEqual([]);
+    });
+
+    it('uses item ids directly for Item ID queries', async () => {
+      const target = metricsTarget({ enabled: true }, { queryType: '3', itemids: '5, 6' });
+
+      await ctx.ds.queryProblemAnnotations({ ...ctx.options, targets: [target] });
+
+      expect(ctx.ds.zabbix.getItemsFromTarget).not.toHaveBeenCalled();
+      expect(ctx.ds.zabbix.getItemTriggers).toHaveBeenCalledWith(['5', '6']);
+    });
+
+    it('turns on for every metric query when the data source default is on', async () => {
+      ctx.ds.problemAnnotationsByDefault = true;
+
+      const res = await ctx.ds.queryProblemAnnotations({
+        ...ctx.options,
+        targets: [metricsTarget(), metricsTarget({ enabled: false }, { refId: 'B', item: { filter: 'Memory' } })],
+      });
+
+      expect(ctx.ds.zabbix.getItemsFromTarget).toHaveBeenCalledTimes(1);
+      expect(res.data).toHaveLength(1);
+    });
+
+    it('applies the data source default only to panels that draw annotations', async () => {
+      ctx.ds.problemAnnotationsByDefault = true;
+      const run = (panelPluginId: string, target: any) =>
+        ctx.ds.queryProblemAnnotations({ ...ctx.options, panelPluginId, targets: [target] });
+
+      expect((await run('stat', metricsTarget())).data).toEqual([]);
+      expect(ctx.ds.zabbix.getItemTriggers).not.toHaveBeenCalled();
+
+      expect((await run('timeseries', metricsTarget())).data).toHaveLength(1);
+      // A query that turns them on itself keeps them, for example for a Dashboard data source panel
+      expect((await run('stat', metricsTarget({ enabled: true }))).data).toHaveLength(1);
+    });
+
+    describe('when adding them to the response', () => {
+      const series = { refId: 'A', fields: [] };
+      const annotations = { name: 'Zabbix problems', fields: [] };
+      const collect = (request: any) => {
+        const emitted: any[] = [];
+        ctx.ds
+          .addProblemAnnotations(request, { data: [series], state: 'Done' }, new Map())
+          .subscribe((response: any) => emitted.push(response));
+        return emitted;
+      };
+      const annotated = () => ({ ...ctx.options, targets: [metricsTarget({ enabled: true })] });
+
+      beforeEach(() => {
+        jest.useFakeTimers();
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      const annotationsAfter = (ms: number) => {
+        ctx.ds.queryProblemAnnotations = jest.fn(
+          () => new Promise((resolve) => setTimeout(() => resolve({ data: [annotations] }), ms))
+        );
+      };
+
+      it('emits once when no query uses annotations', () => {
+        annotationsAfter(0);
+
+        expect(collect({ ...ctx.options, targets: [metricsTarget()] })).toEqual([{ data: [series], state: 'Done' }]);
+        expect(ctx.ds.queryProblemAnnotations).not.toHaveBeenCalled();
+      });
+
+      it('emits once when the annotations arrive quickly', async () => {
+        annotationsAfter(100);
+        const emitted = collect(annotated());
+
+        await jest.advanceTimersByTimeAsync(5000);
+
+        expect(emitted).toEqual([{ data: [series, annotations], state: 'Done' }]);
+      });
+
+      it('emits the data first, as streaming, when the annotations are slow', async () => {
+        annotationsAfter(2000);
+        const emitted = collect(annotated());
+
+        await jest.advanceTimersByTimeAsync(1000);
+        expect(emitted).toEqual([{ data: [series], state: 'Streaming' }]);
+
+        await jest.advanceTimersByTimeAsync(4000);
+        expect(emitted).toHaveLength(2);
+        expect(emitted[1]).toEqual({ data: [series, annotations], state: 'Done' });
+      });
+    });
+
+    it('returns no annotations instead of failing the panel when the API errors', async () => {
+      ctx.ds.zabbix.getItemTriggers = jest.fn().mockRejectedValue(new Error('boom'));
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+      const res = await ctx.ds.queryProblemAnnotations({ ...ctx.options, targets: [metricsTarget({ enabled: true })] });
+
+      expect(res.data).toEqual([]);
+      warn.mockRestore();
     });
   });
 
@@ -1244,9 +1963,36 @@ describe('ZabbixDatasource', () => {
       ]);
     });
 
+    it('should interpolate the text filter without wrapping it as /^...$/', () => {
+      ctx.ds.templateSrv.replace = jest
+        .fn()
+        .mockImplementation((str: string, _scoped: any, format?: Function) =>
+          str?.replace('$client', format ? format('E5:D9:EA') : 'E5:D9:EA')
+        );
+
+      const [result] = ctx.ds.interpolateVariablesInQueries([{ refId: 'A', textFilter: '.*$client.*' } as any], {});
+
+      expect(result.textFilter).toBe('.*E5:D9:EA.*');
+    });
+
     it('should leave queries without host tag filters untouched', () => {
       const [result] = ctx.ds.interpolateVariablesInQueries([{ refId: 'A' } as any], {});
       expect(result.hostTags).toBeUndefined();
+    });
+
+    it('should interpolate the problem annotations trigger filter like the item filter', () => {
+      // utils.replaceTemplateVars is stubbed in this spec; make it resolve one variable
+      (utils.replaceTemplateVars as jest.Mock).mockImplementation((_srv, prop) =>
+        prop === '$trig' ? '/^High CPU$/' : prop
+      );
+      const problemAnnotations = { enabled: true, minSeverity: 2, triggerFilter: '$trig' };
+
+      const [result] = ctx.ds.interpolateVariablesInQueries([{ refId: 'A', problemAnnotations } as any], {});
+
+      expect(result.problemAnnotations).toEqual({ enabled: true, minSeverity: 2, triggerFilter: '/^High CPU$/' });
+      // The saved query keeps the variable
+      expect(problemAnnotations.triggerFilter).toBe('$trig');
+      (utils.replaceTemplateVars as jest.Mock).mockImplementation((_srv, prop) => prop);
     });
 
     describe('problem tag filters', () => {

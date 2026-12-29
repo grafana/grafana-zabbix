@@ -9,9 +9,34 @@ export type QueryType =
   | typeof c.MODE_ITEMID
   | typeof c.MODE_TRIGGERS
   | typeof c.MODE_PROBLEMS
-  | typeof c.MODE_MACROS;
+  | typeof c.MODE_MACROS
+  | typeof c.MODE_MULTIMETRIC_TABLE
+  | typeof c.MODE_LOGS
+  | typeof c.MODE_INVENTORY;
 
 type BaseQuery = { queryType: QueryType; datasourceUid?: string } & DataQuery;
+
+export type LogsSource = typeof c.LOGS_SOURCE_ITEM | typeof c.LOGS_SOURCE_APM;
+
+// OTEL attribute scopes of the Zabbix 8.0 APM log object (apmlog.get)
+export type ApmAttributeScope = 'resource' | 'scope' | 'log';
+
+export interface ApmAttributeFilter {
+  scope: ApmAttributeScope;
+  key: string;
+  value: string;
+  // apmlog.get attribute operators: 0 Contains, 1 Equals, 2 Does not contain,
+  // 3 Does not equal, 4 Exists, 5 Does not exist
+  operator: number;
+}
+
+export interface ApmLogsFilter {
+  service?: string;
+  traceId?: string;
+  // OTEL SeverityNumber lower bound (1-24), 0 = any
+  minSeverity?: number;
+  attributes?: ApmAttributeFilter[];
+}
 
 export type ZabbixMetricsQuery = {
   schema: number;
@@ -21,6 +46,7 @@ export type ZabbixMetricsQuery = {
   itemTag: { filter: string; name?: string };
   item: { filter: string; name?: string };
   macro: { filter: string; macro?: string };
+  inventoryFields?: string[];
   textFilter: string;
   mode: number;
   itemids: string;
@@ -41,6 +67,13 @@ export type ZabbixMetricsQuery = {
   evaltype?: ZabbixTagEvalType;
   functions?: MetricFunc[];
   options?: ZabbixQueryOptions;
+  // Metrics / Item ID queries: annotate the panel with problems of the queried items' triggers
+  problemAnnotations?: ProblemAnnotationsOptions;
+  // Mutli-metric table
+  tableConfig?: MultiMetricTableConfig;
+  // Logs: data source ('item' when absent, for queries saved before APM support)
+  logsSource?: LogsSource;
+  apmFilter?: ApmLogsFilter;
   // Problems
   showProblems?: ShowProblemTypes;
   // Deprecated
@@ -48,6 +81,25 @@ export type ZabbixMetricsQuery = {
   itemFilter?: string;
   macroFilter?: string;
 } & BaseQuery;
+
+/**
+ * Panel annotations built from the problems of the triggers that reference the
+ * items a Metrics or Item ID query returns. Every field is optional so queries
+ * saved before this existed keep their behavior.
+ */
+export interface ProblemAnnotationsOptions {
+  /** Unset follows the data source default (`problemAnnotationsByDefault`). */
+  enabled?: boolean;
+  minSeverity?: number;
+  hideAcknowledged?: boolean;
+  /**
+   * Restricts which of the queried items' triggers are used, matched on the trigger
+   * name like the other metric filters: an exact name, a `/regex/` (several triggers,
+   * or exclusions with a negative lookahead) or a template variable. Empty or unset
+   * means every trigger of the queried items.
+   */
+  triggerFilter?: string;
+}
 
 export interface ZabbixQueryOptions {
   showDisabledItems?: boolean;
@@ -125,6 +177,47 @@ export interface HostTagFilter {
   tag: string;
   value: string;
   operator: HostTagOperatorValue;
+}
+
+export interface EntityPatternConfig {
+  searchType: 'itemName' | 'itemKey';
+  pattern: string;
+  extractPattern?: string;
+  extractedColumns?: Array<{
+    name: string;
+    groupIndex: number;
+  }>;
+  // Metadata columns built from item tags. Like extracted columns they identify the row (host plus
+  // every metadata value), so the tag should exist on all items matched by the pattern.
+  tagColumns?: Array<{
+    name: string;
+    tag: string;
+  }>;
+}
+
+export interface MultiMetricTableConfig {
+  entityPattern: EntityPatternConfig;
+  metrics: MetricColumnConfig[];
+  // What a table row represents: 'entityPattern' (default) discovers rows from items matching the
+  // entity pattern (LLD-style entities); 'host' produces one row per host, for non-LLD, host-level
+  // items (e.g. CPU/Memory utilization per VM) where the host is the only shared identifier.
+  rowSource?: 'entityPattern' | 'host';
+  showGroupColumn?: boolean;
+  showHostColumn?: boolean;
+}
+
+export interface MetricColumnConfig {
+  columnName: string;
+  searchType: 'itemName' | 'itemKey';
+  pattern: string;
+  // Item value type this column matches: numeric (unsigned/float, default) or text (character/log/text).
+  // Text columns always use the "last" aggregation and cannot render sparklines.
+  valueType?: 'num' | 'text';
+  aggregation: 'last' | 'avg' | 'min' | 'max' | 'sum' | 'median' | 'p95';
+  // When true, the backend fetches the full history for this column's items over the
+  // panel time range and returns it as an additional time-series frame, so the column
+  // can be rendered as a sparkline via Grafana's "Time series to table" transformation.
+  showSparkline?: boolean;
 }
 
 export interface ProblemTagFilter {

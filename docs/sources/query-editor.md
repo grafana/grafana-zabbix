@@ -24,7 +24,7 @@ review_date: 2026-09-08
 
 # Zabbix query editor
 
-The Zabbix query editor lets you build queries to visualize monitoring data from Zabbix. You can query numeric metrics, text data, problems, triggers, IT services, and user macros. Each query type has its own set of fields and options.
+The Zabbix query editor lets you build queries to visualize monitoring data from Zabbix. You can query numeric metrics, text data, problems, triggers, IT services, and user macros, and build wide tables with one column per metric. Each query type has its own set of fields and options.
 
 ## Before you begin
 
@@ -72,6 +72,8 @@ Expand the **Options** section to access additional settings:
 | **Use Zabbix value mapping** | Apply Zabbix value mappings to the returned data. |
 | **Disable data alignment** | Disable automatic alignment of data points to collection intervals. |
 
+Expand the **Problem annotations** section to show, on the panel, the problems of the triggers that use the items the query returns. Refer to [Annotate a panel with its items' problems](https://grafana.com/docs/plugins/alexanderzobnin-zabbix-app/latest/annotations/#annotate-a-panel-with-its-items-problems).
+
 ### Text
 
 Use Text queries to retrieve text and log data from Zabbix items with text value types (character, log, text).
@@ -79,6 +81,7 @@ Use Text queries to retrieve text and log data from Zabbix items with text value
 | Field | Description |
 |-------|-------------|
 | **Group** | The host group to query. Supports regex and template variables. |
+| **Host tag** | Filter hosts by tag (Zabbix 5.4+). Click the **+** button to add one or more tag filters. Each filter has a tag name, an operator, and an optional value. Available operators: Exists, Equals, Contains, Does not exist, Does not equal, Does not contain. When multiple filters are active, choose **AND/OR** or **OR** evaluation. Tag names and values support single-value template variables. In Text mode, the filter applies both to the Host dropdown and when the query runs. |
 | **Host** | The host to query. Supports regex and template variables. |
 | **Application** | Filter items by application. This field is always visible regardless of Zabbix version. On Zabbix 5.4+, where applications have been removed, leave this field empty. |
 | **Item** | The text item to query. Supports regex and template variables. |
@@ -90,6 +93,44 @@ Expand the **Options** section to access additional settings:
 | Option | Description |
 |--------|-------------|
 | **Show disabled items** | Include disabled items in the item drop-down. |
+
+### Logs
+
+Use Logs queries to retrieve log data from Zabbix. Results are returned as log lines and render in the Logs panel and the Explore logs view.
+
+The **Source** selector chooses where the log lines come from:
+
+- **Item logs** (default) — history of items with the Log value type (`log[]`, `logrt[]`, `eventlog[]` and similar keys). Log entry metadata (severity, source, and event ID for Windows event log items) is mapped to the log line's level and labels.
+- **APM logs** — OpenTelemetry log records collected through the Zabbix APM collector (requires Zabbix 8.0 or higher with a configured ClickHouse telemetry data source). OTEL severity, service name, trace/span IDs, and resource/scope/log attributes are mapped to the log line's level and labels. Records are retrieved through the `apmlog.get` API, or read directly from ClickHouse when [Direct DB Connection](#direct-db-connection-behavior) is configured with a ClickHouse data source.
+
+#### Item logs fields
+
+| Field | Description |
+|-------|-------------|
+| **Group** | The host group to query. Supports regex and template variables. |
+| **Host tag** | Filter hosts by tag (Zabbix 5.4+). Click the **+** button to add one or more tag filters. Each filter has a tag name, an operator, and an optional value. When multiple filters are active, choose **AND/OR** or **OR** evaluation. |
+| **Host** | The host to query. Supports regex and template variables. |
+| **Application** | Filter items by application. Visible on Zabbix versions before 5.4. Replaced by **Item tag** on Zabbix 5.4+. |
+| **Item tag** | Filter items by tag. Visible on Zabbix 5.4+. Replaces **Application**. Supports template variables. |
+| **Item** | The log item to query. Supports regex and template variables. |
+| **Line filter** | A regular expression used to keep only matching log lines. Zabbix first narrows the lines by the fixed text in the expression, for example `Failed` in `Failed.*root`, and returns the newest ones up to **Line limit**. The expression is then applied to those lines. An expression without fixed text of at least three characters, or with a `(?...)` group or a multi-value variable, can't be narrowed, so only the newest lines are searched. If older matches are missing, increase **Line limit** or narrow the time range. If Zabbix stores history in Elasticsearch, this narrowing can fail or miss lines, because Elasticsearch doesn't search log values as plain text. To turn it off, wrap the expression in a `(?:...)` group, for example `(?:Failed password)`. |
+
+#### APM logs fields
+
+| Field | Description |
+|-------|-------------|
+| **Service** | Exact service name (the OTEL `service.name` resource attribute). Supports template variables. |
+| **Min severity** | The minimum OTEL severity to return: Any, Trace, Debug, Info, Warn, Error, or Fatal. |
+| **Body** | Case-insensitive substring match on the log body, applied server side. Supports template variables. |
+| **Trace ID** | Return only log records that belong to the given trace. |
+| **Attributes** | Filter by OTEL attributes. Each filter has a scope (Resource, Scope, or Log), a key, an operator (Contains, Equals, Does not contain, Does not equal, Exists, Does not exist), and a value. |
+
+Expand the **Options** section to access additional settings:
+
+| Option | Description |
+|--------|-------------|
+| **Show disabled items** | Include disabled items in the item drop-down (Item logs source only). |
+| **Line limit** | The maximum number of log lines to return. The most recent lines within the time range are kept. Default: 1000. |
 
 ### Services
 
@@ -112,7 +153,7 @@ Use Item ID queries to retrieve data for specific Zabbix items by their numeric 
 |-------|-------------|
 | **Item Ids** | A comma-separated list of Zabbix item IDs. |
 
-This query type shares the same **Options** as Metrics (Trends, Show disabled items, Use Zabbix value mapping, Disable data alignment).
+This query type shares the same **Options** as Metrics (Trends, Show disabled items, Use Zabbix value mapping, Disable data alignment). It also has the **Problem annotations** section of Metrics queries.
 
 ### Triggers
 
@@ -178,6 +219,60 @@ Use User macros queries to retrieve Zabbix user macro values.
 | **Group** | The host group to query. Supports regex and template variables. |
 | **Host** | The host to query. Supports regex and template variables. |
 | **Macros** | The macro to query. Supports regex and template variables. |
+
+### Multi-metric Table
+
+Use Multi-metric Table queries to build a flat, wide table with one row per entity or per host and one column per metric. An entity is the object a group of items describes, such as a network interface, disk, or file system discovered by low-level discovery (LLD). The query returns the table ready for a table panel, so you don't need several Metrics queries combined with transformations such as **Reduce**, **Labels to fields**, or **Join by field**.
+
+The following fields select the hosts and add optional identifying columns:
+
+| Field | Description |
+|-------|-------------|
+| **Group** | The host group to query. Supports regex and template variables. |
+| **Host tag** | Filter hosts by tag (Zabbix 5.4+). Works the same way as in [Metrics](#metrics) queries. |
+| **Host** | The host to query. Supports regex and template variables. |
+| **Show Group column** | Add a Group column with the groups of the row's host that match the **Group** field. |
+| **Show Host column** | Add a Host column. The column is added automatically when the rows come from more than one host. |
+
+The **Table Rows** section defines the rows:
+
+| Field | Description |
+|-------|-------------|
+| **Rows from** | **Item pattern** creates one row per entity found in the items matching **Pattern**, for example one row per network interface. **Hosts** creates one row per host for host-level items such as CPU or memory utilization. The rows are the hosts that have at least one item matching a metric column, and the table always has a Host column. The remaining fields in this section are visible only for **Item pattern**. |
+| **Search by** | Match **Pattern** against the item name (**Item Name**) or the item key (**Item Key**). |
+| **Pattern** | The items the rows are built from: an exact item name or key, or a regex wrapped in forward slashes, such as `/Interface .*/`. Supports regex and template variables. Metric columns select their items within this set. |
+| **Extract pattern** | Optional regex with capture groups, written without slashes, such as `Interface (.*): .*`. The captured values identify the entity, so items on the same host with the same captured values share a row. Without an extract pattern or a tag column, each matching item becomes its own row. |
+| **Extracted Columns (from capture groups)** | Click **Add extracted column** to turn a capture group into a column. Set a **Column name** and the **Capture group** number. Visible when **Extract pattern** is set. |
+| **Columns from item tags** | Click **Add tag column** to turn the value of an item tag into a column (Zabbix 5.4+). Set the **Tag** and, optionally, a **Column name**, which defaults to the tag name. Tag values identify the entity together with the host and any captured values, so the tag should exist on every item matched by **Pattern**. |
+
+The **Metric Columns** section defines the value columns. Click **Add metric column** to add one:
+
+| Field | Description |
+|-------|-------------|
+| **Column** | The column header. |
+| **Search by** | Match **Pattern** against the item name or the item key. |
+| **Value type** | **Numeric** matches numeric (unsigned and float) items. **Text** matches character, log, and text items. Text columns always show the last value and can't show a sparkline. |
+| **Pattern** | An exact item name or key, or a regex wrapped in forward slashes, such as `/Bits received/`. Supports regex and template variables. With **Item pattern** rows, the matched items must also match the **Table Rows** pattern. The pattern should match one item per row, for example one item per host with **Hosts** rows. If it matches more, each cell shows the first matching item that has a value and the panel shows a warning. |
+| **Aggregation** | How the cell value is calculated: Last, Average, Minimum, Maximum, Sum, Median, or 95th Percentile. **Last** is the most recent value the item collected; the cell is empty if the item never collected a value. The other aggregations are calculated from the item history in the panel time range. |
+| **Sparkline** | Return the history of the column in the panel time range as a time series instead of a single value. Refer to [Add sparkline columns to a multi-metric table](#add-sparkline-columns-to-a-multi-metric-table). |
+
+Keep the following in mind when you build a Multi-metric Table query:
+
+- Template variables are supported in **Group**, **Host**, **Host tag**, and both **Pattern** fields. The other fields are used as entered.
+- **Pattern** fields follow the same regex rules as the other fields, including flags such as `/i`. **Extract pattern** uses Go regular expression syntax (RE2), which doesn't support lookahead assertions such as `(?!idle)`. An invalid regex in any of these fields fails the query with an error.
+- Aggregations other than **Last** and sparklines read item history, not trends, so the trends settings don't apply. Wide time ranges over many items increase the load on the Zabbix API.
+
+### Inventory
+
+Use Inventory queries to retrieve [host inventory](https://www.zabbix.com/documentation/current/en/manual/config/hosts/inventory) fields. The result is a table with one row per host and one column per selected field.
+
+| Field | Description |
+|-------|-------------|
+| **Group** | The host group to query. Supports regex and template variables. |
+| **Host** | The host to query. Supports regex and template variables. |
+| **Fields** | The inventory fields to return. Default: `location_lat`, `location_lon`. |
+
+The `location_lat` and `location_lon` fields are returned as numeric `latitude` and `longitude` columns, so the Geomap panel places hosts automatically. Values written with a decimal comma (`40,4168`) are accepted. Empty, invalid, or out-of-range coordinates are returned as empty values. Hosts with inventory disabled are listed with empty fields.
 
 ## Use regex in queries
 
@@ -272,6 +367,16 @@ Show the number of current problems in a host group on a stat panel.
 - **Min severity:** High
 - Enable **Count** in the query fields.
 
+### Show hosts on a map
+
+Place hosts on a Geomap panel using the coordinates stored in their inventory.
+
+- **Query type:** Inventory
+- **Group:** `Production`
+- **Host:** `/.*/`
+- **Fields:** leave empty to return only the coordinates. To show more fields in tooltips, select `location_lat`, `location_lon` and the extra fields, such as `site_city`. The default fields are used only when **Fields** is empty.
+- In the Geomap panel, keep the layer **Location mode** set to **Auto**.
+
 ### Report an SLA value
 
 Show the service level indicator for an IT service on a stat or gauge panel.
@@ -281,6 +386,39 @@ Show the service level indicator for an IT service on a stat or gauge panel.
 - **SLA:** the SLA definition to evaluate
 - **Property:** SLI
 - **Interval:** Auto
+
+### Build a wide table of network interfaces
+
+Show inbound and outbound traffic for every network interface in a host group on a table panel, with one row per interface. The item names match the Zabbix 7.0 Linux by Zabbix agent template.
+
+- **Query type:** Multi-metric Table
+- **Group:** `Linux servers`
+- **Host:** `/.*/`
+- **Rows from:** Item pattern
+- **Pattern:** `/Interface .*: Bits (received|sent)/`
+- **Extract pattern:** `Interface (.*): .*`, with an extracted column named `Interface` for capture group `1`
+- **Metric column:** **Column** `In`, **Pattern** `/Bits received/`, **Aggregation** Average
+- **Metric column:** **Column** `Out`, **Pattern** `/Bits sent/`, **Aggregation** Average
+
+The table has the columns Host, Interface, In, and Out. On Zabbix 5.4+, if the items carry a tag with the interface name, such as the `interface` tag in the Zabbix 7.0 Linux templates, you can leave **Extract pattern** empty and add a tag column for that tag instead.
+
+### Show host-level metrics in one table
+
+Show CPU and memory utilization for every host in a group on a table panel, with one row per host.
+
+- **Query type:** Multi-metric Table
+- **Group:** `Linux servers`
+- **Host:** `/.*/`
+- **Rows from:** Hosts
+- **Metric column:** **Column** `CPU`, **Pattern** `CPU utilization`, **Aggregation** Last
+- **Metric column:** **Column** `Memory`, **Pattern** `Memory utilization`, **Aggregation** Last
+
+### Add sparkline columns to a multi-metric table
+
+Show the trend of a metric next to the other columns of a Multi-metric Table query. Enable **Sparkline** on the metric column. The query then returns the column as separate time series, so add the following transformations to the panel:
+
+1. **Time series to table**, which creates one trend column for each sparkline metric column.
+1. **Join by field** on the column that identifies a row, such as Host or Interface. When a row is identified by more than one column, such as Host and Interface, use **Merge** instead.
 
 ## Direct DB Connection behavior
 
@@ -295,6 +433,10 @@ consolidateBy(max) | groupBy(1h, max)
 Without `consolidateBy`, the database aggregates using the default `AVG` function, which may produce unexpected results when combined with `groupBy(interval, max)`.
 
 When the Direct DB Connection data source is ClickHouse (Zabbix 8.0 history storage), all queries are served from the history tables because Zabbix doesn't store trends in ClickHouse. The trends settings of the Zabbix data source have no effect on the returned data in this case.
+
+Multi-metric Table queries always use the Zabbix API, even when Direct DB Connection is enabled.
+
+With a ClickHouse Direct DB Connection, Logs queries with the **APM logs** source also read the OTEL log records directly from the `otel_logs` table instead of the `apmlog.get` API, with the same fields and filter semantics. This offloads the Zabbix frontend and avoids its PHP memory limits on large result sets.
 
 ## Next steps
 

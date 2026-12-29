@@ -4,6 +4,8 @@ import { ClickHouseConnector } from './connectors/clickhouse/clickhouseConnector
 import { InfluxDBConnector } from './connectors/influxdb/influxdbConnector';
 import { SQLConnector } from './connectors/sql/sqlConnector';
 import { Zabbix } from './zabbix';
+import { HostTagOperatorValue } from '../components/QueryEditor/types';
+import { HostTagFilter, ZabbixTagEvalType } from '../types/query';
 
 jest.mock('../problemsHandler', () => ({
   ...jest.requireActual('../problemsHandler'),
@@ -15,6 +17,7 @@ jest.mock('../responseHandler', () => ({
   __esModule: true,
   default: {
     handleSLAResponse: jest.fn(),
+    handleAPMLogs: jest.fn().mockReturnValue({ fields: [] }),
   },
   handleServiceResponse: jest.fn(),
   handleMultiSLIResponse: jest.fn(),
@@ -187,6 +190,46 @@ describe('Zabbix', () => {
     });
   });
 
+  describe('getApmLogs', () => {
+    const target: any = { refId: 'A', apmFilter: { service: 'checkout' }, options: { limit: 500 } };
+
+    it('reads otel_logs through the connector when Direct DB Connection uses ClickHouse', async () => {
+      zabbix.enableDirectDBConnection = true;
+      zabbix.dbConnectorReady = Promise.resolve();
+      const chConnector = Object.create(ClickHouseConnector.prototype);
+      chConnector.getAPMLogs = jest.fn().mockResolvedValue([{ body: 'log line' }]);
+      zabbix.dbConnector = chConnector;
+      zabbix.zabbixAPI.getAPMLogs = jest.fn();
+
+      const result = await zabbix.getApmLogs(target, [15000, 15100]);
+
+      expect(chConnector.getAPMLogs).toHaveBeenCalledWith(target, 15000, 15100);
+      expect(zabbix.zabbixAPI.getAPMLogs).not.toHaveBeenCalled();
+      expect(responseHandler.handleAPMLogs).toHaveBeenCalledWith([{ body: 'log line' }], target);
+      expect(result).toHaveLength(1);
+    });
+
+    it('falls back to apmlog.get when the Direct DB Connection data source is not ClickHouse', async () => {
+      zabbix.enableDirectDBConnection = true;
+      zabbix.dbConnectorReady = Promise.resolve();
+      zabbix.dbConnector = { getHistory: jest.fn() } as any;
+      zabbix.zabbixAPI.getAPMLogs = jest.fn().mockResolvedValue([]);
+
+      await zabbix.getApmLogs(target, [15000, 15100]);
+
+      expect(zabbix.zabbixAPI.getAPMLogs).toHaveBeenCalled();
+    });
+
+    it('uses apmlog.get when Direct DB Connection is disabled', async () => {
+      zabbix.enableDirectDBConnection = false;
+      zabbix.zabbixAPI.getAPMLogs = jest.fn().mockResolvedValue([]);
+
+      await zabbix.getApmLogs(target, [15000, 15100]);
+
+      expect(zabbix.zabbixAPI.getAPMLogs).toHaveBeenCalled();
+    });
+  });
+
   describe('When querying proxies', () => {
     beforeEach(() => {
       zabbix.zabbixAPI.getProxies = jest.fn().mockResolvedValue([
@@ -221,6 +264,15 @@ describe('Zabbix', () => {
         expect(proxies).toEqual([]);
         done();
       });
+    });
+
+    it('should match proxies by the name field of Zabbix 7.0', async () => {
+      zabbix.zabbixAPI.getProxies = jest.fn().mockResolvedValue([
+        { name: 'proxy-foo', proxyid: '10101' },
+        { name: 'proxy-bar', proxyid: '10102' },
+      ]);
+
+      await expect(zabbix.getFilteredProxies('proxy-bar')).resolves.toMatchObject([{ proxyid: '10102' }]);
     });
   });
 
@@ -495,6 +547,38 @@ describe('Zabbix', () => {
       expect(result[1].items[0].lastvalue).toBe('Second test');
     });
 
+    // A problem event has the same clock/ns as the value that triggered it. Values Zabbix
+    // receives in one request are 1 ns apart (zabbix_sender -T, history.push without ns)
+    // or a few microseconds apart (one zabbix_sender -i batch), all within one millisecond.
+    it.each([
+      ['1 ns apart', ['500000000', '500000001', '500000002']],
+      ['5 us apart', ['500000000', '500005000', '500010000']],
+    ])('gives each problem its own historical value when values in one request are %s', async (_spacing, ns) => {
+      const problems: any[] = ns.map((n) => makeProblem(1000, { ns: n, items: [makeItem({ lastvalue: '6' })] }));
+      zabbix.zabbixAPI.getHistory = jest.fn().mockResolvedValue([
+        { itemid: '601', clock: '1000', ns: ns[0], value: '9' },
+        { itemid: '601', clock: '1000', ns: ns[1], value: '2' },
+        { itemid: '601', clock: '1000', ns: ns[2], value: '6' },
+      ]);
+
+      const result = await (zabbix as any).enrichProblemsWithItemHistory(problems);
+
+      expect(result.map((r: any) => r.items[0].lastvalue)).toEqual(['9', '2', '6']);
+    });
+
+    it('sorts history records by (clock, ns) before matching, even if the API returns them out of ns order', async () => {
+      const problems: any[] = [makeProblem(1000, { ns: '250000000', items: [makeItem({ lastvalue: '6' })] })];
+      // Both records are at or before the problem, returned out of ns order.
+      zabbix.zabbixAPI.getHistory = jest.fn().mockResolvedValue([
+        { itemid: '601', clock: '1000', ns: '200000000', value: 'correct' },
+        { itemid: '601', clock: '1000', ns: '100000000', value: 'older' },
+      ]);
+
+      const result = await (zabbix as any).enrichProblemsWithItemHistory(problems);
+
+      expect(result[0].items[0].lastvalue).toBe('correct');
+    });
+
     it('falls back to lastvalue when no history record exists at or before timestamp', async () => {
       const problems: any[] = [makeProblem(1000, { items: [makeItem({ lastvalue: 'fallback' })] })];
       zabbix.zabbixAPI.getHistory = jest
@@ -523,6 +607,37 @@ describe('Zabbix', () => {
 
       expect(result[0].description).toBe('Value: 12, Last: 99');
       expect(result[0].comments).toBe('Value received: 12 / Last value received: 99');
+    });
+
+    it('expands {ITEM.VALUE} per problem in Description, matching the support escalation repro (traps 9, 2, 6 in the same second)', async () => {
+      const problems: any[] = [
+        makeProblem(1000, {
+          ns: '500000000',
+          comments: 'Value received: {ITEM.VALUE} / Last value received: {ITEM.LASTVALUE}',
+          items: [makeItem({ lastvalue: '6' })],
+        }),
+        makeProblem(1000, {
+          ns: '500000001',
+          comments: 'Value received: {ITEM.VALUE} / Last value received: {ITEM.LASTVALUE}',
+          items: [makeItem({ lastvalue: '6' })],
+        }),
+        makeProblem(1000, {
+          ns: '500000002',
+          comments: 'Value received: {ITEM.VALUE} / Last value received: {ITEM.LASTVALUE}',
+          items: [makeItem({ lastvalue: '6' })],
+        }),
+      ];
+      zabbix.zabbixAPI.getHistory = jest.fn().mockResolvedValue([
+        { itemid: '601', clock: '1000', ns: '500000000', value: '9' },
+        { itemid: '601', clock: '1000', ns: '500000001', value: '2' },
+        { itemid: '601', clock: '1000', ns: '500000002', value: '6' },
+      ]);
+
+      const result = await (zabbix as any).enrichProblemsWithItemHistory(problems);
+
+      expect(result[0].comments).toBe('Value received: 9 / Last value received: 6');
+      expect(result[1].comments).toBe('Value received: 2 / Last value received: 6');
+      expect(result[2].comments).toBe('Value received: 6 / Last value received: 6');
     });
 
     it('expands {ITEM.VALUE} in opdata using historical value', async () => {
@@ -769,6 +884,27 @@ describe('Zabbix', () => {
         evaltype: undefined,
       });
     });
+
+    it('passes explicit options to getItems for non-Metrics queries', async () => {
+      zabbix.getItems = jest.fn().mockResolvedValue([]);
+      const target = {
+        queryType: '2',
+        group: { filter: 'group.*' },
+        host: { filter: 'host.*' },
+        application: { filter: '' },
+        itemTag: { filter: '' },
+        item: { filter: '' },
+      };
+      const options = {
+        itemtype: 'text',
+        hostTags: [{ tag: 'env', value: 'prod', operator: HostTagOperatorValue.Contains }],
+        evaltype: ZabbixTagEvalType.AndOr,
+      };
+
+      await zabbix.getItemsFromTarget(target, options);
+
+      expect(zabbix.getItems).toHaveBeenCalledWith('group.*', 'host.*', '', '', '', options);
+    });
   });
 
   describe('getHostsFromICTarget and getHostsApsFromTarget', () => {
@@ -858,6 +994,50 @@ describe('Zabbix', () => {
 
       expect(zabbix.zabbixAPI.getItems).not.toHaveBeenCalled();
       expect(items).toEqual([]);
+    });
+
+    it('forwards options.hostTags and options.evaltype to getHosts', async () => {
+      zabbix.version = '6.4.0';
+      zabbix.getHosts = jest.fn().mockResolvedValue([{ hostid: '1', name: 'host1' }]);
+      zabbix.zabbixAPI.getItems = jest.fn().mockResolvedValue([]);
+
+      const hostTags: HostTagFilter[] = [{ tag: 'env', value: 'prod', operator: HostTagOperatorValue.Contains }];
+      const evaltype = ZabbixTagEvalType.AndOr;
+
+      await zabbix.getAllItems('group.*', 'host.*', '', '', { hostTags, evaltype });
+
+      expect(zabbix.getHosts).toHaveBeenCalledWith('group.*', 'host.*', hostTags, evaltype);
+    });
+
+    it('works when options has no hostTags and evaltype', async () => {
+      zabbix.version = '6.4.0';
+      zabbix.getHosts = jest.fn().mockResolvedValue([{ hostid: '1', name: 'host1' }]);
+      zabbix.zabbixAPI.getItems = jest.fn().mockResolvedValue([]);
+
+      await zabbix.getAllItems('group.*', 'host.*', '', '');
+
+      expect(zabbix.getHosts).toHaveBeenCalledWith('group.*', 'host.*', undefined, undefined);
+    });
+  });
+
+  describe('getHosts', () => {
+    beforeEach(() => {
+      zabbix.getAllHosts = jest.fn().mockResolvedValue([{ hostid: '1', name: 'host1' }]);
+    });
+
+    it('forwards hostTagFilters and evalType to getAllHosts', async () => {
+      const hostTagFilters: HostTagFilter[] = [{ tag: 'env', value: 'prod', operator: HostTagOperatorValue.Contains }];
+      const evalType = ZabbixTagEvalType.AndOr;
+
+      await zabbix.getHosts('group.*', 'host.*', hostTagFilters, evalType);
+
+      expect(zabbix.getAllHosts).toHaveBeenCalledWith('group.*', false, hostTagFilters, evalType);
+    });
+
+    it('works without hostTagFilters and evalType', async () => {
+      await zabbix.getHosts('group.*', 'host.*');
+
+      expect(zabbix.getAllHosts).toHaveBeenCalledWith('group.*', false, undefined, undefined);
     });
   });
 });

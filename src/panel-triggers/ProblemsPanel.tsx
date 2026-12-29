@@ -13,6 +13,7 @@ import {
   resolveSeverity,
 } from './severityOverrides';
 import { ZabbixMetricsQuery } from '../datasource/types/query';
+import { numericEventId } from '../datasource/problemsHandler';
 import { TagOperatorValue } from '../datasource/components/QueryEditor/types';
 import { ProblemDTO, ZBXQueryUpdatedEvent, ZBXTag } from '../datasource/types';
 import { APIExecuteScriptResponse } from '../datasource/zabbix/connectors/zabbix_api/types';
@@ -118,9 +119,9 @@ export const ProblemsPanel = (props: ProblemsPanelProps) => {
 
   const sortTriggers = (problems: ProblemDTO[]) => {
     if (sortProblems === 'priority') {
-      problems = _.orderBy(problems, ['severity', 'timestamp', 'eventid'], ['desc', 'desc', 'desc']);
+      problems = _.orderBy(problems, ['severity', 'timestamp', numericEventId], ['desc', 'desc', 'desc']);
     } else if (sortProblems === 'lastchange') {
-      problems = _.orderBy(problems, ['timestamp', 'severity', 'eventid'], ['desc', 'desc', 'desc']);
+      problems = _.orderBy(problems, ['timestamp', 'severity', numericEventId], ['desc', 'desc', 'desc']);
     }
     return problems;
   };
@@ -273,7 +274,7 @@ export const ProblemsPanel = (props: ProblemsPanelProps) => {
   };
 
   const onProblemAck = async (problem: ProblemDTO, data: AckProblemData) => {
-    const { message, action, severity, suppress_until } = data;
+    const { message, action, severity, suppress_until, cause_eventid } = data;
     const eventid = problem.eventid;
     const grafana_user = config.bootData.user.name;
     const ack_message = grafana_user + ' (Grafana): ' + message;
@@ -286,7 +287,7 @@ export const ProblemsPanel = (props: ProblemsPanelProps) => {
       return { message: 'You have no permissions to acknowledge events.' };
     }
     if (eventid) {
-      return ds.zabbix.acknowledgeEvent(eventid, ack_message, action, severity, suppress_until);
+      return ds.zabbix.acknowledgeEvent(eventid, ack_message, action, severity, suppress_until, cause_eventid);
     } else {
       return { message: 'Trigger has no events. Nothing to acknowledge.' };
     }

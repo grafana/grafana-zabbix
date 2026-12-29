@@ -4,6 +4,7 @@ import _ from 'lodash';
 // eslint-disable-next-line
 import moment from 'moment';
 import semver from 'semver';
+import * as c from '../constants';
 import {
   expandItemMacros,
   expandUserMacros,
@@ -65,14 +66,19 @@ const REQUESTS_TO_PROXYFY = [
   'getProblems',
   'getEventsHistory',
   'getTriggersByIds',
+  'getItemTriggers',
+  'getTriggerEvents',
   'getScripts',
   'getValueMappings',
   'getSLAList',
   'getUsers',
   'getHostInterfaces',
+  'getHostInventory',
 ];
 
 const REQUESTS_TO_CACHE = [
+  // Triggers of items change about as rarely as the items themselves
+  'getItemTriggers',
   'getGroups',
   'getHosts',
   'getApps',
@@ -86,6 +92,7 @@ const REQUESTS_TO_CACHE = [
   'getSLAList',
   'getUsers',
   'getHostInterfaces',
+  'getHostInventory',
 ];
 
 const REQUESTS_TO_BIND = [
@@ -105,12 +112,15 @@ const REQUESTS_TO_BIND = [
   'getProxies',
   'getEventAlerts',
   'getExtendedEventData',
+  'getItemTriggers',
+  'getTriggerEvents',
   'getScripts',
   'executeScript',
   'getValueMappings',
   'getSLAList',
   'getUsers',
   'getHostInterfaces',
+  'getHostInventory',
 ];
 
 type ZabbixOptions = Pick<DataSourceInstanceSettings<ZabbixDSOptions>, 'basicAuth' | 'withCredentials'> & {
@@ -151,10 +161,13 @@ export class Zabbix implements ZabbixConnector {
     message: string,
     action?: number,
     severity?: number,
-    suppress_until?: number
+    suppress_until?: number,
+    cause_eventid?: string
   ) => Promise<any>;
   getProxies: () => Promise<any>;
   getEventAlerts: (eventids) => Promise<any>;
+  getItemTriggers: (itemids: string[]) => Promise<any[]>;
+  getTriggerEvents: (triggerids: string[], timeFrom: number, timeTo: number, limit?: number) => Promise<any[]>;
   getExtendedEventData: (eventids) => Promise<any>;
   getMacros: (hostids: any[]) => Promise<any>;
   getUserMacros: (hostmacroids) => Promise<any>;
@@ -162,6 +175,7 @@ export class Zabbix implements ZabbixConnector {
   getSLAList: () => Promise<any>;
   getUsers: () => Promise<any>;
   getHostInterfaces: (hostids: string[]) => Promise<any>;
+  getHostInventory: (hostids: string[], fields: string[]) => Promise<any>;
 
   constructor(options: ZabbixOptions) {
     const {
@@ -316,6 +330,18 @@ export class Zabbix implements ZabbixConnector {
   supportsCauseSymptomProblems() {
     const version = this.version || this.zabbixAPI.version;
     return version ? semver.gte(version, '6.4.0') : false;
+  }
+
+  // Zabbix 8.0+ exposes OTEL/APM data over the API (apmlog.get and friends)
+  async supportsApmLogs() {
+    const version = await this.getVersion();
+    return version ? semver.gte(version, c.ZABBIX_APM_MIN_VERSION) : false;
+  }
+
+  supportsApmLogsSync() {
+    const version = this.version || this.zabbixAPI.version;
+    // Unknown version: offer the feature, the query path reports a clear error if unsupported
+    return version ? semver.gte(version, c.ZABBIX_APM_MIN_VERSION) : true;
   }
 
   // Unacknowledge action was introduced in Zabbix 5.0
@@ -687,12 +713,28 @@ export class Zabbix implements ZabbixConnector {
       needsUserMacros ? this.zabbixAPI.getGlobalMacros() : Promise.resolve([]),
     ]);
 
-    const historyByItem = _.groupBy(history, 'itemid');
+    // Match on (clock, ns). A "Multiple PROBLEM events" trigger can open several problems
+    // in one second, and values Zabbix receives in one request can be 1 ns apart, so ns
+    // must be compared at full precision. clock and ns stay separate numbers because
+    // combined nanoseconds exceed Number.MAX_SAFE_INTEGER. history.get only orders by
+    // clock, so sort by both. Strings from the API are converted once here.
+    const historyByItem = _.mapValues(_.groupBy(history, 'itemid'), (itemHistory) =>
+      _.sortBy(
+        itemHistory.map((h) => ({ value: h.value, clock: Number(h.clock), ns: Number(h.ns ?? 0) })),
+        ['clock', 'ns']
+      )
+    );
 
     return problems.map((problem) => {
+      const problemClock = Number(problem.timestamp);
+      const problemNs = Number(problem.ns ?? 0);
       const itemResolutions = (problem.items || []).map((item) => {
         const itemHistory = historyByItem[item.itemid] || [];
-        const atTime = _.findLast(itemHistory, (h) => Number(h.clock) <= problem.timestamp);
+        // A problem event has the same clock/ns as the value that triggered it, hence <=.
+        const atTime = _.findLast(
+          itemHistory,
+          (h) => h.clock < problemClock || (h.clock === problemClock && h.ns <= problemNs)
+        );
         return {
           originalLastvalue: item.lastvalue,
           historicalValue: atTime?.value,
@@ -884,8 +926,9 @@ export class Zabbix implements ZabbixConnector {
 
   getFilteredProxies(proxyFilter) {
     return this.zabbixAPI.getProxies().then((proxies) => {
-      proxies.forEach((proxy) => (proxy.name = proxy.host));
-      return findByFilter(proxies, proxyFilter);
+      // Zabbix 7.0 renamed the proxy "host" field to "name"
+      const named = proxies.map((proxy) => ({ ...proxy, name: proxy.host || proxy.name }));
+      return findByFilter(named, proxyFilter);
     });
   }
 
@@ -915,6 +958,86 @@ export class Zabbix implements ZabbixConnector {
         .then((history) => responseHandler.handleTrends(history, items, valueType))
         .then(responseHandler.sortTimeseries); // Sort trend data, issue #202
     }
+  }
+
+  getHistoryLogs(items, timeRange, target) {
+    const [timeFrom, timeTo] = timeRange;
+    if (!items.length) {
+      return Promise.resolve([]);
+    }
+    const limit = target.options?.limit || c.DEFAULT_ZABBIX_LOGS_LIMIT;
+    // Zabbix can't evaluate a regex, so let it pre-filter by the fixed text of the line filter: the limit
+    // then counts only lines that can match. handleLogs() applies the regex itself.
+    const valueSearch = utils.extractRegexLiterals(`/${target.textFilter ?? ''}/`) ?? undefined;
+    // Fetch the most recent entries (DESC); handleLogs() sorts lines ascending
+    return this.zabbixAPI
+      .getHistory(items, timeFrom, timeTo, limit, 'DESC', valueSearch)
+      .then((history) => [responseHandler.handleLogs(history, items, target)]);
+  }
+
+  /**
+   * Query OTEL/APM logs (Zabbix 8.0+, apmlog.get). Fetches the most recent
+   * records (DESC + limit); handleAPMLogs() re-sorts lines ascending.
+   */
+  async getApmLogs(target: ZabbixMetricsQuery, timeRange: number[]) {
+    const [timeFrom, timeTo] = timeRange;
+
+    // With a Direct DB Connection to the ClickHouse telemetry storage, read the
+    // OTEL log records from the otel_logs table instead of the apmlog.get API
+    if (this.enableDirectDBConnection) {
+      await this.dbConnectorReady;
+      if (this.dbConnector instanceof ClickHouseConnector) {
+        const records = await this.dbConnector.getAPMLogs(target, timeFrom, timeTo);
+        return [responseHandler.handleAPMLogs(records, target)];
+      }
+    }
+
+    const params: any = {
+      time_from: timeFrom,
+      time_till: timeTo,
+      sortfield: 'timestamp',
+      sortorder: 'DESC',
+      limit: target.options?.limit || c.DEFAULT_ZABBIX_LOGS_LIMIT,
+    };
+
+    const apmFilter = target.apmFilter || {};
+    const filter: any = {};
+    if (apmFilter.service) {
+      filter.service_name = apmFilter.service;
+    }
+    if (apmFilter.traceId) {
+      filter.traceid = apmFilter.traceId;
+    }
+    if (apmFilter.minSeverity) {
+      // OTEL SeverityNumber is 1..24; filter accepts a value list, so expand the lower bound
+      filter.severity_number = _.range(apmFilter.minSeverity, 25);
+    }
+    if (Object.keys(filter).length > 0) {
+      params.filter = filter;
+    }
+
+    if (target.textFilter) {
+      // Server-side case-insensitive substring match on the log body
+      params.search = { body: target.textFilter };
+    }
+
+    const attributes = (apmFilter.attributes || []).filter((a) => a.key);
+    const byScope = {
+      resource: 'resource_attributes',
+      scope: 'scope_attributes',
+      log: 'log_attributes',
+    };
+    for (const [scope, param] of Object.entries(byScope)) {
+      const scopeAttrs = attributes
+        .filter((a) => a.scope === scope)
+        .map((a) => ({ key: a.key, value: a.value || '', operator: a.operator }));
+      if (scopeAttrs.length > 0) {
+        params[param] = scopeAttrs;
+      }
+    }
+
+    const records = await this.zabbixAPI.getAPMLogs(params);
+    return [responseHandler.handleAPMLogs(records, target)];
   }
 
   getHistoryText(items, timeRange, target, valueMappings?: any[]) {
