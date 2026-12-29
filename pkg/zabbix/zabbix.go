@@ -180,7 +180,7 @@ func isRetryableStatusError(err error) bool {
 		return false
 	}
 	switch statusErr.StatusCode {
-	case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+	case http.StatusBadGateway, http.StatusGatewayTimeout:
 		return true
 	default:
 		return false
@@ -192,12 +192,14 @@ func (zabbix *Zabbix) retryBackoff(attempt int) time.Duration {
 	for i := 0; i < attempt; i++ {
 		capDelay *= 3
 	}
-	// Full jitter avoids synchronizing retries of many panels after a shared 502/503/504.
+	// Full jitter avoids synchronizing retries of many panels after a shared 502/504.
 	return time.Duration(rand.Float64() * float64(capDelay))
 }
 
 // executeRequest runs an API call bounded by the shared semaphore, retrying
-// transient upstream 502/503/504 responses only for read-only methods.
+// transient upstream 502/504 responses only for read-only methods. 503 is not
+// retried here because nginx limit_req returns 503 by default, and retrying
+// against a rate limiter amplifies rejected traffic without raising throughput.
 func (zabbix *Zabbix) executeRequest(ctx context.Context, method string, params ZabbixAPIParams) (*simplejson.Json, error) {
 	for attempt := 0; ; attempt++ {
 		result, err := zabbix.executeOnce(ctx, method, params)

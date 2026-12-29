@@ -132,7 +132,7 @@ Under **Additional settings** > **Query Options**, you can set the maximum execu
 | **Query Timeout** | Maximum execution time in seconds for database queries. Queries exceeding this limit are automatically terminated. Default: `60`. |
 | **Max Concurrent API Requests** | Maximum number of simultaneous requests sent from this data source instance to the Zabbix API. Additional requests wait in a queue and respect the query timeout and request cancellation. Set to `20` by default to protect PHP-FPM pools on smaller Zabbix installations from dashboard bursts; raise it for larger Zabbix installations. |
 
-Overlapping identical read requests (`*.get` methods) are coalesced into a single in-flight Zabbix API call per data source instance, while results are still cached separately per per-user token when per-user authentication is enabled. Transient `502`, `503`, and `504` responses are retried up to twice with jittered backoff for read-only methods only; mutating calls are never retried on HTTP status responses.
+Overlapping identical read requests (`*.get` methods) are coalesced into a single in-flight Zabbix API call per data source instance, while results are still cached separately per per-user token when per-user authentication is enabled. Transient `502` and `504` responses are retried up to twice with jittered backoff for read-only methods only (`503` is not retried by the backend because nginx `limit_req` returns it by default); mutating calls are never retried on HTTP status responses.
 
 ## Configure Direct DB Connection
 

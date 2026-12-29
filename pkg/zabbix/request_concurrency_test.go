@@ -360,7 +360,7 @@ func TestColdStartVersionFetchCoalesced(t *testing.T) {
 
 func TestTransientHTTPStatusRetry(t *testing.T) {
 
-	for _, code := range []int{502, 503, 504} {
+	for _, code := range []int{502, 504} {
 		t.Run(fmt.Sprintf("retries %d for read methods", code), func(t *testing.T) {
 			var attempts atomic.Int32
 			client := newConcurrencyTestClient(t, 5, func(_ *http.Request, payload ApiRequestPayload) (*http.Response, error) {
@@ -380,14 +380,34 @@ func TestTransientHTTPStatusRetry(t *testing.T) {
 		})
 	}
 
-	t.Run("gives up after max retries on persistent 503", func(t *testing.T) {
+	t.Run("gives up after max retries on persistent 504", func(t *testing.T) {
 		var attempts atomic.Int32
 		client := newConcurrencyTestClient(t, 5, func(_ *http.Request, payload ApiRequestPayload) (*http.Response, error) {
 			if payload.Method == "apiinfo.version" {
 				return jsonHTTPResponse(200, `{"result":"7.0.0"}`), nil
 			}
 			attempts.Add(1)
-			return jsonHTTPResponse(503, `{"error":"upstream"}`), nil
+			return jsonHTTPResponse(504, `{"error":"upstream"}`), nil
+		})
+
+		_, err := client.Request(context.Background(), &ZabbixAPIRequest{Method: "problem.get", Params: ZabbixAPIParams{}})
+		require.Error(t, err)
+		var statusErr *zabbixapi.StatusError
+		require.True(t, errors.As(err, &statusErr))
+		assert.Equal(t, 504, statusErr.StatusCode)
+		assert.EqualValues(t, 3, attempts.Load(), "initial attempt plus 2 retries")
+	})
+
+	t.Run("does not retry 503 rate-limit responses", func(t *testing.T) {
+		var attempts atomic.Int32
+		client := newConcurrencyTestClient(t, 5, func(_ *http.Request, payload ApiRequestPayload) (*http.Response, error) {
+			if payload.Method == "apiinfo.version" {
+				return jsonHTTPResponse(200, `{"result":"7.0.0"}`), nil
+			}
+			if attempts.Add(1) == 1 {
+				return jsonHTTPResponse(503, `{"error":"rate limited"}`), nil
+			}
+			return jsonHTTPResponse(200, `{"result":[{"eventid":"7"}]}`), nil
 		})
 
 		_, err := client.Request(context.Background(), &ZabbixAPIRequest{Method: "problem.get", Params: ZabbixAPIParams{}})
@@ -395,7 +415,7 @@ func TestTransientHTTPStatusRetry(t *testing.T) {
 		var statusErr *zabbixapi.StatusError
 		require.True(t, errors.As(err, &statusErr))
 		assert.Equal(t, 503, statusErr.StatusCode)
-		assert.EqualValues(t, 3, attempts.Load(), "initial attempt plus 2 retries")
+		assert.EqualValues(t, 1, attempts.Load(), "503 (nginx limit_req default) must not be retried on the backend")
 	})
 
 	t.Run("does not retry mutating methods", func(t *testing.T) {
@@ -437,7 +457,7 @@ func TestRetrySleepAndSemaphoreQueueRespectContextCancellation(t *testing.T) {
 				return jsonHTTPResponse(200, `{"result":"7.0.0"}`), nil
 			}
 			calls.Add(1)
-			return jsonHTTPResponse(503, `{"error":"busy"}`), nil
+			return jsonHTTPResponse(502, `{"error":"bad gateway"}`), nil
 		})
 
 		client.retryBaseDelay = 30 * time.Second
