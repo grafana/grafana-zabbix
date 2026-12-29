@@ -54,7 +54,7 @@ func init() {
 	FeatureFlagEvaluationsTotal = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
 			Name:      "feature_flag_evaluations_total",
-			Help:      "Total number of feature flag evaluations by flag and outcome (hit, miss, error, unconfigured).",
+			Help:      "Total number of feature flag evaluations by flag and outcome (hit, miss, error, toggle, unconfigured).",
 			Namespace: "zabbix_datasource",
 		},
 		[]string{"flag", "outcome"},
