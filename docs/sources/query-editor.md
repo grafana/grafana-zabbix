@@ -81,6 +81,7 @@ Use Text queries to retrieve text and log data from Zabbix items with text value
 | Field | Description |
 |-------|-------------|
 | **Group** | The host group to query. Supports regex and template variables. |
+| **Host tag** | Filter hosts by tag (Zabbix 5.4+). Click the **+** button to add one or more tag filters. Each filter has a tag name, an operator, and an optional value. Available operators: Exists, Equals, Contains, Does not exist, Does not equal, Does not contain. When multiple filters are active, choose **AND/OR** or **OR** evaluation. Tag names and values support single-value template variables. In Text mode, the filter applies both to the Host dropdown and when the query runs. |
 | **Host** | The host to query. Supports regex and template variables. |
 | **Application** | Filter items by application. This field is always visible regardless of Zabbix version. On Zabbix 5.4+, where applications have been removed, leave this field empty. |
 | **Item** | The text item to query. Supports regex and template variables. |
@@ -261,6 +262,18 @@ Keep the following in mind when you build a Multi-metric Table query:
 - **Pattern** fields follow the same regex rules as the other fields, including flags such as `/i`. **Extract pattern** uses Go regular expression syntax (RE2), which doesn't support lookahead assertions such as `(?!idle)`. An invalid regex in any of these fields fails the query with an error.
 - Aggregations other than **Last** and sparklines read item history, not trends, so the trends settings don't apply. Wide time ranges over many items increase the load on the Zabbix API.
 
+### Inventory
+
+Use Inventory queries to retrieve [host inventory](https://www.zabbix.com/documentation/current/en/manual/config/hosts/inventory) fields. The result is a table with one row per host and one column per selected field.
+
+| Field | Description |
+|-------|-------------|
+| **Group** | The host group to query. Supports regex and template variables. |
+| **Host** | The host to query. Supports regex and template variables. |
+| **Fields** | The inventory fields to return. Default: `location_lat`, `location_lon`. |
+
+The `location_lat` and `location_lon` fields are returned as numeric `latitude` and `longitude` columns, so the Geomap panel places hosts automatically. Values written with a decimal comma (`40,4168`) are accepted. Empty, invalid, or out-of-range coordinates are returned as empty values. Hosts with inventory disabled are listed with empty fields.
+
 ## Use regex in queries
 
 You can use JavaScript regular expressions in the **Group**, **Host**, **Application**, and **Item** fields, and in the tag name of an **Item tags** filter, to match multiple values. Wrap regex patterns in forward slashes (`/pattern/`).
@@ -353,6 +366,16 @@ Show the number of current problems in a host group on a stat panel.
 - **Group:** `Production`
 - **Min severity:** High
 - Enable **Count** in the query fields.
+
+### Show hosts on a map
+
+Place hosts on a Geomap panel using the coordinates stored in their inventory.
+
+- **Query type:** Inventory
+- **Group:** `Production`
+- **Host:** `/.*/`
+- **Fields:** leave empty to return only the coordinates. To show more fields in tooltips, select `location_lat`, `location_lon` and the extra fields, such as `site_city`. The default fields are used only when **Fields** is empty.
+- In the Geomap panel, keep the layer **Location mode** set to **Auto**.
 
 ### Report an SLA value
 
