@@ -16,7 +16,21 @@ import {
   ShowProblemTypes,
 } from './types/query';
 import { HostTagOperatorValue, TagOperatorValue } from './components/QueryEditor/types';
-import { ZabbixDSOptions } from './types/config';
+import { SeverityOverride, ZabbixDSOptions } from './types/config';
+import {
+  buildProblemAnnotationsFrame,
+  canDrawAnnotations,
+  collectItemIdsByRefId,
+  isProblemAnnotationsTarget,
+  PROBLEM_ANNOTATIONS_LIMIT,
+  PROBLEM_ANNOTATIONS_WAIT_MS,
+  ProblemAnnotationEvent,
+  ProblemAnnotationTrigger,
+  recoveryClocksFrom,
+  selectProblemEvents,
+  selectTriggers,
+  triggersOfItems,
+} from './problemAnnotations';
 import {
   BackendSrvRequest,
   config,
@@ -37,10 +51,11 @@ import {
   OrgRole,
   ScopedVars,
   toDataFrame,
+  LoadingState,
 } from '@grafana/data';
 import { AnnotationQueryEditor } from './components/AnnotationQueryEditor';
 import { trackRequest } from './tracking';
-import { from, map, Observable, switchMap } from 'rxjs';
+import { from, map, merge, Observable, of, share, switchMap, takeUntil, timer } from 'rxjs';
 import { getDataSourceInstanceSettings } from '@grafana/plugin-compat/datasources';
 
 export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, ZabbixDSOptions> {
@@ -51,6 +66,8 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
   disableDataAlignment: boolean;
   enableDirectDBConnection: boolean;
   enableDebugLog: boolean;
+  problemAnnotationsByDefault: boolean;
+  severityOverrides?: SeverityOverride[];
   instanceSettings: DataSourceInstanceSettings<ZabbixDSOptions>;
   zabbix: Zabbix;
 
@@ -81,6 +98,8 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     // Other options
     this.disableReadOnlyUsersAck = jsonData.disableReadOnlyUsersAck;
     this.disableDataAlignment = jsonData.disableDataAlignment;
+    this.problemAnnotationsByDefault = jsonData.problemAnnotationsByDefault ?? false;
+    this.severityOverrides = jsonData.severityOverrides;
 
     // Direct DB Connection options
     this.enableDirectDBConnection = jsonData.dbConnectionEnable || false;
@@ -144,19 +163,61 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
         ...request,
         targets: interpolatedTargets.filter(this.isBackendTarget),
       });
+    // Item ids of the series each query returned, for problem annotations. Read before
+    // the wide conversion, which merges several queries' series into one frame.
+    let backendItemIds = new Map<string, Set<string>>();
 
     return backendResponse.pipe(
       map(applyFEFuncs),
       map(responseHandler.convertZabbixUnits),
+      map((queryResponse) => {
+        backendItemIds = collectItemIdsByRefId(queryResponse.data);
+        return queryResponse;
+      }),
       map(this.convertToWide),
       switchMap((queryResponse) =>
         from(Promise.all([dbConnectionResponsePromise, frontendResponsePromise, annotationResponsePromise])).pipe(
-          map(([dbConnectionRes, frontendRes, annotationRes]) =>
-            this.mergeQueries(queryResponse, dbConnectionRes, frontendRes, annotationRes)
+          switchMap(([dbConnectionRes, frontendRes, annotationRes]) =>
+            this.addProblemAnnotations(
+              { ...request, targets: interpolatedTargets },
+              this.mergeQueries(queryResponse, dbConnectionRes, frontendRes, annotationRes),
+              new Map([...backendItemIds, ...collectItemIdsByRefId(dbConnectionRes?.data)])
+            )
           )
         )
       )
     );
+  }
+
+  /**
+   * Emits the response with its problem annotations. When they take longer than
+   * PROBLEM_ANNOTATIONS_WAIT_MS, the data is emitted first and Grafana then replaces it
+   * with the complete response. The first one is marked as streaming because dashboards
+   * don't draw the data of a loading response until the panel has loaded once.
+   */
+  addProblemAnnotations(
+    request: DataQueryRequest<ZabbixMetricsQuery>,
+    response: DataQueryResponse,
+    itemIdsByRefId: Map<string, Set<string>>
+  ): Observable<DataQueryResponse> {
+    if (!this.getProblemAnnotationTargets(request).length) {
+      return of(response);
+    }
+
+    const complete = from(this.queryProblemAnnotations(request, itemIdsByRefId)).pipe(
+      map((annotations) => ({ ...response, data: [...response.data, ...annotations.data] })),
+      share()
+    );
+    const dataFirst = timer(PROBLEM_ANNOTATIONS_WAIT_MS).pipe(
+      map(() => ({ ...response, state: LoadingState.Streaming })),
+      takeUntil(complete)
+    );
+    return merge(dataFirst, complete);
+  }
+
+  getProblemAnnotationTargets(request: DataQueryRequest<ZabbixMetricsQuery>): ZabbixMetricsQuery[] {
+    const enabledByDefault = this.problemAnnotationsByDefault && canDrawAnnotations(request.panelPluginId);
+    return request.targets.filter((t) => isProblemAnnotationsTarget(t, enabledByDefault));
   }
 
   async frontendQuery(request: DataQueryRequest<ZabbixMetricsQuery>): Promise<DataQueryResponse> {
@@ -988,6 +1049,99 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
       });
   }
 
+  /**
+   * Panel annotations for the problems of the triggers that reference the items the
+   * request's Metrics / Item ID queries returned. Runs in the frontend for both the
+   * API and the Direct DB paths, so alert rule evaluation never sees it.
+   *
+   * At most two Zabbix calls per panel, whatever the number of queries: one cached
+   * trigger.get for all items and one event.get for problems and recoveries. Item ids
+   * come from the returned series; a query is resolved again only when its series
+   * carry none (no data, or series built by aggregation functions).
+   * A failure here must not fail the panel's data, so it only logs.
+   */
+  async queryProblemAnnotations(
+    request: DataQueryRequest<ZabbixMetricsQuery>,
+    itemIdsByRefId: Map<string, Set<string>> = new Map()
+  ): Promise<DataQueryResponse> {
+    const targets = this.getProblemAnnotationTargets(request);
+    if (!targets.length) {
+      return { data: [] };
+    }
+
+    try {
+      const timeFrom = Math.ceil(dateMath.toDateTime(request.range.from, {})?.unix() ?? 0);
+      const timeTo = Math.ceil(dateMath.toDateTime(request.range.to, {})?.unix() ?? 0);
+
+      const targetItemIds = await Promise.all(
+        targets.map(async (target) => {
+          const fromSeries = itemIdsByRefId.get(target.refId);
+          return fromSeries?.size ? [...fromSeries] : this.getProblemAnnotationItemIds(target);
+        })
+      );
+      const allItemIds = _.uniq(targetItemIds.flat()).sort();
+      if (!allItemIds.length) {
+        return { data: [] };
+      }
+
+      const itemTriggers: ProblemAnnotationTrigger[] = await this.zabbix.getItemTriggers(allItemIds);
+      const targetTriggerIds = targets.map(
+        (target, i) =>
+          new Set(
+            selectTriggers(triggersOfItems(itemTriggers, targetItemIds[i]), target.problemAnnotations).map(
+              (t) => t.triggerid
+            )
+          )
+      );
+      const triggerids = _.uniq(targetTriggerIds.flatMap((ids) => [...ids])).sort();
+      if (!triggerids.length) {
+        return { data: [] };
+      }
+
+      const events: ProblemAnnotationEvent[] = await this.zabbix.getTriggerEvents(
+        triggerids,
+        timeFrom,
+        timeTo,
+        PROBLEM_ANNOTATIONS_LIMIT
+      );
+      const problems = _.uniqBy(
+        targets.flatMap((target, i) => selectProblemEvents(events, targetTriggerIds[i], target.problemAnnotations)),
+        'eventid'
+      );
+      if (!problems.length) {
+        return { data: [] };
+      }
+
+      const frame = buildProblemAnnotationsFrame({
+        events: problems,
+        triggers: itemTriggers,
+        recoveryClocks: recoveryClocksFrom(events),
+        rangeEndMs: timeTo * 1000,
+        severityOverrides: this.severityOverrides,
+      });
+      return { data: [frame] };
+    } catch (error) {
+      console.warn('Zabbix: could not load problem annotations', error);
+      return { data: [] };
+    }
+  }
+
+  async getProblemAnnotationItemIds(target: ZabbixMetricsQuery): Promise<string[]> {
+    if (target.queryType === c.MODE_ITEMID) {
+      // Already interpolated by interpolateVariablesInQueries
+      return _.compact(
+        String(target.itemids)
+          .split(',')
+          .map((id) => id.trim())
+      );
+    }
+    const items = await this.zabbix.getItemsFromTarget(target, {
+      itemtype: 'num',
+      showDisabledItems: target.options?.showDisabledItems,
+    });
+    return _.map(items, 'itemid');
+  }
+
   isUseTrends(timeRange, target: ZabbixMetricsQuery) {
     if (target.options.useTrends === 'false') {
       return false;
@@ -1231,6 +1385,18 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
               })),
             }
           : query.apmFilter,
+        ...(query.problemAnnotations?.triggerFilter
+          ? {
+              problemAnnotations: {
+                ...query.problemAnnotations,
+                triggerFilter: utils.replaceTemplateVars(
+                  this.templateSrv,
+                  query.problemAnnotations.triggerFilter,
+                  scopedVars
+                ),
+              },
+            }
+          : {}),
         functions: utils.replaceVariablesInFuncParams(this.templateSrv, query.functions, scopedVars),
         tags: {
           ...query.tags,
