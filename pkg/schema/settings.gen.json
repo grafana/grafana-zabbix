@@ -137,6 +137,11 @@
             ],
             "x-dsconfig-depends-on": "perUserAuth.enabled == true"
           },
+          "problemAnnotationsByDefault": {
+            "description": "Annotate time series, candlestick, heatmap, state timeline, and status history panels with the problems of the triggers that use the items they query. Applies to Metrics and Item ID queries that don't set their own Problem annotations option.",
+            "type": "boolean",
+            "default": false
+          },
           "queryTimeout": {
             "description": "Maximum execution time in whole seconds (integer) for an entire query initiated by the plugin (which may span multiple API calls). Queries exceeding this limit are terminated automatically. Values less than or equal to 0 fall back to the default of 60 seconds.",
             "type": "number",
