@@ -201,6 +201,7 @@ export const ConfigEditor = (props: Props) => {
       jsonData.disableDataAlignment ||
       jsonData.perUserAuth ||
       jsonData.severityOverrides?.length ||
+      jsonData.problemAnnotationsByDefault ||
       jsonData.enableSecureSocksProxy
     );
   });
@@ -751,6 +752,18 @@ export const ConfigEditor = (props: Props) => {
                 id="zabbix-disable-data-alignment"
                 value={!!options.jsonData.disableDataAlignment}
                 onChange={jsonDataSwitchHandler('disableDataAlignment', options, onOptionsChange)}
+              />
+            </Field>
+
+            <Field
+              label="Show problem annotations on metric panels"
+              description="Annotate panels with the problems of the triggers that use the items they query. Each query can still turn this on or off in its Problem annotations section"
+            >
+              <Switch
+                id="zabbix-problem-annotations-by-default"
+                value={!!options.jsonData.problemAnnotationsByDefault}
+                onChange={jsonDataSwitchHandler('problemAnnotationsByDefault', options, onOptionsChange)}
+                data-testid="problem-annotations-by-default"
               />
             </Field>
           </ConfigSubSection>
