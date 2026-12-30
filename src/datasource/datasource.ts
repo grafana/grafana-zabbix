@@ -859,7 +859,7 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
           message: error.message,
           error: new HealthCheckError(error.message, {}),
         });
-      } else if (error.data && error.data.message) {
+      } else if (error?.data?.message) {
         return Promise.reject({
           status: 'error',
           message: error.data.message,
@@ -872,10 +872,12 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
           error: new HealthCheckError(error, {}),
         });
       } else {
+        // Failed health checks, of Zabbix or the Direct DB data source, carry the reason in `message`
+        const message = error?.message || 'Could not connect to given url';
         return Promise.reject({
           status: 'error',
-          message: 'Could not connect to given url',
-          error: new HealthCheckError('Could not connect to given url', {}),
+          message,
+          error: new HealthCheckError(message, {}),
         });
       }
     }
