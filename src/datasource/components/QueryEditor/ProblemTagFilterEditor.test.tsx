@@ -155,12 +155,12 @@ describe('ProblemTagFilterEditor', () => {
     expect(valueCombobox.createCustomValue).toBe(true);
   });
 
-  it('offers no value suggestions for a tag without known values', () => {
+  it('offers only the saved value for a tag without known values', () => {
     render(
       <ProblemTagFilterEditor {...defaultProps} tagFilters={[tagFilter({ tag: 'unknown' })]} tagValueOptions={{}} />
     );
 
-    expect(findValueCombobox().options).toEqual([]);
+    expect(findValueCombobox().options).toEqual([{ value: 'production', label: 'production' }]);
   });
 
   it('updates the tag value of the edited filter', () => {

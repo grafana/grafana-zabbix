@@ -115,9 +115,14 @@ export const ProblemTagFilterEditor = ({
                   // null, not '': with '' the Combobox resets the typed text whenever a query result rebuilds the options.
                   value={filter.value || null}
                   onChange={(option: ComboboxOption | null) => setTagFilterProp(index, { value: option?.value ?? '' })}
-                  // Selected value first: the Combobox keeps the selected option's index highlighted while
-                  // typing filters the list, so at any other index Enter/Tab can select nothing and clear the value.
-                  options={sortBy(tagValueOptions?.[filter.tag] ?? [], (option) => option.value !== filter.value)}
+                  // Saved value first, even when it is not a suggestion. The Combobox highlights the saved option's
+                  // index (or the first option) and Enter/Tab selects whatever is there, also after typing filters
+                  // the list, so at any other index the saved value could be cleared or replaced by another one.
+                  options={
+                    filter.value && !tagValueOptions?.[filter.tag]?.some((option) => option.value === filter.value)
+                      ? [{ value: filter.value, label: filter.value }, ...(tagValueOptions?.[filter.tag] ?? [])]
+                      : sortBy(tagValueOptions?.[filter.tag] ?? [], (option) => option.value !== filter.value)
+                  }
                   width={19}
                   createCustomValue={true}
                   isClearable={true}

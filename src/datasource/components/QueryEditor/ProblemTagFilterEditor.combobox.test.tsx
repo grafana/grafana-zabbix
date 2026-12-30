@@ -71,6 +71,22 @@ describe('ProblemTagFilterEditor with the real Combobox', () => {
     expect(valueInput).toHaveValue(typed);
   });
 
+  it.each([
+    ['web', '{Enter}'],
+    ['web', '{Tab}'],
+    ['not-a-suggestion', '{Enter}'],
+    ['not-a-suggestion', '{Tab}'],
+  ])('keeps the saved value "%s" when clicking the field and pressing %s', async (saved, key) => {
+    const { onChange, user } = setup(saved);
+    const valueInput = screen.getByDisplayValue(saved);
+
+    await user.click(valueInput);
+    await user.keyboard(key);
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(valueInput).toHaveValue(saved);
+  });
+
   it('keeps the typed text when a query result arrives while typing in an empty field', async () => {
     const { onChange, user, receiveQueryResult } = setup('');
     const valueInput = screen.getByPlaceholderText('Tag value');
