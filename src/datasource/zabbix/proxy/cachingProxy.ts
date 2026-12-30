@@ -36,11 +36,6 @@ export class CachingProxy {
     return callOnce(func, promiseKeeper, funcScope);
   }
 
-  proxifyWithCache(func, funcName, funcScope) {
-    const proxified = this.proxify(func, funcName, funcScope);
-    return this.cacheRequest(proxified, funcName, funcScope);
-  }
-
   _isExpired(cacheObject) {
     if (cacheObject) {
       const object_age = Date.now() - cacheObject.timestamp;
@@ -60,16 +55,9 @@ function callOnce(func, promiseKeeper, funcScope) {
     const hash = getRequestHash(arguments);
     if (!promiseKeeper[hash]) {
       promiseKeeper[hash] = Promise.resolve(
-        func
-          .apply(funcScope, arguments)
-          .then((result) => {
-            promiseKeeper[hash] = null;
-            return result;
-          })
-          .catch((err) => {
-            promiseKeeper[hash] = null;
-            throw err;
-          })
+        func.apply(funcScope, arguments).finally(() => {
+          delete promiseKeeper[hash];
+        })
       );
     }
     return promiseKeeper[hash];

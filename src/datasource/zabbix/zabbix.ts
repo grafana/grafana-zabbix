@@ -213,16 +213,9 @@ export class Zabbix implements ZabbixConnector {
         connectorOptions
       )
         .then(() => {
-          this.getHistoryDB = this.cachingProxy.proxifyWithCache(
-            this.dbConnector.getHistory,
-            'getHistory',
-            this.dbConnector
-          );
-          this.getTrendsDB = this.cachingProxy.proxifyWithCache(
-            this.dbConnector.getTrends,
-            'getTrends',
-            this.dbConnector
-          );
+          // Not cached: the time range moves on every refresh, so responses would only pile up in memory
+          this.getHistoryDB = this.cachingProxy.proxify(this.dbConnector.getHistory, 'getHistory', this.dbConnector);
+          this.getTrendsDB = this.cachingProxy.proxify(this.dbConnector.getTrends, 'getTrends', this.dbConnector);
         })
         .catch((err) => {
           console.warn('Zabbix: Direct DB connection init failed.', err);

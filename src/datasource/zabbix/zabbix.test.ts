@@ -173,6 +173,37 @@ describe('Zabbix', () => {
     });
   });
 
+  describe('Direct DB Connection history and trends', () => {
+    it.each([
+      ['getHistory', 'getHistoryDB'],
+      ['getTrends', 'getTrendsDB'],
+    ] as const)(
+      'shares identical %s requests in flight but keeps nothing once they settle',
+      async (method, dbMethod) => {
+        const querySpy = jest.spyOn(InfluxDBConnector.prototype, method).mockResolvedValue([]);
+        try {
+          const directDB = new Zabbix(ctx);
+          await directDB.dbConnectorReady;
+          const query = (timeFrom: number) => directDB[dbMethod]([{ itemid: '1' }], timeFrom, timeFrom + 3600, {});
+
+          await Promise.all([query(0), query(0)]);
+          expect(querySpy).toHaveBeenCalledTimes(1);
+
+          // Every dashboard refresh moves the time range
+          await query(30);
+          querySpy.mockRejectedValueOnce(new Error('DB error'));
+          await expect(query(60)).rejects.toThrow('DB error');
+
+          const { cache, promises } = directDB.cachingProxy;
+          expect(Object.keys(cache[method] ?? {})).toHaveLength(0);
+          expect(Object.keys(promises[method])).toHaveLength(0);
+        } finally {
+          querySpy.mockRestore();
+        }
+      }
+    );
+  });
+
   describe('testDataSource', () => {
     it('waits for the DB connector the constructor sets up before testing it', async () => {
       let resolveDataSource: (ds: unknown) => void = () => {};
