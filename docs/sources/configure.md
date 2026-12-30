@@ -60,6 +60,10 @@ After you enable the plugin, add the data source:
 
 ## Configure connection settings
 
+The configuration page groups the settings into sections: **Zabbix connection**, and the optional **TLS/SSL settings**, **HTTP settings**, and **Additional settings**. Optional sections start collapsed unless they contain configured settings. Click a section header to expand or collapse it, or use the **Connect data source** list on the left to jump to a section.
+
+The URL of the Zabbix API is in the **Zabbix connection** section.
+
 | Setting | Description |
 |---------|-------------|
 | **Name** | The display name for this data source instance. |
@@ -68,7 +72,7 @@ After you enable the plugin, add the data source:
 
 ## Configure authentication
 
-The Zabbix data source supports two authentication methods. Select the method in the **Auth type** drop-down under the **Zabbix Connection** section.
+The Zabbix data source supports two authentication methods. Select the method in the **Auth type** drop-down in the **Zabbix connection** section.
 
 {{< figure src="https://raw.githubusercontent.com/grafana/grafana-zabbix/main/docs/images/screenshot-zabbix-config-connection.png" alt="Zabbix Connection section of the data source settings with Auth type set to User and password, a username, and a configured password" width="1000" height="266" max-width="700px" >}}
 
@@ -163,9 +167,29 @@ Some methods also depend on other settings of the role:
 - `script.execute` requires **Execute scripts** under **Access to actions**.
 - The `token.*` methods require **Manage API tokens** under **Access to actions**. With per-user authentication, the user configured in the data source manages tokens for other users, which Zabbix allows only for roles with this permission.
 
+## Configure TLS/SSL settings
+
+These settings secure the connection between Grafana and the Zabbix web server. Find them in the **TLS/SSL settings** section.
+
+| Setting | Description |
+|---------|-------------|
+| **Add self-signed certificate** | Toggle to verify the Zabbix server certificate against your own CA certificate, then paste the CA certificate. |
+| **TLS Client Authentication** | Toggle to authenticate Grafana to the Zabbix web server with a client certificate, then enter the server name, client certificate, and client key. |
+| **Skip TLS certificate validation** | Toggle to skip verification of the Zabbix server certificate. Use this only for testing. |
+
+## Configure HTTP settings
+
+These settings apply to the HTTP connection between Grafana and the Zabbix web server. Find them in the **HTTP settings** section.
+
+| Setting | Description |
+|---------|-------------|
+| **Authentication method** | **No Authentication** (default) or **Basic authentication**. Use basic authentication only when the Zabbix web frontend sits behind a reverse proxy that requires its own credentials. It is separate from the Zabbix API credentials in the **Zabbix connection** section. |
+| **User** and **Password** | (Basic authentication only) The credentials that the reverse proxy expects. The password is stored securely in Grafana. |
+| **HTTP headers** | Custom headers sent with every request to the Zabbix API, for example a token that a reverse proxy requires. Header values are stored securely in Grafana. |
+
 ## Configure per-user authentication
 
-Per-user authentication maps each Grafana user to a Zabbix user so that queries respect the role-based access control (RBAC) already configured in Zabbix. When enabled, the plugin authenticates to the Zabbix API as the matching Zabbix user instead of using the shared credentials configured in the **Auth type** section. Find these settings under **Additional settings** > **Other**.
+Per-user authentication maps each Grafana user to a Zabbix user so that queries respect the role-based access control (RBAC) already configured in Zabbix. When enabled, the plugin authenticates to the Zabbix API as the matching Zabbix user instead of using the shared credentials configured in the **Auth type** section. Find these settings under **Additional settings** > **Per-user authentication**.
 
 {{< admonition type="note" >}}
 You need Grafana Admin permissions to configure per-user authentication, because the plugin must list Grafana users to build the exclusion list. If you can't list users, contact your Grafana administrator.
@@ -200,7 +224,7 @@ These settings control caching and connection behavior for the Zabbix API. Find 
 
 ### Query timeout
 
-Under **Additional settings** > **Query Options**, you can set the maximum execution time for database queries initiated by the plugin.
+Under **Additional settings** > **Query options**, you can set the maximum execution time for database queries initiated by the plugin.
 
 | Setting | Description |
 |---------|-------------|
