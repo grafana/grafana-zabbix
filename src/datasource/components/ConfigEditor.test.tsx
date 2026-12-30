@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConfigEditor, Props } from './ConfigEditor';
+import { ZabbixAuthType } from '../types/config';
 
 jest.mock('@grafana/runtime', () => ({
   ...jest.requireActual('@grafana/runtime'),
@@ -226,6 +227,9 @@ describe('ConfigEditor severity overrides', () => {
   it('renders one row per severity with the default name as placeholder', () => {
     render(<ConfigEditor options={getDefaultOptions()} onOptionsChange={jest.fn()} />);
 
+    // With no settings configured, the Additional settings section starts collapsed
+    fireEvent.click(screen.getByRole('heading', { name: 'Additional settings' }));
+
     expect(screen.getByText('Problem severity')).toBeInTheDocument();
     for (const name of ['Not classified', 'Information', 'Warning', 'Average', 'High', 'Disaster']) {
       expect(screen.getByPlaceholderText(name)).toHaveValue('');
@@ -236,6 +240,8 @@ describe('ConfigEditor severity overrides', () => {
     const onOptionsChange = jest.fn();
     const options = getDefaultOptions();
     render(<ConfigEditor options={options} onOptionsChange={onOptionsChange} />);
+    // With no settings configured, the Additional settings section starts collapsed
+    fireEvent.click(screen.getByRole('heading', { name: 'Additional settings' }));
     onOptionsChange.mockClear();
 
     fireEvent.change(screen.getByLabelText('High name override'), { target: { value: 'Critical' } });
@@ -286,6 +292,85 @@ describe('ConfigEditor severity overrides', () => {
     );
     // no reset button for severities without a color override
     expect(screen.queryByLabelText('Reset High color to default')).not.toBeInTheDocument();
+  });
+});
+
+describe('ConfigEditor sections', () => {
+  it('keeps an unsaved password when its section is collapsed and expanded again', async () => {
+    const onOptionsChange = jest.fn();
+    const options = getDefaultOptions();
+    options.jsonData = { ...options.jsonData, authType: ZabbixAuthType.UserLogin };
+    render(<ConfigEditor options={options} onOptionsChange={onOptionsChange} />);
+
+    const password = screen.getByPlaceholderText('Enter password');
+    await userEvent.type(password, 'secret');
+    const heading = screen.getByRole('heading', { name: 'Zabbix connection' });
+    await userEvent.click(heading);
+    await userEvent.click(heading);
+
+    expect(screen.getByPlaceholderText('Enter password')).toHaveValue('secret');
+    onOptionsChange.mockClear();
+    fireEvent.blur(screen.getByPlaceholderText('Enter password'));
+    expect(onOptionsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ secureJsonData: expect.objectContaining({ password: 'secret' }) })
+    );
+  });
+
+  it('keeps an unsaved HTTP header value when its section is collapsed and expanded again', async () => {
+    const onOptionsChange = jest.fn();
+    render(<ConfigEditor options={getDefaultOptions()} onOptionsChange={onOptionsChange} />);
+
+    const heading = screen.getByRole('heading', { name: 'HTTP settings' });
+    await userEvent.click(heading);
+    await userEvent.click(screen.getByRole('button', { name: 'Expand section HTTP headers' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add header' }));
+    await userEvent.type(screen.getByPlaceholderText('X-Custom-Header'), 'X-Proxy-Token');
+    await userEvent.type(screen.getByPlaceholderText('Header value'), 'abc');
+    await userEvent.click(heading);
+    await userEvent.click(heading);
+
+    expect(screen.getByPlaceholderText('Header value')).toHaveValue('abc');
+    onOptionsChange.mockClear();
+    fireEvent.blur(screen.getByPlaceholderText('Header value'));
+    expect(onOptionsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        jsonData: expect.objectContaining({ httpHeaderName1: 'X-Proxy-Token' }),
+        secureJsonData: expect.objectContaining({ httpHeaderValue1: 'abc' }),
+      })
+    );
+  });
+
+  it('stores the basic auth password on every change, without waiting for blur', async () => {
+    const onOptionsChange = jest.fn();
+    const options = { ...getDefaultOptions(), basicAuth: true, basicAuthUser: 'proxy' };
+    render(<ConfigEditor options={options} onOptionsChange={onOptionsChange} />);
+    onOptionsChange.mockClear();
+
+    fireEvent.change(screen.getByPlaceholderText('Password'), { target: { value: 'proxy-secret' } });
+
+    expect(onOptionsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ secureJsonData: expect.objectContaining({ basicAuthPassword: 'proxy-secret' }) })
+    );
+  });
+
+  it('disables the URL and the HTTP settings on a provisioned data source', () => {
+    const options = {
+      ...getDefaultOptions(),
+      readOnly: true,
+      basicAuth: true,
+      basicAuthUser: 'proxy',
+      jsonData: { ...getDefaultOptions().jsonData, httpHeaderName1: 'X-Proxy-Token', keepCookies: ['session'] },
+      secureJsonFields: { httpHeaderValue1: true },
+    };
+    render(<ConfigEditor options={options} onOptionsChange={jest.fn()} />);
+
+    expect(screen.getByRole('textbox', { name: 'Data source connection URL' })).toBeDisabled();
+    expect(screen.getByLabelText('Authentication method')).toBeDisabled();
+    expect(screen.getByPlaceholderText('User')).toBeDisabled();
+    expect(screen.getByPlaceholderText('Password')).toBeDisabled();
+    expect(screen.getByPlaceholderText('X-Custom-Header')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add another header' })).toBeDisabled();
+    expect(screen.getByPlaceholderText('Enter cookie name (hit enter to add)')).toBeDisabled();
   });
 });
 
