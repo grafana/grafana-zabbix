@@ -288,6 +288,23 @@ describe('ClickHouseConnector', () => {
       expect(second.data.values[1]).toEqual([20]);
     });
 
+    it('should keep the warnings of a truncated result on the first frame', () => {
+      const notices = [{ severity: 'warning', text: 'Results have been limited to 2' }];
+      const frame = {
+        schema: { meta: { notices }, fields: [{ name: 'metric' }, { name: 'time' }, { name: 'value' }] },
+        data: {
+          values: [
+            ['123', '234'],
+            [15000, 15000],
+            [10, 20],
+          ],
+        },
+      };
+
+      const result = handleClickHouseResponse([frame] as any);
+      expect(result.map((f) => f.schema?.meta?.notices)).toEqual([notices, undefined]);
+    });
+
     it('should handle empty and malformed responses', () => {
       expect(handleClickHouseResponse(null as any)).toEqual([]);
       expect(handleClickHouseResponse([null])).toEqual([]);

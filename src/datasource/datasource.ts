@@ -382,7 +382,17 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
       from: timeRange[0],
       to: timeRange[1],
     };
-    return await this.invokeDataProcessingQuery(history, target, range);
+    const frames: any = await this.invokeDataProcessingQuery(history, target, range);
+
+    // Keep the database warnings, such as a result cut by the SQL row limit
+    const notices = _.uniqBy(
+      history.flatMap((series) => series.meta?.notices ?? []),
+      'text'
+    );
+    if (notices.length && frames?.length) {
+      frames[0].schema.meta = { ...frames[0].schema.meta, notices };
+    }
+    return frames;
   }
 
   async invokeDataProcessingQuery(timeSeriesData, query, timeRange) {
