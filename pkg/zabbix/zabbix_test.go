@@ -28,6 +28,55 @@ func TestLoginError(t *testing.T) {
 	assert.Equal(t, "", zabbixClient.api.GetAuth())
 }
 
+// If the web server drops the Authorization header, Zabbix accepts user.login
+// but rejects every request that follows it.
+func TestRequestReLogin(t *testing.T) {
+	tests := []struct {
+		name           string
+		initialAuth    string
+		rejections     int
+		expectedLogins int
+		expectedCalls  int
+		expectError    bool
+	}{
+		{name: "expired session is renewed", initialAuth: "expired", rejections: 1, expectedLogins: 1, expectedCalls: 2},
+		{name: "rejected again after re-login", initialAuth: "expired", rejections: 10, expectedLogins: 1, expectedCalls: 2, expectError: true},
+		{name: "rejected after first login", initialAuth: "", rejections: 10, expectedLogins: 1, expectedCalls: 1, expectError: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			logins, calls := 0, 0
+			zabbixClient := NewZabbixClientWithHandler(t, func(payload ApiRequestPayload) string {
+				switch payload.Method {
+				case "apiinfo.version":
+					return `{"result":"7.0.0"}`
+				case "user.login":
+					logins++
+					return `{"result":"session"}`
+				default:
+					calls++
+					if calls <= tt.rejections {
+						return `{"error":{"code":-32602,"message":"Invalid params.","data":"Not authorized."}}`
+					}
+					return `{"result":"ok"}`
+				}
+			})
+			zabbixClient.api.SetAuth(tt.initialAuth)
+
+			_, err := zabbixClient.Request(context.Background(), &ZabbixAPIRequest{Method: "hostgroup.get", Params: emptyParams})
+
+			if tt.expectError {
+				assert.ErrorContains(t, err, "Not authorized.")
+			} else {
+				assert.NoError(t, err)
+			}
+			assert.Equal(t, tt.expectedLogins, logins)
+			assert.Equal(t, tt.expectedCalls, calls)
+		})
+	}
+}
+
 func TestZabbixAPIQuery(t *testing.T) {
 	zabbixClient, _ := MockZabbixClient(BasicDatasourceInfo, `{"result":"test"}`, 200)
 	resp, err := zabbixClient.Request(context.Background(), &ZabbixAPIRequest{Method: "test.get", Params: emptyParams})
