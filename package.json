@@ -71,7 +71,7 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-webpack-plugin": "6.0.0",
     "fork-ts-checker-webpack-plugin": "9.2.4",
-    "glob": "14.0.6",
+    "glob": "15.0.14",
     "identity-obj-proxy": "3.0.0",
     "imports-loader": "5.0.0",
     "jest": "30.5.2",
