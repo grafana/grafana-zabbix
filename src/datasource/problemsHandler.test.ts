@@ -252,6 +252,15 @@ describe('expandUserMacros', () => {
     expect(result).toBe('{$SECRET}');
   });
 
+  it('does not fall back to a global macro when a secret or vault host macro wins', () => {
+    const globals = [globalMacro('{$SECRET}', 'global'), globalMacro('{$VAULT}', 'global')];
+    const hosts = [
+      { macro: '{$SECRET}', hostid: '10', type: '1' },
+      { macro: '{$VAULT}', value: 'secret/zabbix:password', hostid: '10', type: '2' },
+    ];
+    expect(expandUserMacros('{$SECRET} {$VAULT}', hosts, globals, ['10'])).toBe('{$SECRET} {$VAULT}');
+  });
+
   it('returns the text unchanged when it contains no macros', () => {
     expect(expandUserMacros('no macros here', [], [], [])).toBe('no macros here');
   });
