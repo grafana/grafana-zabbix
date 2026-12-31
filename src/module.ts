@@ -1,9 +1,6 @@
 import { AppPlugin } from '@grafana/data';
-import { loadPluginCss } from '@grafana/runtime';
+import { loadThemeCss } from './loadThemeCss';
 
-loadPluginCss({
-  dark: 'plugins/alexanderzobnin-zabbix-app/styles/dark.css',
-  light: 'plugins/alexanderzobnin-zabbix-app/styles/light.css',
-});
+loadThemeCss();
 
 export const plugin = new AppPlugin<{}>();
