@@ -139,7 +139,14 @@ func (zabbix *Zabbix) request(ctx context.Context, method string, params ZabbixA
 		if err != nil {
 			return nil, err
 		}
-		return zabbix.request(ctx, method, params)
+
+		// Retry only once: a new session that is rejected too will never work
+		// (e.g. the web server drops the Authorization header), so don't loop.
+		result, err = zabbix.api.Request(ctx, method, params, zabbix.version)
+		if isNotAuthorized(err) {
+			zabbix.logger.Error("Zabbix rejected the request right after authentication, check that the web server forwards the Authorization header to Zabbix", "method", method, "error", err)
+		}
+		return result, err
 	} else if err != nil {
 		return nil, err
 	}
