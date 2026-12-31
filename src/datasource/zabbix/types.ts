@@ -35,7 +35,7 @@ export interface ZabbixConnector {
   getAcknowledges: (eventids) => Promise<any>;
   getITService: (serviceids?) => Promise<any>;
   acknowledgeEvent: (
-    eventid: string,
+    eventid: string | string[],
     message: string,
     action?: number,
     severity?: number,

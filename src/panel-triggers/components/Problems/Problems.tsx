@@ -20,6 +20,7 @@ import {
   ColumnFiltersState,
   ColumnResizeMode,
   SortingState,
+  Table,
   createColumnHelper,
   flexRender,
   getCoreRowModel,
@@ -30,6 +31,8 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import { reportInteraction } from '@grafana/runtime';
+import { Checkbox } from '@grafana/ui';
+import { BulkAcknowledge, isSelectable, ProblemSelection, useProblemSelection } from './BulkAcknowledge';
 import { ProblemDetails } from './ProblemDetails';
 import { getDataSourceName, useDataSourceNames } from '../../datasourceNames';
 import { capitalizeFirstLetter, parseCustomTagColumns } from './utils';
@@ -49,12 +52,51 @@ export interface ProblemListProps {
   getScripts: (problem: ProblemDTO) => Promise<ZBXScript[]>;
   onExecuteScript: (problem: ProblemDTO, scriptid: string, scope: string) => Promise<APIExecuteScriptResponse>;
   onProblemAck?: (problem: ProblemDTO, data: AckProblemData) => void;
+  /** Update several problems from the same data source */
+  onProblemsAck?: (problems: ProblemDTO[], data: AckProblemData) => Promise<unknown>;
   onTagClick?: (tag: ZBXTag, datasource: DataSourceRef, ctrlKey?: boolean, shiftKey?: boolean) => void;
   onPageSizeChange?: (pageSize: number, pageIndex: number) => void;
   onColumnResize?: (newResized: RTResized) => void;
 }
 
 const columnHelper = createColumnHelper<ProblemDTO>();
+
+// Read from the table meta: closing over the selection would rebuild the columns
+// on every click, which remounts the checkboxes and loses the keyboard focus.
+const getSelection = (table: Table<ProblemDTO>) => (table.options.meta as { selection: ProblemSelection }).selection;
+
+const selectColumn = columnHelper.display({
+  id: 'select',
+  size: 40,
+  enableResizing: false,
+  header: ({ table }) => {
+    const { isSelected, toggle } = getSelection(table);
+    const pageProblems = table
+      .getRowModel()
+      .rows.map((row) => row.original)
+      .filter(isSelectable);
+    const allSelected = pageProblems.length > 0 && pageProblems.every(isSelected);
+    return (
+      <Checkbox
+        aria-label="Select all problems on this page"
+        value={allSelected}
+        indeterminate={!allSelected && pageProblems.some(isSelected)}
+        onChange={(e) => toggle(pageProblems, e.currentTarget.checked)}
+      />
+    );
+  },
+  cell: ({ row, table }) => {
+    const { isSelected, toggle } = getSelection(table);
+    return (
+      <Checkbox
+        aria-label={`Select problem ${row.original.name}`}
+        disabled={!isSelectable(row.original)}
+        value={isSelected(row.original)}
+        onChange={(e) => toggle([row.original], e.currentTarget.checked)}
+      />
+    );
+  },
+});
 
 const buildCustomTagColumns = (customTagColumns?: string) => {
   const tagNames = parseCustomTagColumns(customTagColumns);
@@ -108,6 +150,7 @@ export const ProblemList = (props: ProblemListProps) => {
     problems,
     panelOptions,
     onProblemAck,
+    onProblemsAck,
     onPageSizeChange,
     onColumnResize,
     onTagClick,
@@ -122,6 +165,8 @@ export const ProblemList = (props: ProblemListProps) => {
   } = props;
 
   const rootRef = useRef(null);
+  const selection = useProblemSelection(problems);
+  const bulkAcknowledge = !!panelOptions.bulkAcknowledge && problems.some(isSelectable);
   const datasourceNames = useDataSourceNames(problems.map((problem) => problem.datasource));
 
   // Define columns inside component to access props via closure
@@ -131,6 +176,7 @@ export const ProblemList = (props: ProblemListProps) => {
     const customTagColumns = buildCustomTagColumns(panelOptions.customTagColumns);
 
     return [
+      selectColumn,
       columnHelper.accessor('host', {
         header: 'Host',
         size: 120,
@@ -366,6 +412,7 @@ export const ProblemList = (props: ProblemListProps) => {
   // Column visibility state derived from panelOptions
   const columnVisibility = useMemo(
     () => ({
+      select: bulkAcknowledge,
       host: panelOptions.hostField,
       hostTechName: panelOptions.hostTechNameField,
       hostIp: panelOptions.hostIpField,
@@ -381,7 +428,7 @@ export const ProblemList = (props: ProblemListProps) => {
       age: panelOptions.ageField,
       dataLinks: Array.isArray(panelOptions.dataLinks) && panelOptions.dataLinks.length > 0,
     }),
-    [panelOptions]
+    [panelOptions, bulkAcknowledge]
   );
 
   // https://github.com/TanStack/table/issues/6137
@@ -405,6 +452,7 @@ export const ProblemList = (props: ProblemListProps) => {
     onGlobalFilterChange: setGlobalFilter,
     meta: {
       panelOptions,
+      selection,
     },
     onColumnSizingChange: (updater) => {
       const newSizing = typeof updater === 'function' ? updater(columnSizing) : updater;
@@ -425,6 +473,10 @@ export const ProblemList = (props: ProblemListProps) => {
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
   });
+
+  // Leave out the problems hidden by the search, so nobody acknowledges what they can't see
+  const searchedProblems = new Set(table.getFilteredRowModel().rows.map((row) => row.original));
+  const selectedProblems = selection.selected.filter((problem) => searchedProblems.has(problem));
 
   const handleTagClick = (tag: ZBXTag, datasource: DataSourceRef, ctrlKey?: boolean, shiftKey?: boolean) => {
     onTagClick?.(tag, datasource, ctrlKey, shiftKey);
@@ -603,6 +655,13 @@ export const ProblemList = (props: ProblemListProps) => {
       </div>
       <div className="pagination-v8">
         <div className="pagination-v8-controls">
+          {bulkAcknowledge && (
+            <BulkAcknowledge
+              selected={selectedProblems}
+              onAcknowledge={onProblemsAck}
+              onAcknowledged={(acknowledged) => selection.toggle(acknowledged, false)}
+            />
+          )}
           <button
             className="pagination-v8-btn -btn"
             onClick={handlePreviousPage}
