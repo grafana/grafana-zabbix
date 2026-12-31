@@ -357,7 +357,8 @@ Grafana and the Zabbix backend plugin exchange data over gRPC. The plugin limits
 
 | Cause | Solution |
 |-------|----------|
-| Data alignment | The plugin aligns data points to collection intervals by default, which may shift timestamps slightly. Disable **Disable data alignment** in the query options or data source configuration if you need exact Zabbix timestamps. |
+| Data alignment | The plugin aligns data points to collection intervals by default, which may shift timestamps slightly. When a single data point is missing, the plugin fills the gap with an interpolated value. Turn on **Disable data alignment** in the query options or data source configuration if you need the exact Zabbix timestamps and values. |
+| More data points than **Max data points** | When a series has more points than the panel's **Max data points**, the plugin groups them by the query interval and returns the average of each group. An integer item can then show decimals, for example `0.5` for the values `0` and `1`. Use `consolidateBy(max)` or `consolidateBy(min)` to return a collected value from each group, or raise **Max data points** and set **Min interval** to the item's update interval in the panel's query options. |
 | Trends vs. history mismatch | For long time ranges, the plugin switches to trends data, which contains hourly aggregates (avg, min, max). Use the `trendValue` function to select the specific trend value type. |
 | Wrong `consolidateBy` function with Direct DB Connection | When using Direct DB Connection, the default aggregation is `AVG`. Use `consolidateBy(max)` with `groupBy(interval, max)` to get accurate maximum values. |
 
