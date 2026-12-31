@@ -7,7 +7,7 @@ import { QueryEditorRow } from './QueryEditorRow';
 import { MetricPicker } from '../../../components';
 import { buildHostTagOptions, getVariableOptions } from './utils';
 import { ZabbixDatasource } from '../../datasource';
-import { HostTagFilter, ZabbixMetricsQuery, ZabbixTagEvalType } from '../../types/query';
+import { HostTagFilter, ItemTagFilter, ZabbixMetricsQuery, ZabbixTagEvalType } from '../../types/query';
 import { HostTagQueryEditor } from './HostTagQueryEditor';
 import { useInterpolatedQuery } from '../../hooks/useInterpolatedQuery';
 
@@ -89,7 +89,7 @@ export const TextMetricsQueryEditor = ({ query, datasource, onChange }: Props) =
     group: string,
     host: string,
     app: string,
-    itemTag: string,
+    itemTags: ItemTagFilter[] | undefined,
     hostTags?: HostTagFilter[],
     evaltype?: ZabbixTagEvalType
   ) => {
@@ -99,7 +99,7 @@ export const TextMetricsQueryEditor = ({ query, datasource, onChange }: Props) =
       hostTags,
       evaltype,
     };
-    const items = await datasource.zabbix.getAllItems(group, host, app, itemTag, options);
+    const items = await datasource.zabbix.getAllItems(group, host, app, itemTags, options);
     let itemOptions: Array<ComboboxOption<string>> = items?.map((item) => ({
       value: item.name,
       label: item.name,
@@ -114,7 +114,7 @@ export const TextMetricsQueryEditor = ({ query, datasource, onChange }: Props) =
       interpolatedQuery.group.filter,
       interpolatedQuery.host.filter,
       interpolatedQuery.application.filter,
-      interpolatedQuery.itemTag.filter,
+      interpolatedQuery.itemTags,
       interpolatedQuery.hostTags,
       interpolatedQuery.evaltype
     );
@@ -123,7 +123,7 @@ export const TextMetricsQueryEditor = ({ query, datasource, onChange }: Props) =
     interpolatedQuery.group.filter,
     interpolatedQuery.host.filter,
     interpolatedQuery.application.filter,
-    interpolatedQuery.itemTag.filter,
+    interpolatedQuery.itemTags,
     hostTagsKey,
     interpolatedQuery.evaltype,
   ]);
@@ -133,7 +133,7 @@ export const TextMetricsQueryEditor = ({ query, datasource, onChange }: Props) =
   const evalType = interpolatedQuery.evaltype;
   const hostFilter = interpolatedQuery.host?.filter;
   const appFilter = interpolatedQuery.application?.filter;
-  const tagFilter = interpolatedQuery.itemTag?.filter;
+  const tagFilter = interpolatedQuery.itemTags;
 
   useEffect(() => {
     fetchGroups();

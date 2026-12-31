@@ -164,7 +164,7 @@ describe('TextMetricsQueryEditor', () => {
       '',
       '',
       '',
-      '',
+      undefined,
       expect.objectContaining({
         hostTags,
         evaltype: ZabbixTagEvalType.Or,

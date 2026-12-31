@@ -56,6 +56,13 @@ type HostTagFilter struct {
 	Operator StringInt `json:"operator"`
 }
 
+// ItemTagFilter is a row of the item tag builder. A Tag wrapped in slashes is a regex matched
+// against the hosts' "tag: value" item tags, as the legacy free-text filter did.
+type ItemTagFilter = HostTagFilter
+
+// TagOperatorEquals is the tag filter operator the legacy free-text filters used.
+const TagOperatorEquals StringInt = "1"
+
 type ZabbixDatasourceSettingsDTO struct {
 	Trends      bool   `json:"trends"`
 	TrendsFrom  string `json:"trendsFrom"`

@@ -68,7 +68,8 @@ export const ProblemAnnotationsEditor = ({ query, datasource, onChange }: Props)
   const itemFilterKey = [
     interpolatedQuery.group?.filter,
     interpolatedQuery.host?.filter,
-    interpolatedQuery.itemTag?.filter,
+    JSON.stringify(interpolatedQuery.itemTags),
+    interpolatedQuery.itemTagsEvalType,
     interpolatedQuery.item?.filter,
     interpolatedQuery.itemids,
   ].join('|');

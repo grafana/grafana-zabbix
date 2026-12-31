@@ -182,6 +182,26 @@ func itemTagToString(tag Tag) string {
 	}
 }
 
+// ParseLegacyItemTags converts the free-text item tag filter ("tag: value, tag2") into builder rows.
+// The legacy filter matched with Equals; a regex stays a single row and is expanded at query time.
+func ParseLegacyItemTags(filter string) []ItemTagFilter {
+	filter = strings.TrimSpace(filter)
+	if filter == "" {
+		return nil
+	}
+	if isRegex(filter) {
+		return []ItemTagFilter{{Tag: filter, Operator: TagOperatorEquals}}
+	}
+	rows := make([]ItemTagFilter, 0)
+	for _, tagStr := range strings.Split(filter, ",") {
+		tag := parseItemTag(tagStr)
+		if tag.Tag != "" {
+			rows = append(rows, ItemTagFilter{Tag: tag.Tag, Value: tag.Value, Operator: TagOperatorEquals})
+		}
+	}
+	return rows
+}
+
 func parseItemTag(tagStr string) Tag {
 	tag := Tag{}
 	firstIdx := strings.Index(tagStr, ":")

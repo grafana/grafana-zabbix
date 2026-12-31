@@ -11,13 +11,14 @@ import * as c from '../../constants';
 import {
   ApmAttributeFilter,
   HostTagFilter,
+  ItemTagFilter,
   LogsSource,
   ZabbixMetricsQuery,
   ZabbixTagEvalType,
 } from '../../types/query';
 import { ZBXItem, ZBXItemTag } from '../../types';
-import { itemTagToString } from '../../utils';
 import { HostTagQueryEditor } from './HostTagQueryEditor';
+import { ItemTagFilterEditor } from './ItemTagFilterEditor';
 import { ApmAttributeFiltersEditor } from './ApmAttributeFiltersEditor';
 import { useInterpolatedQuery } from '../../hooks/useInterpolatedQuery';
 
@@ -108,7 +109,8 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
     const items = await datasource.zabbix.getAllItems(group, host, null, null, { itemtype: 'log' });
     const tags: ZBXItemTag[] = flatten(items.map((item: ZBXItem) => item.tags || []));
 
-    const tagList = uniqBy(tags, (t) => t.tag + t.value || '').map((t) => itemTagToString(t));
+    // The builder picks tag names; a value is typed in its own field
+    const tagList = uniqBy(tags, (t) => t.tag).map((t) => t.tag);
     let options: Array<ComboboxOption<string>> = tagList?.map((tag) => ({
       value: tag,
       label: tag,
@@ -118,19 +120,20 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
     return options;
   };
 
-  const [{ loading: tagsLoading, value: tagOptions }, fetchTags] = useAsyncFn(async () => {
+  const [{ value: tagOptions }, fetchTags] = useAsyncFn(async () => {
     const options = await loadTagOptions(interpolatedQuery.group.filter, interpolatedQuery.host.filter);
     return options;
   }, [interpolatedQuery.group.filter, interpolatedQuery.host.filter]);
 
-  const loadItemOptions = async (group: string, host: string, app: string, itemTag: string) => {
+  const loadItemOptions = async (group: string, host: string, app: string, itemTags: ItemTagFilter[] | undefined) => {
     const options = {
       itemtype: 'log',
       showDisabledItems: query.options.showDisabledItems,
       hostTags: interpolatedQuery.hostTags,
       evaltype: interpolatedQuery.evaltype,
+      itemTagsEvalType: query.itemTagsEvalType,
     };
-    const items = await datasource.zabbix.getAllItems(group, host, app, itemTag, options);
+    const items = await datasource.zabbix.getAllItems(group, host, app, itemTags, options);
     let itemOptions: Array<ComboboxOption<string>> = items?.map((item) => ({
       value: item.name,
       label: item.name,
@@ -145,16 +148,17 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
       interpolatedQuery.group.filter,
       interpolatedQuery.host.filter,
       interpolatedQuery.application.filter,
-      interpolatedQuery.itemTag.filter
+      interpolatedQuery.itemTags
     );
     return options;
   }, [
     interpolatedQuery.group.filter,
     interpolatedQuery.host.filter,
     interpolatedQuery.application.filter,
-    interpolatedQuery.itemTag.filter,
+    interpolatedQuery.itemTags,
     interpolatedQuery.hostTags,
     interpolatedQuery.evaltype,
+    query.itemTagsEvalType,
   ]);
 
   // Update suggestions on every metric change
@@ -163,7 +167,7 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
   const evalType = interpolatedQuery.evaltype;
   const hostFilter = interpolatedQuery.host?.filter;
   const appFilter = interpolatedQuery.application?.filter;
-  const tagFilter = interpolatedQuery.itemTag?.filter;
+  const tagFilter = interpolatedQuery.itemTags;
 
   useEffect(() => {
     fetchGroups();
@@ -187,7 +191,7 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
 
   useEffect(() => {
     fetchItems();
-  }, [groupFilter, hostFilter, appFilter, tagFilter, hostTagFilters, evalType]);
+  }, [groupFilter, hostFilter, appFilter, tagFilter, hostTagFilters, evalType, query.itemTagsEvalType]);
 
   const onTextFilterChange = (v: FormEvent<HTMLInputElement>) => {
     const newValue = v?.currentTarget?.value;
@@ -395,15 +399,12 @@ export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
               </InlineField>
             )}
             {!supportsApplications && (
-              <InlineField label="Item tag" labelWidth={12}>
-                <MetricPicker
-                  width={24}
-                  value={query.itemTag.filter}
-                  options={tagOptions}
-                  isLoading={tagsLoading}
-                  onChange={onFilterChange('itemTag')}
-                  createCustomValue={true}
-                  placeholder="Item tag name"
+              <InlineField label="Item tags" labelWidth={12}>
+                <ItemTagFilterEditor
+                  query={query}
+                  datasource={datasource}
+                  tagOptions={tagOptions}
+                  onChange={onChange}
                 />
               </InlineField>
             )}

@@ -298,4 +298,16 @@ describe('ZabbixDatasource', () => {
     expect(ds.isBackendTarget(multiMetricTarget)).toBe(true);
     expect(ds.isDBConnectionTarget(multiMetricTarget)).toBe(false);
   });
+
+  it('passes the item tag AND/OR of Logs queries to the item lookup', async () => {
+    const ds = new ZabbixDatasource(instanceSettings);
+    ds.zabbix.getItemsFromTarget = jest.fn().mockResolvedValue([]);
+    ds.zabbix.getHistoryLogs = jest.fn().mockResolvedValue([]);
+    const target = { queryType: c.MODE_LOGS, itemTagsEvalType: '0' };
+    await ds.queryLogsData(target, [0, 1]);
+    expect(ds.zabbix.getItemsFromTarget).toHaveBeenCalledWith(
+      target,
+      expect.objectContaining({ itemtype: 'log', itemTagsEvalType: '0' })
+    );
+  });
 });
