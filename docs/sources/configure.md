@@ -286,12 +286,6 @@ CREATE USER grafana WITH PASSWORD '<PASSWORD>';
 GRANT SELECT ON history, history_uint, trends, trends_uint TO grafana;
 ```
 
-**Save & test** doesn't check table permissions for PostgreSQL. To check them, run this query in **Explore** with the PostgreSQL data source:
-
-```sql
-SELECT itemid, clock, value_avg FROM trends_uint LIMIT 1;
-```
-
 ## Configure problem severity overrides
 
 Zabbix lets administrators rename severities and change their colors globally under **Administration** > **General** > **Trigger displaying options**. The Zabbix data source offers the same kind of global override for Grafana under **Additional settings** > **Problem severity**. It applies to every Problems panel that queries this data source, so you don't have to change the **Colors** options of each panel.
