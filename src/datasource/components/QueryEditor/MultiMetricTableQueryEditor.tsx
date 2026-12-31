@@ -26,7 +26,7 @@ import {
 import { ZabbixDatasource } from '../../datasource';
 import { MetricPicker } from '../../../components/MetricPicker/MetricPicker';
 import { HostTagQueryEditor } from './HostTagQueryEditor';
-import { getVariableOptions, matchesItemPattern, processHostTags } from './utils';
+import { buildHostTagOptions, getVariableOptions, matchesItemPattern } from './utils';
 import { useInterpolatedQuery } from '../../hooks/useInterpolatedQuery';
 import { ZBXItem } from '../../types';
 
@@ -117,18 +117,14 @@ export const MultiMetricTableQueryEditor = ({ query, datasource, onChange }: Pro
   // Load host tag options
   const loadHostTagOptions = async (group: string) => {
     const hostsWithTags = await datasource.zabbix.getAllHosts(group, true);
-    const hostTags = processHostTags(hostsWithTags ?? []);
-    let options: Array<ComboboxOption<string>> = hostTags?.map((tag) => ({
-      value: tag.tag,
-      label: tag.tag,
-    }));
-    return options;
+    return buildHostTagOptions(hostsWithTags ?? []);
   };
 
-  const [{ loading: hostTagsLoading, value: hostTagsOptions }, fetchHostTags] = useAsyncFn(async () => {
-    const options = await loadHostTagOptions(query.group.filter);
-    return options;
+  const [{ loading: hostTagsLoading, value: hostTagsData }, fetchHostTags] = useAsyncFn(async () => {
+    return await loadHostTagOptions(query.group.filter);
   }, [query.group.filter]);
+  const hostTagsOptions = hostTagsData?.tagOptions;
+  const hostTagValueOptions = hostTagsData?.valueOptions;
 
   // Load host options
   const loadHostOptions = async (group: string, hostTags?: HostTagFilter[], evalType?: ZabbixTagEvalType) => {
@@ -518,6 +514,8 @@ export const MultiMetricTableQueryEditor = ({ query, datasource, onChange }: Pro
         <InlineField label="Host tag" labelWidth={12}>
           <HostTagQueryEditor
             hostTagOptions={hostTagsOptions}
+            hostTagValueOptions={hostTagValueOptions}
+            value={safeQuery.hostTags}
             evalTypeValue={safeQuery.evaltype}
             hostTagOptionsLoading={hostTagsLoading}
             onHostTagFilterChange={onHostTagFilterChange}

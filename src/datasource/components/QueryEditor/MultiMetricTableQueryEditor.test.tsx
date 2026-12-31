@@ -1,13 +1,22 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MultiMetricTableQueryEditor } from './MultiMetricTableQueryEditor';
+import { HostTagOperatorValue } from './types';
 
 jest.mock('../../../components/MetricPicker/MetricPicker', () => ({
   MetricPicker: () => null,
 }));
 
 jest.mock('./HostTagQueryEditor', () => ({
-  HostTagQueryEditor: () => null,
+  HostTagQueryEditor: ({ value, hostTagValueOptions, onHostTagFilterChange }: any) => (
+    <>
+      <div data-testid="host-tags">{JSON.stringify(value)}</div>
+      <div data-testid="host-tag-values">{JSON.stringify(hostTagValueOptions)}</div>
+      <button onClick={() => onHostTagFilterChange([...(value ?? []), { tag: '', value: '', operator: '0' }])}>
+        add host tag
+      </button>
+    </>
+  ),
 }));
 
 jest.mock('@grafana/runtime', () => ({
@@ -69,5 +78,44 @@ describe('MultiMetricTableQueryEditor', () => {
 
     fireEvent.blur(input);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('shows the saved host tags and keeps them when a filter is added', async () => {
+    const onChange = jest.fn();
+    const saved = { tag: 'class', value: 'database', operator: HostTagOperatorValue.Equals };
+    render(
+      <MultiMetricTableQueryEditor
+        query={{ ...queryWithColumns([]), hostTags: [saved] }}
+        datasource={buildDatasource()}
+        onChange={onChange}
+      />
+    );
+
+    expect(await screen.findByTestId('host-tags')).toHaveTextContent(JSON.stringify([saved]));
+
+    fireEvent.click(screen.getByText('add host tag'));
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ hostTags: [saved, { tag: '', value: '', operator: HostTagOperatorValue.Contains }] })
+    );
+  });
+
+  it('suggests the host tag values found on the hosts', async () => {
+    const datasource = buildDatasource();
+    datasource.zabbix.getAllHosts.mockResolvedValue([
+      { name: 'db1', tags: [{ tag: 'class', value: 'database' }] },
+      { name: 'web1', tags: [{ tag: 'class', value: 'web' }] },
+    ]);
+    render(<MultiMetricTableQueryEditor query={queryWithColumns([])} datasource={datasource} onChange={jest.fn()} />);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('host-tag-values')).toHaveTextContent(
+        JSON.stringify({
+          class: [
+            { value: 'database', label: 'database' },
+            { value: 'web', label: 'web' },
+          ],
+        })
+      )
+    );
   });
 });
