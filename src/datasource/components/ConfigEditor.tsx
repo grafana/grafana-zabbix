@@ -13,7 +13,6 @@ import {
   Badge,
   Box,
   ColorPicker,
-  Combobox,
   ComboboxOption,
   Field,
   Icon,
@@ -29,6 +28,7 @@ import {
   TextLink,
   useStyles2,
 } from '@grafana/ui';
+import { Combobox } from '../../components/Combobox/Combobox';
 import { SeverityOverride, ZabbixAuthType, ZabbixDSOptions, ZabbixSecureJSONData } from '../types/config';
 import { DEFAULT_SEVERITY } from '../../panel-triggers/types';
 import { gte } from 'semver';
