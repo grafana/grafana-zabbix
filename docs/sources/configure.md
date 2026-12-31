@@ -102,6 +102,16 @@ The plugin reads all data through the Zabbix API, so the Zabbix user that the da
 - **Data permissions:** The user must belong to a user group with read access to the host groups you want to query. Zabbix returns only the hosts, items, and problems that the user has permission to see.
 - **API access:** The user's role must have access to the Zabbix API enabled, and must allow the methods in [Zabbix API methods used by the plugin](#zabbix-api-methods-used-by-the-plugin).
 
+### Grant access to host groups created by low-level discovery
+
+Host groups that Zabbix creates from group prototypes aren't visible to users without the **Super admin** user type until their user group has read access to them. If discovered host groups are missing from the **Group** list, create them as nested groups:
+
+1. In the host prototype, start the group prototype name with an existing parent group, for example `Discovered/{#GROUP}`.
+1. Give the user group read access to the parent group, `Discovered`. New nested groups inherit this access when Zabbix creates them.
+1. If nested groups already exist, open the parent group in Zabbix as a Super admin user and apply its permissions to all subgroups.
+
+The plugin also caches host groups, so a new group can take up to the **Cache TTL** to appear. Refer to [Configure Zabbix API settings](#configure-zabbix-api-settings).
+
 ### Enable API access for the user role
 
 Starting with Zabbix 8.0, access to the API is disabled by default:
