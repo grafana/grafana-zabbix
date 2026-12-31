@@ -279,6 +279,13 @@ If you also want to use this data source for other queries, you can grant `SELEC
 GRANT SELECT ON zabbix.* TO 'grafana'@'<GRAFANA_HOST>' IDENTIFIED BY '<PASSWORD>';
 ```
 
+PostgreSQL example. Connect to the Zabbix database as a superuser and run:
+
+```sql
+CREATE USER grafana WITH PASSWORD '<PASSWORD>';
+GRANT SELECT ON history, history_uint, trends, trends_uint TO grafana;
+```
+
 ## Configure problem severity overrides
 
 Zabbix lets administrators rename severities and change their colors globally under **Administration** > **General** > **Trigger displaying options**. The Zabbix data source offers the same kind of global override for Grafana under **Additional settings** > **Problem severity**. It applies to every Problems panel that queries this data source, so you don't have to change the **Colors** options of each panel.
