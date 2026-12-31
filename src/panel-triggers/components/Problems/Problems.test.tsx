@@ -546,6 +546,87 @@ describe('ProblemList', () => {
     });
   });
 
+  describe('Bulk acknowledge', () => {
+    const bulkProps = {
+      ...defaultProps,
+      onProblemsAck: jest.fn(),
+      pageSize: 2,
+      panelOptions: { ...defaultPanelOptions, bulkAcknowledge: true },
+      problems: [createMockProblem('1', 3000), createMockProblem('2', 2000), createMockProblem('3', 1000)].map((p) => ({
+        ...p,
+        showAckButton: true,
+      })),
+    };
+
+    it('should hide the checkboxes and the button from users who cannot acknowledge', () => {
+      render(<ProblemList {...bulkProps} problems={bulkProps.problems.map((p) => ({ ...p, showAckButton: false }))} />);
+
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Acknowledge selected/ })).not.toBeInTheDocument();
+    });
+
+    it('should leave out of "select all" the problems from a data source that does not allow it', () => {
+      const [first, ...rest] = bulkProps.problems;
+      render(<ProblemList {...bulkProps} problems={[{ ...first, showAckButton: false }, ...rest]} />);
+
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Select all problems on this page' }));
+
+      expect(screen.getByRole('checkbox', { name: 'Select problem Test Problem 1' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Acknowledge selected (1)' })).toBeInTheDocument();
+    });
+
+    it('should not render the checkboxes or the button by default', () => {
+      render(<ProblemList {...bulkProps} panelOptions={defaultPanelOptions} />);
+
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Acknowledge selected/ })).not.toBeInTheDocument();
+    });
+
+    it('should select a single problem without remounting its checkbox', () => {
+      render(<ProblemList {...bulkProps} />);
+
+      const checkbox = screen.getByRole('checkbox', { name: 'Select problem Test Problem 1' });
+      fireEvent.click(checkbox);
+
+      expect(checkbox).toBeInTheDocument();
+      expect(checkbox).toBeChecked();
+      expect(screen.getByRole('button', { name: 'Acknowledge selected (1)' })).toBeEnabled();
+    });
+
+    it('should select and clear only the problems on the current page from the header', () => {
+      render(<ProblemList {...bulkProps} />);
+
+      const selectAll = screen.getByRole('checkbox', { name: 'Select all problems on this page' });
+      fireEvent.click(selectAll);
+      expect(screen.getByRole('button', { name: 'Acknowledge selected (2)' })).toBeInTheDocument();
+
+      fireEvent.click(selectAll);
+      expect(screen.getByRole('button', { name: 'Acknowledge selected (0)' })).toBeDisabled();
+    });
+
+    it('should keep the selection when moving to another page', () => {
+      render(<ProblemList {...bulkProps} />);
+
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Select problem Test Problem 1' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Select problem Test Problem 3' }));
+
+      expect(screen.getByRole('button', { name: 'Acknowledge selected (2)' })).toBeInTheDocument();
+    });
+
+    it('should leave out the selected problems that the search hides', () => {
+      render(<ProblemList {...bulkProps} panelOptions={{ ...bulkProps.panelOptions, showSearchFilter: true }} />);
+
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Select all problems on this page' }));
+      const search = screen.getByPlaceholderText(/search/i);
+      fireEvent.change(search, { target: { value: 'Test Problem 1' } });
+      expect(screen.getByRole('button', { name: 'Acknowledge selected (1)' })).toBeInTheDocument();
+
+      fireEvent.change(search, { target: { value: '' } });
+      expect(screen.getByRole('button', { name: 'Acknowledge selected (2)' })).toBeInTheDocument();
+    });
+  });
+
   describe('Time zone', () => {
     it('should format Last change in the dashboard time zone', () => {
       const props = {

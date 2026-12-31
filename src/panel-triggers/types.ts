@@ -32,6 +32,7 @@ export interface ProblemsPanelOptions {
   fontSize: string;
   pageSize?: number;
   showSearchFilter?: boolean;
+  bulkAcknowledge?: boolean;
   problemTimeline?: boolean;
   highlightBackground?: boolean;
   highlightNewEvents?: boolean;
@@ -95,6 +96,7 @@ export const defaultPanelOptions: Partial<ProblemsPanelOptions> = {
   fontSize: '100%',
   pageSize: 10,
   showSearchFilter: false,
+  bulkAcknowledge: false,
   problemTimeline: true,
   highlightBackground: false,
   highlightNewEvents: false,

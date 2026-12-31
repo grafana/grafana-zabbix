@@ -273,25 +273,39 @@ export const ProblemsPanel = (props: ProblemsPanelProps) => {
     }
   };
 
-  const onProblemAck = async (problem: ProblemDTO, data: AckProblemData) => {
+  const acknowledge = async (
+    datasource: ProblemDTO['datasource'],
+    eventid: string | string[],
+    data: AckProblemData
+  ) => {
     const { message, action, severity, suppress_until, cause_eventid } = data;
-    const eventid = problem.eventid;
     const grafana_user = config.bootData.user.name;
     const ack_message = grafana_user + ' (Grafana): ' + message;
-    const ds: any = await getDataSourceInstance(problem.datasource);
+    const ds: any = await getDataSourceInstance(datasource);
     const userIsEditor =
       config.bootData.user.isGrafanaAdmin ||
       config.bootData.user.orgRole === OrgRole.Editor ||
       config.bootData.user.orgRole === OrgRole.Admin;
     if (ds.disableReadOnlyUsersAck && !userIsEditor) {
-      return { message: 'You have no permissions to acknowledge events.' };
+      throw new Error('You have no permissions to acknowledge events.');
     }
-    if (eventid) {
-      return ds.zabbix.acknowledgeEvent(eventid, ack_message, action, severity, suppress_until, cause_eventid);
-    } else {
+    return ds.zabbix.acknowledgeEvent(eventid, ack_message, action, severity, suppress_until, cause_eventid);
+  };
+
+  const onProblemAck = async (problem: ProblemDTO, data: AckProblemData) => {
+    if (!problem.eventid) {
       return { message: 'Trigger has no events. Nothing to acknowledge.' };
     }
+    return acknowledge(problem.datasource, problem.eventid, data);
   };
+
+  // Problems must belong to the same data source
+  const onProblemsAck = (problems: ProblemDTO[], data: AckProblemData) =>
+    acknowledge(
+      problems[0].datasource,
+      problems.map((problem) => problem.eventid),
+      data
+    );
 
   const onPageSizeChange = (pageSize: number, pageIndex?: number) => {
     onOptionsChange({ ...options, pageSize });
@@ -343,6 +357,7 @@ export const ProblemsPanel = (props: ProblemsPanelProps) => {
         getScripts={getScripts}
         onExecuteScript={onExecuteScript}
         onProblemAck={onProblemAck}
+        onProblemsAck={onProblemsAck}
         onColumnResize={onColumnResize}
         onPageSizeChange={onPageSizeChange}
         onTagClick={onTagClick}

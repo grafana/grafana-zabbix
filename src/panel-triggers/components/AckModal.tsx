@@ -36,6 +36,7 @@ const KEYBOARD_ESCAPE_KEY = 27;
 export const SUPPRESS_DATE_FORMAT = 'YYYY-MM-DD HH:mm';
 
 interface Props extends Themeable {
+  title?: string;
   /** Problem is not acknowledged yet */
   canAck?: boolean;
   /** Problem allows manual close */
@@ -110,6 +111,7 @@ const suppressUntilOptions: Array<{ value: SuppressUntilMode; label: string }> =
 
 export class AckModalUnthemed extends PureComponent<Props, State> {
   static defaultProps: Partial<Props> = {
+    title: 'Update Problem',
     canAck: true,
     withBackdrop: true,
   };
@@ -351,7 +353,7 @@ export class AckModalUnthemed extends PureComponent<Props, State> {
         this.dismiss();
       })
       .catch((err) => {
-        const errorMessage = err.data?.message || err.data?.error || err.data || err.statusText || '';
+        const errorMessage = err.data?.message || err.data?.error || err.data || err.statusText || err.message || '';
         this.setState({
           ackError: errorMessage,
           loading: false,
@@ -497,7 +499,7 @@ export class AckModalUnthemed extends PureComponent<Props, State> {
         title={
           <div className={styles.modalHeaderTitle}>
             {this.state.loading ? <Spinner size={18} /> : <FAIcon icon="reply-all" />}
-            Update Problem
+            {this.props.title}
           </div>
         }
       >

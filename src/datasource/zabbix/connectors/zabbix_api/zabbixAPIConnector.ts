@@ -185,7 +185,7 @@ export class ZabbixAPIConnector {
   ////////////////////////////////
 
   acknowledgeEvent(
-    eventid: string,
+    eventid: string | string[],
     message: string,
     action?: number,
     severity?: number,

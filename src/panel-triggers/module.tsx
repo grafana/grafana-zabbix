@@ -60,6 +60,13 @@ export const plugin = new PanelPlugin<ProblemsPanelOptions, {}>(ProblemsPanel)
         defaultValue: defaultPanelOptions.showSearchFilter,
       })
       .addBooleanSwitch({
+        path: 'bulkAcknowledge',
+        name: 'Bulk acknowledge',
+        description: 'Show checkboxes to select several problems and acknowledge them at the same time.',
+        defaultValue: defaultPanelOptions.bulkAcknowledge,
+        showIf: (options) => options.layout === 'table',
+      })
+      .addBooleanSwitch({
         path: 'problemTimeline',
         name: 'Problem timeline',
         defaultValue: defaultPanelOptions.problemTimeline,

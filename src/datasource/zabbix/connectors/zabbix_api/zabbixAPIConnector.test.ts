@@ -929,6 +929,17 @@ describe('Zabbix API connector', () => {
       });
     });
 
+    it('updates several events in one request', async () => {
+      const connector = createConnector();
+      await connector.acknowledgeEvent(['10', '11'], 'a message', 6);
+      expect(connector.request).toHaveBeenCalledTimes(1);
+      expect(connector.request).toHaveBeenCalledWith('event.acknowledge', {
+        eventids: ['10', '11'],
+        message: 'a message',
+        action: 6,
+      });
+    });
+
     it('defaults to no action when version is below 4.0', async () => {
       const connector = createConnector('3.4.0');
       await connector.acknowledgeEvent('10', 'a message');
