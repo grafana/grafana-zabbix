@@ -80,7 +80,8 @@ export class ClickHouseConnector {
    * most recent entries (DESC + limit); handleAPMLogs() re-sorts lines ascending.
    */
   getAPMLogs(target: ZabbixMetricsQuery, timeFrom: number, timeTill: number): Promise<any[]> {
-    const query = compactQuery(this.buildAPMLogsQuery(target, timeFrom, timeTill));
+    // Not compacted: compactQuery() would also collapse whitespace inside the filter values
+    const query = this.buildAPMLogsQuery(target, timeFrom, timeTill);
     return this.invokeClickHouseQuery(query).then(handleClickHouseLogsResponse);
   }
 
