@@ -32,15 +32,9 @@ function trendsQuery(itemids, table, timeFrom, timeTill, intervalSec, aggFunctio
   `;
 }
 
-function testQuery() {
-  return `SELECT CAST(itemid AS CHAR) AS metric, clock AS time_sec, value_avg AS value
-          FROM trends_uint LIMIT 1`;
-}
-
 const mysql = {
   historyQuery,
   trendsQuery,
-  testQuery,
 };
 
 export default mysql;

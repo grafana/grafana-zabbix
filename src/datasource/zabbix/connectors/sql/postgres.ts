@@ -34,19 +34,9 @@ function trendsQuery(itemids, table, timeFrom, timeTill, intervalSec, aggFunctio
   `;
 }
 
-const TEST_QUERY = `
-    SELECT to_char(itemid, '${ITEMID_FORMAT}') AS metric, clock AS time, value_avg AS value
-    FROM trends_uint LIMIT 1
-`;
-
-function testQuery() {
-  return TEST_QUERY;
-}
-
 const postgres = {
   historyQuery,
   trendsQuery,
-  testQuery,
 };
 
 export default postgres;

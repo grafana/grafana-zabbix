@@ -19,6 +19,9 @@ const supportedDatabases = {
   postgresNew: 'grafana-postgresql-datasource',
 };
 
+// Reads no rows, but fails if any of the tables is missing or not readable
+const TEST_QUERY = 'SELECT 1 FROM history, history_uint, trends, trends_uint WHERE 1 = 0';
+
 export class SQLConnector {
   private limit: number;
   private sqlDialect: typeof postgres | typeof mysql;
@@ -44,7 +47,7 @@ export class SQLConnector {
   }
 
   /**
-   * Try to invoke test query for one of Zabbix database tables.
+   * Check the SQL data source and that it can read the Zabbix history and trends tables.
    */
   async testDataSource() {
     const result = await this.datasource.testDatasource();
@@ -54,6 +57,13 @@ export class SQLConnector {
           message: `SQL connection error: ${result.message}`,
         },
       });
+    }
+    try {
+      await this.invokeSQLQuery(TEST_QUERY);
+    } catch (error: any) {
+      // A failed query carries the database error in its result, not in `data.message`
+      const queryError = error?.data?.results?.A?.error;
+      return Promise.reject(queryError ? { data: { message: `SQL connection error: ${queryError}` } } : error);
     }
     return {
       ...result,
