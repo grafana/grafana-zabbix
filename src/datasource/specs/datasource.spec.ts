@@ -702,6 +702,59 @@ describe('ZabbixDatasource', () => {
     });
   });
 
+  describe('When Direct DB Connection returns a truncated result', () => {
+    const notice = {
+      severity: 'warning',
+      text: 'Results have been limited to 2 because the SQL row limit was reached',
+    };
+    const items = [
+      { itemid: '1', name: 'CPU 1', delay: '1m' },
+      { itemid: '2', name: 'CPU 2', delay: '1m' },
+    ];
+    const timeField = { name: 'time', type: 'time' };
+    const sqlFrame = {
+      schema: {
+        meta: { notices: [notice] },
+        fields: [timeField, { name: '1', type: 'number' }, { name: '2', type: 'number' }],
+      },
+      data: {
+        values: [
+          [1000, 2000],
+          [1, 2],
+          [3, 4],
+        ],
+      },
+    };
+    const processedFrame = (name: string) => ({
+      schema: { name, fields: [timeField, { name: 'Value', type: 'number' }] },
+      data: {
+        values: [
+          [1000, 2000],
+          [1, 2],
+        ],
+      },
+    });
+
+    it.each([
+      ['history', false],
+      ['trends', true],
+    ])('should keep the row limit warning once on the %s frame', async (_name, useTrends) => {
+      const { zabbix } = ctx.ds;
+      zabbix.enableDirectDBConnection = true;
+      // One result per value type, both cut by the row limit
+      zabbix.getHistoryDB = zabbix.getTrendsDB = jest.fn().mockResolvedValue([sqlFrame, sqlFrame]);
+      zabbix.getItemsFromTarget = jest.fn().mockResolvedValue(items);
+      ctx.ds.postResource = jest.fn().mockResolvedValue([processedFrame('CPU 1'), processedFrame('CPU 2')]);
+
+      const target = { refId: 'A', functions: [], options: {} };
+      const request = { targets: [target], intervalMs: 1000 };
+      const frames = await ctx.ds.queryNumericData(target, [1, 2], useTrends, request);
+
+      expect(frames).toHaveLength(1);
+      expect(frames[0].meta.notices).toEqual([notice]);
+    });
+  });
+
   describe('When querying numeric data', () => {
     it('passes target with hostTags and evaltype to getItemsFromTarget', async () => {
       const hostTags = [{ tag: 'product', value: 'A', operator: '1' as any }];

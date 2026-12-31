@@ -238,6 +238,7 @@ export function dataResponseToTimeSeries(response: DataFrameJSON[], items, reque
   for (const frameJSON of response) {
     const frame = dataFrameFromJSON(frameJSON);
     const { timeField, timeIndex } = getTimeField(frame);
+    let notices = frame.meta?.notices;
     for (let i = 0; i < frame.fields.length; i++) {
       const field = frame.fields[i];
       if (i === timeIndex || !field.values || !field.values.length) {
@@ -275,10 +276,13 @@ export function dataResponseToTimeSeries(response: DataFrameJSON[], items, reque
           name: seriesName,
           item,
           interval,
+          ...(notices && { notices }),
         },
       };
 
       series.push(timeSeriesData);
+      // One copy per frame is enough, the series are sent to the backend
+      notices = undefined;
     }
   }
 
@@ -456,6 +460,11 @@ export function convertToWide(data: MutableDataFrame[]): DataFrame[] {
     fields,
     length: timeField.values.length,
   };
+
+  const notices = data.flatMap((f) => f.meta?.notices ?? []);
+  if (notices.length) {
+    frame.meta = { notices };
+  }
 
   return [frame];
 }

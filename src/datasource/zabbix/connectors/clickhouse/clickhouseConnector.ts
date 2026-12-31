@@ -276,6 +276,7 @@ export function handleClickHouseResponse(frames: Array<DataFrameJSON | null>): D
       group.values.push(values[i] as number | null);
     }
 
+    let notices = frameJSON.schema.meta?.notices;
     for (const itemid of Object.keys(grouped)) {
       const timeField: Field<number> = {
         name: TIME_SERIES_TIME_FIELD_NAME,
@@ -295,7 +296,10 @@ export function handleClickHouseResponse(frames: Array<DataFrameJSON | null>): D
         name: itemid,
         fields: [timeField, valueField],
         length: grouped[itemid].values.length,
+        ...(notices && { meta: { notices } }),
       });
+      // One copy per response is enough
+      notices = undefined;
     }
   }
 
