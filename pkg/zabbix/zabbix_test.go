@@ -34,9 +34,7 @@ func TestZabbixAPIQuery(t *testing.T) {
 
 	assert.NoError(t, err)
 
-	result, err := resp.String()
-	assert.NoError(t, err)
-	assert.Equal(t, "test", result)
+	assert.JSONEq(t, `"test"`, string(resp))
 }
 
 func TestCachedQuery(t *testing.T) {
@@ -48,8 +46,7 @@ func TestCachedQuery(t *testing.T) {
 	resp, err := zabbixClient.Request(context.Background(), query)
 
 	assert.NoError(t, err)
-	result, _ := resp.String()
-	assert.Equal(t, "testOld", result)
+	assert.JSONEq(t, `"testOld"`, string(resp))
 
 	// Mock request with new value
 	zabbixClient, _ = MockZabbixClientResponse(zabbixClient, `{"result":"testNew"}`, 200)
@@ -57,8 +54,7 @@ func TestCachedQuery(t *testing.T) {
 	resp, err = zabbixClient.Request(context.Background(), query)
 
 	assert.NoError(t, err)
-	result, _ = resp.String()
-	assert.Equal(t, "testOld", result)
+	assert.JSONEq(t, `"testOld"`, string(resp))
 }
 
 func TestNonCachedQuery(t *testing.T) {
@@ -70,8 +66,7 @@ func TestNonCachedQuery(t *testing.T) {
 	resp, err := zabbixClient.Request(context.Background(), query)
 
 	assert.NoError(t, err)
-	result, _ := resp.String()
-	assert.Equal(t, "testOld", result)
+	assert.JSONEq(t, `"testOld"`, string(resp))
 
 	// Mock request with new value
 	zabbixClient, _ = MockZabbixClientResponse(zabbixClient, `{"result":"testNew"}`, 200)
@@ -79,8 +74,7 @@ func TestNonCachedQuery(t *testing.T) {
 	resp, err = zabbixClient.Request(context.Background(), query)
 
 	assert.NoError(t, err)
-	result, _ = resp.String()
-	assert.Equal(t, "testNew", result)
+	assert.JSONEq(t, `"testNew"`, string(resp))
 }
 
 func TestServiceQueryIsNotCached(t *testing.T) {
@@ -103,24 +97,22 @@ func TestServiceQueryIsNotCached(t *testing.T) {
 
 	resp, err := zabbixClient.Request(context.Background(), query)
 	assert.NoError(t, err)
-	result, _ := resp.String()
-	assert.Equal(t, "statusOld", result)
+	assert.JSONEq(t, `"statusOld"`, string(resp))
 
 	resp, err = zabbixClient.Request(context.Background(), query)
 
 	assert.NoError(t, err)
-	result, _ = resp.String()
-	assert.Equal(t, "statusNew", result)
+	assert.JSONEq(t, `"statusNew"`, string(resp))
 	assert.Equal(t, 2, serviceCalls)
 }
 
 // TestVersionCacheDoesNotCollideWithAPIRequestCache covers a bug flagged in
 // review: the version used to be cached under a ZabbixAPIRequest key in the
-// same keyspace as regular *simplejson.Json API responses. A caller
+// same keyspace as regular raw JSON API results. A caller
 // invoking apiinfo.version through the generic Request() path with the same
 // key (e.g. &ZabbixAPIRequest{Method: "apiinfo.version"}, Params left nil -
 // exactly what the version cache itself used to write under) would then
-// read the cached string back, fail the *simplejson.Json type assertion,
+// read the cached string back, fail the type assertion,
 // and silently get an empty object instead of the real version.
 func TestVersionCacheDoesNotCollideWithAPIRequestCache(t *testing.T) {
 	zabbixClient := NewZabbixClientWithHandler(t, func(payload ApiRequestPayload) string {
@@ -137,9 +129,7 @@ func TestVersionCacheDoesNotCollideWithAPIRequestCache(t *testing.T) {
 	resp, err := zabbixClient.Request(context.Background(), &ZabbixAPIRequest{Method: "apiinfo.version"})
 	assert.NoError(t, err)
 
-	result, err := resp.String()
-	assert.NoError(t, err)
-	assert.Equal(t, "6.4.5", result, "apiinfo.version routed through Request() must return the real version, not an empty object from a cache-type collision")
+	assert.JSONEq(t, `"6.4.5"`, string(resp), "apiinfo.version routed through Request() must return the real version, not an empty object from a cache-type collision")
 }
 
 func TestVersionIsCachedAcrossRequests(t *testing.T) {

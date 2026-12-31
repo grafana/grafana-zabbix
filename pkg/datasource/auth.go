@@ -166,18 +166,18 @@ func (ds *ZabbixDatasource) generateUserToken(ctx context.Context, zabbixDS *Zab
 
 	// Query Zabbix for the user (using stored credentials)
 	ds.logger.Debug("Looking up Zabbix user", "field", zabbixDS.Settings.PerUserAuthField)
-	zabbixUser, err := zabbixDS.zabbix.GetAPI().GetUserByIdentity(ctx, zabbixDS.Settings.PerUserAuthField, identity, zabbixVersion)
+	zabbixUsers, err := zabbixDS.zabbix.GetAPI().GetUserByIdentity(ctx, zabbixDS.Settings.PerUserAuthField, identity, zabbixVersion)
 	if err != nil {
 		ds.logger.Error("Failed to query Zabbix for user", "error", err)
 		return "", errors.New("error querying Zabbix for user: " + err.Error())
 	}
-	if zabbixUser == nil || len(zabbixUser.MustArray()) == 0 {
+	if len(zabbixUsers) == 0 {
 		ds.logger.Error("User not found in Zabbix")
 		return "", errors.New("user not found in Zabbix. Contact your administrator to provision access")
 	}
 
-	userId := zabbixUser.GetIndex(0).Get("userid").MustString()
-	userName := zabbixUser.GetIndex(0).Get("username").MustString()
+	userId := zabbixUsers[0].ID
+	userName := zabbixUsers[0].Username
 
 	ds.logger.Debug("Found Zabbix user")
 

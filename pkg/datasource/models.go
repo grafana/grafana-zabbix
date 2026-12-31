@@ -9,7 +9,6 @@ import (
 	"github.com/alexanderzobnin/grafana-zabbix/pkg/timeseries"
 	"github.com/alexanderzobnin/grafana-zabbix/pkg/zabbix"
 
-	"github.com/bitly/go-simplejson"
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
 )
@@ -41,7 +40,7 @@ type ZabbixAPIResourceRequest struct {
 }
 
 type ZabbixAPIResourceResponse struct {
-	Result interface{} `json:"result,omitempty"`
+	Result json.RawMessage `json:"result,omitempty"`
 }
 
 // QueryModel model
@@ -193,18 +192,17 @@ func ReadQuery(query backend.DataQuery) (QueryModel, error) {
 	}
 
 	if model.QueryType == "" {
-		queryJSON, err := simplejson.NewJson(query.JSON)
-		if err != nil {
-			return model, backend.DownstreamError(fmt.Errorf("could not read query JSON: %w", err))
+		// Old queries store the query type in the query JSON as a number.
+		var legacyQuery struct {
+			QueryType *int64 `json:"queryType"`
 		}
-
-		queryType, err := queryJSON.Get("queryType").Int64()
-		if err != nil {
+		err := json.Unmarshal(query.JSON, &legacyQuery)
+		if err != nil || legacyQuery.QueryType == nil {
 			log.DefaultLogger.Warn("could not read query type", "error", err)
 			log.DefaultLogger.Debug("setting query type to default value")
 			model.QueryType = "0"
 		} else {
-			model.QueryType = strconv.FormatInt(queryType, 10)
+			model.QueryType = strconv.FormatInt(*legacyQuery.QueryType, 10)
 		}
 	}
 

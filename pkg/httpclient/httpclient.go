@@ -3,10 +3,9 @@ package httpclient
 import (
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"net/http"
 	"time"
-
-	simplejson "github.com/bitly/go-simplejson"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/httpclient"
@@ -43,15 +42,11 @@ func New(ctx context.Context, dsInfo *backend.DataSourceInstanceSettings, timeou
 }
 
 func getTLSSkipVerify(ds *backend.DataSourceInstanceSettings) (bool, error) {
-	var tlsSkipVerify bool
-	jsonData, err := simplejson.NewJson(ds.JSONData)
-	if err != nil {
+	var jsonData map[string]interface{}
+	if err := json.Unmarshal(ds.JSONData, &jsonData); err != nil {
 		return false, err
 	}
 
-	if jsonData != nil {
-		tlsSkipVerify = jsonData.Get("tlsSkipVerify").MustBool(false)
-	}
-
+	tlsSkipVerify, _ := jsonData["tlsSkipVerify"].(bool)
 	return tlsSkipVerify, nil
 }

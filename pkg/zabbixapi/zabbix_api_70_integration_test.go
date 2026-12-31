@@ -72,7 +72,8 @@ func TestIntegrationZabbixAPI70(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, resp)
 
-		version := resp.MustString()
+		var version string
+		require.NoError(t, json.Unmarshal(resp, &version))
 		assert.NotEmpty(t, version, "API version should not be empty")
 	})
 
@@ -91,8 +92,8 @@ func TestIntegrationZabbixAPI70(t *testing.T) {
 		require.NotNil(t, resp)
 
 		// Verify response is an array
-		groups, err := resp.Array()
-		require.NoError(t, err)
+		var groups []map[string]interface{}
+		require.NoError(t, json.Unmarshal(resp, &groups))
 		assert.NotNil(t, groups, "Host groups should not be nil")
 	})
 
@@ -186,17 +187,16 @@ func TestIntegrationZabbixAPI70(t *testing.T) {
 		require.NoError(t, err)
 
 		// Query Zabbix for the target user
-		zabbixUserResp, err := api.GetUserByIdentity(context.Background(), "username", targetUsername, zabbixVersion)
+		zabbixUsers, err := api.GetUserByIdentity(context.Background(), "username", targetUsername, zabbixVersion)
 		require.NoError(t, err)
-		require.NotNil(t, zabbixUserResp)
 
 		// The devenv bootstrap provisions this user; a missing user means the
 		// bootstrap failed, so fail loudly instead of silently skipping.
-		require.NotEmpty(t, zabbixUserResp.MustArray(),
+		require.NotEmpty(t, zabbixUsers,
 			"user %s not found in Zabbix — check the devenv bootstrap container logs", targetUsername)
 
-		userId := zabbixUserResp.GetIndex(0).Get("userid").MustString()
-		userName := zabbixUserResp.GetIndex(0).Get("username").MustString()
+		userId := zabbixUsers[0].ID
+		userName := zabbixUsers[0].Username
 
 		// Generate or retrieve Zabbix API token for the user
 		token, err := api.GenerateUserAPIToken(context.Background(), userId, userName, zabbixVersion)

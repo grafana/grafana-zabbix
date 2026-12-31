@@ -73,7 +73,8 @@ func TestIntegrationZabbixAPI50(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, resp)
 
-		version := resp.MustString()
+		var version string
+		require.NoError(t, json.Unmarshal(resp, &version))
 		assert.NotEmpty(t, version, "API version should not be empty")
 	})
 
@@ -92,8 +93,8 @@ func TestIntegrationZabbixAPI50(t *testing.T) {
 		require.NotNil(t, resp)
 
 		// Verify response is an array
-		groups, err := resp.Array()
-		require.NoError(t, err)
+		var groups []map[string]interface{}
+		require.NoError(t, json.Unmarshal(resp, &groups))
 		assert.NotNil(t, groups, "Host groups should not be nil")
 	})
 

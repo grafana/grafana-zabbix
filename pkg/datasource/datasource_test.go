@@ -203,3 +203,24 @@ func TestReadQuery_HostTags(t *testing.T) {
 	assert.Equal(t, "prod", model.HostTags[1].Value)
 	assert.Equal(t, 0, model.HostTags[1].Operator.Int())
 }
+
+func TestReadQuery_LegacyQueryType(t *testing.T) {
+	tests := []struct {
+		name      string
+		queryJSON string
+		expected  string
+	}{
+		{name: "number", queryJSON: `{"queryType": 3}`, expected: "3"},
+		{name: "string falls back to the default", queryJSON: `{"queryType": "3"}`, expected: "0"},
+		{name: "null falls back to the default", queryJSON: `{"queryType": null}`, expected: "0"},
+		{name: "missing falls back to the default", queryJSON: `{}`, expected: "0"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			model, err := ReadQuery(backend.DataQuery{JSON: []byte(tt.queryJSON)})
+			assert.NilError(t, err)
+			assert.Equal(t, tt.expected, model.QueryType)
+		})
+	}
+}
