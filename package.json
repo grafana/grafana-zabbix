@@ -83,7 +83,7 @@
     "postcss-loader": "8.2.2",
     "prettier": "3.10.3",
     "replace-in-file-webpack-plugin": "1.0.6",
-    "sass": "1.109.0",
+    "sass": "2.3.0",
     "sass-loader": "17.2.0",
     "semver": "7.8.6",
     "style-loader": "4.0.0",
