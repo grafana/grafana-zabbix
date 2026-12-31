@@ -57,4 +57,15 @@ describe('ModalController', () => {
     expect(screen.getByText('Test modal')).toBeInTheDocument();
     expect(screen.getByLabelText('Modal input')).toHaveValue('typed text');
   });
+
+  it('keeps focus on a child element across parent re-renders', () => {
+    render(<Harness />);
+    const openButton = screen.getByRole('button', { name: 'Open modal' });
+    openButton.focus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Re-render parent' }));
+
+    expect(screen.getByRole('button', { name: 'Open modal' })).toBe(openButton);
+    expect(openButton).toHaveFocus();
+  });
 });
