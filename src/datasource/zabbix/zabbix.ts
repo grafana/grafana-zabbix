@@ -143,6 +143,8 @@ export class Zabbix implements ZabbixConnector {
   dbConnector: InfluxDBConnector | SQLConnector | ClickHouseConnector;
   /** Settles when the DB connector set up by the constructor is ready, or failed */
   dbConnectorReady: Promise<void> = Promise.resolve();
+  /** Why the DB connector set up by the constructor failed, if it did */
+  dbConnectorError?: unknown;
   getTrendsDB: any;
   version: string;
 
@@ -225,6 +227,7 @@ export class Zabbix implements ZabbixConnector {
           );
         })
         .catch((err) => {
+          this.dbConnectorError = err;
           console.warn('Zabbix: Direct DB connection init failed.', err);
         });
     }
@@ -289,6 +292,9 @@ export class Zabbix implements ZabbixConnector {
     // The DB connector is set up asynchronously, so a test right after the data source
     // is created would otherwise skip it
     await this.dbConnectorReady;
+    if (this.dbConnectorError) {
+      throw this.dbConnectorError;
+    }
     if (this.enableDirectDBConnection && this.dbConnector) {
       const testResult = await this.dbConnector.testDataSource();
       return testResult;
