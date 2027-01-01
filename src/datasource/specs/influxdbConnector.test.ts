@@ -1,5 +1,6 @@
-import { DataSourceApi, PluginType } from '@grafana/data';
+import { DataQueryResponse, DataSourceApi, FieldType, PluginType, toDataFrame } from '@grafana/data';
 import { of } from 'rxjs';
+import { dataResponseToTimeSeries } from '../responseHandler';
 import { compactQuery } from '../utils';
 import { InfluxDBConnector } from '../zabbix/connectors/influxdb/influxdbConnector';
 
@@ -163,24 +164,55 @@ describe('InfluxDBConnector', () => {
     });
   });
 
-  describe('invokeInfluxDBQuery', () => {
-    it('calls datasource.query and returns data.data (Observable from query)', async () => {
-      const queryResult = [{ series: [{ name: 'history_uint', columns: ['time', 'value'], values: [] }] }];
-      const queryMock = jest.fn().mockReturnValue(of({ data: queryResult }));
-      const dsMock: any = {
-        ...datasourceMock,
-        query: queryMock,
-      };
-      const connector = new InfluxDBConnector(dsMock, { retentionPolicy: 'longterm' });
-
-      const result = await connector.invokeInfluxDBQuery('SELECT MEAN("value") FROM "history_uint"');
-
-      expect(queryMock).toHaveBeenCalledTimes(1);
-      expect(queryMock).toHaveBeenCalledWith({
-        requestId: 'A',
-        targets: [{ refId: 'A', query: 'SELECT MEAN("value") FROM "history_uint"' }],
+  describe('When running InfluxDB query', () => {
+    const items = [
+      { itemid: '123', value_type: 3, name: 'Item 1' },
+      { itemid: '234', value_type: 3, name: 'Item 2' },
+    ];
+    const itemFrame = (itemid: string, values: Array<number | null>) =>
+      toDataFrame({
+        name: 'history_uint.max',
+        fields: [
+          { name: 'Time', type: FieldType.time, values: [15000000, 15005000] },
+          { name: 'Value', type: FieldType.number, labels: { itemid }, values },
+        ],
       });
-      expect(result).toEqual(queryResult);
+    const getHistory = (response: DataQueryResponse) => {
+      const query = jest.fn().mockReturnValue(of(response));
+      const connector = new InfluxDBConnector({ ...datasourceMock, query } as any, { retentionPolicy: '' });
+      return { query, history: connector.getHistory(items, 15000, 15100, { intervalMs: 5000, consolidateBy: 'max' }) };
+    };
+
+    it('should send the query as a raw query', async () => {
+      const { query, history } = getHistory({ data: [] });
+
+      expect(await history).toEqual([]);
+      // Grafana cancels a running request when another one has the same requestId
+      expect(query).toHaveBeenCalledWith({
+        targets: [{ refId: 'A', query: expect.stringContaining('SELECT MAX("value")'), rawQuery: true }],
+      });
+    });
+
+    it('should return the values of each item', async () => {
+      const { history } = getHistory({ data: [itemFrame('234', [3, 4]), itemFrame('123', [1, null])] });
+
+      const series = dataResponseToTimeSeries(await history, items, { intervalMs: 5000 });
+      expect(series.map((s) => [s.meta.item.itemid, s.ts])).toEqual([
+        [
+          '234',
+          [
+            { time: 15000, value: 3 },
+            { time: 15005, value: 4 },
+          ],
+        ],
+        ['123', [{ time: 15000, value: 1 }]],
+      ]);
+    });
+
+    it('should fail when the data source returns an error', async () => {
+      const { history } = getHistory({ data: [], errors: [{ refId: 'A', message: 'database not found: zabbix' }] });
+
+      await expect(history).rejects.toThrow('InfluxDB error: database not found: zabbix');
     });
   });
 });

@@ -1,12 +1,4 @@
-import {
-  DataFrame,
-  dataFrameToJSON,
-  DataQueryResponse,
-  DataSourceApi,
-  Field,
-  FieldType,
-  TIME_SERIES_TIME_FIELD_NAME,
-} from '@grafana/data';
+import { DataFrame, dataFrameToJSON, DataQueryResponse, DataSourceApi } from '@grafana/data';
 import _ from 'lodash';
 import { lastValueFrom, Observable } from 'rxjs';
 import { compactQuery } from '../../../utils';
@@ -104,68 +96,26 @@ export class InfluxDBConnector {
 
   async invokeInfluxDBQuery(query) {
     const queryRequest: any = {
-      requestId: 'A',
-      targets: [{ refId: 'A', query }],
+      targets: [{ refId: 'A', query, rawQuery: true }],
     };
     const result = this.datasource.query(queryRequest) as Observable<DataQueryResponse>;
-    const data = await lastValueFrom(result);
-    return data.data;
+    const response = await lastValueFrom(result);
+    const error = response.errors?.[0] ?? response.error;
+    if (error) {
+      throw new Error(`InfluxDB error: ${error.message}`);
+    }
+    return response.data;
   }
 }
 
 ///////////////////////////////////////////////////////////////////////////////
 
-function handleInfluxHistoryResponse(results) {
-  if (!results) {
-    return [];
-  }
-
-  const frames: DataFrame[] = [];
-  for (let i = 0; i < results.length; i++) {
-    const result = results[i];
-
-    if (result.error) {
-      const error = `InfluxDB error: ${result.error}`;
-      return Promise.reject(new Error(error));
-    }
-
-    if (!result || !result.series) {
-      continue;
-    }
-
-    const influxSeriesList = results[i].series;
-
-    for (let y = 0; y < influxSeriesList.length; y++) {
-      const influxSeries = influxSeriesList[y];
-      const tsBuffer = [];
-      const valuesBuffer = [];
-      if (influxSeries.values) {
-        for (i = 0; i < influxSeries.values.length; i++) {
-          tsBuffer.push(influxSeries.values[i][0]);
-          valuesBuffer.push(influxSeries.values[i][1]);
-        }
-      }
-      const timeFiled: Field<number> = {
-        name: TIME_SERIES_TIME_FIELD_NAME,
-        type: FieldType.time,
-        config: {},
-        values: tsBuffer,
-      };
-
-      const valueFiled: Field<number | null> = {
-        name: influxSeries?.tags?.itemid,
-        type: FieldType.number,
-        config: {},
-        values: valuesBuffer,
-      };
-
-      frames.push({
-        name: influxSeries?.tags?.itemid,
-        fields: [timeFiled, valueFiled],
-        length: valuesBuffer.length,
-      });
-    }
-  }
-
-  return frames.map((f) => dataFrameToJSON(f));
+// Names each value field after its item, as expected by responseHandler.dataResponseToTimeSeries()
+function handleInfluxHistoryResponse(frames: DataFrame[]) {
+  return frames.map((frame) =>
+    dataFrameToJSON({
+      ...frame,
+      fields: frame.fields.map((field) => ({ ...field, name: field.labels?.itemid ?? field.name })),
+    })
+  );
 }
