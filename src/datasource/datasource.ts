@@ -154,14 +154,16 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     // interpolation, otherwise function params reach the backend unexpanded
     const scopedVars = Object.assign({}, request.scopedVars, utils.getRangeScopedVars(request.range));
     const interpolatedTargets = this.interpolateVariablesInQueries(requestTargets, scopedVars);
-    const backendResponse = super.query({ ...request, targets: interpolatedTargets.filter(this.isBackendTarget) });
+    // Grafana drops the frames of hidden queries by refId, which the wide conversion below loses
+    const backendTargets = interpolatedTargets.filter((t) => this.isBackendTarget(t) && !t.hide);
+    const backendResponse = super.query({ ...request, targets: backendTargets });
     const dbConnectionResponsePromise = this.dbConnectionQuery({ ...request, targets: interpolatedTargets });
     const frontendResponsePromise = this.frontendQuery({ ...request, targets: interpolatedTargets });
     const annotationResponsePromise = this.annotationRequest({ ...request, targets: interpolatedTargets });
     const applyFEFuncs = (queryResponse: DataQueryResponse) =>
       this.applyFrontendFunctions(queryResponse, {
         ...request,
-        targets: interpolatedTargets.filter(this.isBackendTarget),
+        targets: backendTargets,
       });
     // Item ids of the series each query returned, for problem annotations. Read before
     // the wide conversion, which merges several queries' series into one frame.

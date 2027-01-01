@@ -194,6 +194,27 @@ describe('ZabbixDatasource', () => {
     expect(scopedVars.__range_ms).toEqual({ text: 3600000, value: 3600000 });
   });
 
+  it('does not send hidden queries to the backend', async () => {
+    jest.spyOn(ZabbixDatasource.prototype, 'interpolateVariablesInQueries').mockImplementation((targets) => targets);
+    jest.spyOn(ds, 'applyFrontendFunctions').mockImplementation((response) => response);
+    const backendQuery = jest.spyOn(DataSourceWithBackend.prototype, 'query').mockReturnValue(of({ data: [] }));
+    backendQuery.mockClear();
+    jest.spyOn(ds, 'dbConnectionQuery').mockResolvedValue({ data: [] });
+    jest.spyOn(ds, 'frontendQuery').mockResolvedValue({ data: [] });
+    jest.spyOn(ds, 'annotationRequest').mockResolvedValue({ data: [] });
+
+    const request = buildRequest();
+    request.targets = [
+      { refId: 'A', queryType: c.MODE_METRICS },
+      { refId: 'B', queryType: c.MODE_METRICS, hide: true },
+      { refId: 'C', queryType: c.MODE_ITEMID, hide: true },
+      { refId: 'D', queryType: c.MODE_MULTIMETRIC_TABLE, hide: true, schema: 12 },
+    ];
+    await lastValueFrom(ds.query(request));
+
+    expect(backendQuery.mock.calls[0][0].targets.map((t) => t.refId)).toEqual(['A']);
+  });
+
   it('replaces a data source variable in the targets with the UID it resolves to', async () => {
     const zabbixRef = { type: 'alexanderzobnin-zabbix-datasource', uid: 'zabbix-uid' };
     const variableRef = { type: 'alexanderzobnin-zabbix-datasource', uid: '${ds}' };
