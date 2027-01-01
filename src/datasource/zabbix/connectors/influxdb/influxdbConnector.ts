@@ -74,14 +74,24 @@ export class InfluxDBConnector {
   buildHistoryQuery(itemids, table, range, intervalSec, aggFunction, retentionPolicy) {
     const { timeFrom, timeTill } = range;
     const measurement = retentionPolicy ? `"${retentionPolicy}"."${table}"` : `"${table}"`;
+    const where_clause = this.buildWhereClause(itemids);
     let value = 'value';
+    let source = measurement;
+    let aggregation = consolidateByFunc[aggFunction] || aggFunction;
     if (retentionPolicy) {
       value = consolidateByTrendColumns[aggFunction] || 'value_avg';
+      if (aggFunction === 'count') {
+        // Each trend point already holds the number of values of its hour
+        value = 'num';
+        aggregation = 'SUM';
+      } else if (aggFunction === 'sum') {
+        // InfluxQL can't aggregate an expression directly
+        value = 'value_sum';
+        source = `(SELECT "num" * "value_avg" AS "value_sum" FROM ${measurement} WHERE ${where_clause})`;
+      }
     }
-    const aggregation = consolidateByFunc[aggFunction] || aggFunction;
-    const where_clause = this.buildWhereClause(itemids);
     const query = `SELECT ${aggregation}("${value}")
-                   FROM ${measurement}
+                   FROM ${source}
                    WHERE ${where_clause}
                      AND "time" >= ${timeFrom}s
                      AND "time" <= ${timeTill}s

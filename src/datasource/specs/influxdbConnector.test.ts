@@ -164,6 +164,27 @@ describe('InfluxDBConnector', () => {
     });
   });
 
+  describe('When aggregating trends stored under a retention policy', () => {
+    const getTrendsQuery = (consolidateBy: string) => {
+      ctx.influxDBConnector.getTrends([{ itemid: '123', value_type: 3 }], 15000, 15100, {
+        intervalMs: 5000,
+        consolidateBy,
+      });
+      return ctx.influxDBConnector.invokeInfluxDBQuery.mock.calls[0][0];
+    };
+    const filter = `WHERE ("itemid" = '123') AND "time" >= 15000s AND "time" <= 15100s GROUP BY time(5s), "itemid" fill(none)`;
+
+    it('should add up the number of values for count', () => {
+      expect(getTrendsQuery('count')).toBe(`SELECT SUM("num") FROM "longterm"."history_uint" ${filter}`);
+    });
+
+    it('should add up the hourly sums for sum', () => {
+      expect(getTrendsQuery('sum')).toBe(
+        `SELECT SUM("value_sum") FROM (SELECT "num" * "value_avg" AS "value_sum" FROM "longterm"."history_uint" WHERE ("itemid" = '123')) ${filter}`
+      );
+    });
+  });
+
   describe('When running InfluxDB query', () => {
     const items = [
       { itemid: '123', value_type: 3, name: 'Item 1' },
