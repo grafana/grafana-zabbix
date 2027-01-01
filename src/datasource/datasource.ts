@@ -913,7 +913,7 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
     queryModel = queryModel as VariableQuery;
     const { group, application, item } = queryModel;
 
-    const evaltype = queryModel.evaltype;
+    const { evaltype, onlyEnabledHosts } = queryModel;
     const scopedVars = options?.scopedVars ?? {};
     // The editor hides host tags for Group queries, but a variable switched from Host to Group keeps
     // them, so ignore them there rather than let an empty upstream variable empty the group list.
@@ -934,19 +934,20 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
         resultPromise = this.zabbix.getGroups(group);
         break;
       case VariableQueryTypes.Host:
-        resultPromise = this.zabbix.getHosts(group, host, hostTags, evaltype);
+        resultPromise = this.zabbix.getHosts(group, host, hostTags, evaltype, onlyEnabledHosts);
         break;
       case VariableQueryTypes.Application:
-        resultPromise = this.zabbix.getApps(group, host, application, hostTags, evaltype);
+        resultPromise = this.zabbix.getApps(group, host, application, hostTags, evaltype, onlyEnabledHosts);
         break;
       case VariableQueryTypes.ItemTag:
-        resultPromise = this.zabbix.getItemTags(group, host, queryModel.itemTag, hostTags, evaltype);
+        resultPromise = this.zabbix.getItemTags(group, host, queryModel.itemTag, hostTags, evaltype, onlyEnabledHosts);
         break;
       case VariableQueryTypes.Item:
         resultPromise = this.zabbix.getItems(group, host, application, queryModel.itemTag, item, {
           showDisabledItems: queryModel.showDisabledItems,
           hostTags,
           evaltype,
+          onlyEnabledHosts,
           // Variables only use item names: no tags needed, and let Zabbix pre-filter by name
           pushDownItemFilter: true,
           selectTags: false,
@@ -958,6 +959,7 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
           range,
           hostTags,
           evaltype,
+          onlyEnabledHosts,
           pushDownItemFilter: true,
           selectTags: false,
         });

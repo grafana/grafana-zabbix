@@ -1100,6 +1100,7 @@ describe('ZabbixDatasource', () => {
         'HostFilter',
         '/^NonExistentTag/',
         undefined,
+        undefined,
         undefined
       );
       expect(ctx.ds.zabbix.zabbixAPI.getItems).not.toHaveBeenCalled();
@@ -1172,7 +1173,13 @@ describe('ZabbixDatasource', () => {
 
       for (const test of tests) {
         ctx.ds.metricFindQuery(test.query);
-        expect(ctx.ds.zabbix.getHosts).toHaveBeenCalledWith(test.expect[0], test.expect[1], undefined, undefined);
+        expect(ctx.ds.zabbix.getHosts).toHaveBeenCalledWith(
+          test.expect[0],
+          test.expect[1],
+          undefined,
+          undefined,
+          undefined
+        );
         ctx.ds.zabbix.getHosts.mockClear();
       }
       done();
@@ -1201,6 +1208,7 @@ describe('ZabbixDatasource', () => {
           test.expect[0],
           test.expect[1],
           test.expect[2],
+          undefined,
           undefined,
           undefined
         );
@@ -1294,7 +1302,7 @@ describe('ZabbixDatasource', () => {
       let query = '*.*';
 
       ctx.ds.metricFindQuery(query);
-      expect(ctx.ds.zabbix.getHosts).toHaveBeenCalledWith('/.*/', '/.*/', undefined, undefined);
+      expect(ctx.ds.zabbix.getHosts).toHaveBeenCalledWith('/.*/', '/.*/', undefined, undefined, undefined);
       done();
     });
 
@@ -1323,7 +1331,13 @@ describe('ZabbixDatasource', () => {
       it('should return hosts when queryType is Host', async () => {
         const query = { queryType: VariableQueryTypes.Host, group: 'GroupFilter', host: 'HostFilter' };
         const result = await ctx.ds.metricFindQuery(query, {});
-        expect(ctx.ds.zabbix.getHosts).toHaveBeenCalledWith('GroupFilter', 'HostFilter', undefined, undefined);
+        expect(ctx.ds.zabbix.getHosts).toHaveBeenCalledWith(
+          'GroupFilter',
+          'HostFilter',
+          undefined,
+          undefined,
+          undefined
+        );
         expect(result).toEqual([
           { text: 'Host1', expandable: false },
           { text: 'Host2', expandable: false },
@@ -1344,7 +1358,8 @@ describe('ZabbixDatasource', () => {
           'GroupFilter',
           '/.*/',
           [{ tag: 'class', value: 'database', operator: '1' }],
-          '2'
+          '2',
+          undefined
         );
       });
 
@@ -1367,7 +1382,8 @@ describe('ZabbixDatasource', () => {
           'HostFilter',
           'AppFilter',
           [{ tag: 'class', value: 'database', operator: '1' }],
-          '2'
+          '2',
+          undefined
         );
 
         await ctx.ds.metricFindQuery(
@@ -1386,7 +1402,8 @@ describe('ZabbixDatasource', () => {
           'HostFilter',
           'TagFilter',
           [{ tag: 'class', value: 'database', operator: '1' }],
-          '2'
+          '2',
+          undefined
         );
 
         await ctx.ds.metricFindQuery(
@@ -1455,6 +1472,7 @@ describe('ZabbixDatasource', () => {
           'GroupFilter',
           'HostFilter',
           [{ tag: 'env', value: 'production', operator: '1' }],
+          undefined,
           undefined
         );
       });
@@ -1485,6 +1503,7 @@ describe('ZabbixDatasource', () => {
             { tag: '$tagName', value: 'Database', operator: '1' },
             { tag: '$tagName', value: 'web', operator: '1' },
           ],
+          undefined,
           undefined
         );
         // Both the tag name and the value are interpolated with the query's scoped variables.
@@ -1533,6 +1552,7 @@ describe('ZabbixDatasource', () => {
           'GroupFilter',
           'HostFilter',
           [{ tag: 'env', value: 'prod', operator: '1' }],
+          undefined,
           undefined
         );
       });
@@ -1552,7 +1572,7 @@ describe('ZabbixDatasource', () => {
           {}
         );
 
-        expect(ctx.ds.zabbix.getHosts).toHaveBeenCalledWith('GroupFilter', '/.*/', [], undefined);
+        expect(ctx.ds.zabbix.getHosts).toHaveBeenCalledWith('GroupFilter', '/.*/', [], undefined, undefined);
       });
 
       it('should keep an Or query when only one of the host tag filters expands to no values', async () => {
@@ -1578,7 +1598,8 @@ describe('ZabbixDatasource', () => {
           'GroupFilter',
           'HostFilter',
           [{ tag: 'env', value: 'prod', operator: '1' }],
-          '2'
+          '2',
+          undefined
         );
       });
 
@@ -1607,6 +1628,7 @@ describe('ZabbixDatasource', () => {
             { tag: 'class', value: '', operator: '4' },
             { tag: 'legacy', value: '', operator: '5' },
           ],
+          undefined,
           undefined
         );
       });
@@ -1633,6 +1655,7 @@ describe('ZabbixDatasource', () => {
           'GroupFilter',
           'HostFilter',
           [{ tag: 'class', value: 'web', operator: '1' }],
+          undefined,
           undefined
         );
       });
@@ -1673,7 +1696,7 @@ describe('ZabbixDatasource', () => {
         );
 
         // No usable filter remains, so the empty Host filter must not be coerced to /.*/.
-        expect(ctx.ds.zabbix.getHosts).toHaveBeenCalledWith('GroupFilter', '', [], undefined);
+        expect(ctx.ds.zabbix.getHosts).toHaveBeenCalledWith('GroupFilter', '', [], undefined, undefined);
       });
 
       describe('with All selected on a referenced variable', () => {
@@ -1701,7 +1724,7 @@ describe('ZabbixDatasource', () => {
           );
 
           // The filter is dropped, and an empty Host still widens to every host.
-          expect(ctx.ds.zabbix.getHosts).toHaveBeenCalledWith('GroupFilter', '/.*/', [], undefined);
+          expect(ctx.ds.zabbix.getHosts).toHaveBeenCalledWith('GroupFilter', '/.*/', [], undefined, undefined);
         });
 
         it('should keep the other filters', async () => {
@@ -1722,6 +1745,7 @@ describe('ZabbixDatasource', () => {
             'GroupFilter',
             'HostFilter',
             [{ tag: 'env', value: 'prod', operator: '1' }],
+            undefined,
             undefined
           );
         });
@@ -1737,7 +1761,7 @@ describe('ZabbixDatasource', () => {
             {}
           );
 
-          expect(ctx.ds.zabbix.getHosts).toHaveBeenCalledWith('GroupFilter', 'HostFilter', [], undefined);
+          expect(ctx.ds.zabbix.getHosts).toHaveBeenCalledWith('GroupFilter', 'HostFilter', [], undefined, undefined);
         });
 
         it('should still expand a scoped value that overrides All', async () => {
@@ -1763,6 +1787,7 @@ describe('ZabbixDatasource', () => {
             'GroupFilter',
             'HostFilter',
             [{ tag: 'class', value: 'cache', operator: '1' }],
+            undefined,
             undefined
           );
         });
@@ -1804,7 +1829,7 @@ describe('ZabbixDatasource', () => {
           {}
         );
 
-        expect(ctx.ds.zabbix.getHosts).toHaveBeenCalledWith('GroupFilter', 'HostFilter', [], undefined);
+        expect(ctx.ds.zabbix.getHosts).toHaveBeenCalledWith('GroupFilter', 'HostFilter', [], undefined, undefined);
       });
 
       it('should return applications when queryType is Application', async () => {
@@ -1819,6 +1844,7 @@ describe('ZabbixDatasource', () => {
           'GroupFilter',
           'HostFilter',
           'AppFilter',
+          undefined,
           undefined,
           undefined
         );
@@ -1890,6 +1916,7 @@ describe('ZabbixDatasource', () => {
           'HostFilter',
           'TagFilter',
           undefined,
+          undefined,
           undefined
         );
         expect(result).toEqual([
@@ -1923,6 +1950,23 @@ describe('ZabbixDatasource', () => {
           { text: 'Value1', expandable: false },
           { text: 'Value2', expandable: false },
         ]);
+      });
+
+      it.each([
+        [VariableQueryTypes.Host, 'getHosts'],
+        [VariableQueryTypes.Application, 'getApps'],
+        [VariableQueryTypes.ItemTag, 'getItemTags'],
+      ])('should pass onlyEnabledHosts for %s variables', async (queryType, method) => {
+        await ctx.ds.metricFindQuery({ queryType, group: 'G', host: 'H', onlyEnabledHosts: true }, {});
+        expect(ctx.ds.zabbix[method].mock.calls[0].at(-1)).toBe(true);
+      });
+
+      it.each([
+        [VariableQueryTypes.Item, 'getItems'],
+        [VariableQueryTypes.ItemValues, 'getItemValues'],
+      ])('should pass onlyEnabledHosts for %s variables', async (queryType, method) => {
+        await ctx.ds.metricFindQuery({ queryType, group: 'G', host: 'H', onlyEnabledHosts: true }, {});
+        expect(ctx.ds.zabbix[method].mock.calls[0].at(-1)).toMatchObject({ onlyEnabledHosts: true });
       });
 
       it('should return an empty array for an unknown queryType', async () => {

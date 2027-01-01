@@ -976,7 +976,7 @@ describe('Zabbix', () => {
       const hostTags = [{ tag: 'product', value: 'nonexistent', operator: '1' as any }];
       const items = await zabbix.getAllItems('Servers', '.*', '', '', { hostTags, evaltype: '0' });
 
-      expect(zabbix.getHosts).toHaveBeenCalledWith('Servers', '.*', hostTags, '0');
+      expect(zabbix.getHosts).toHaveBeenCalledWith('Servers', '.*', hostTags, '0', undefined);
       expect(zabbix.zabbixAPI.getItems).not.toHaveBeenCalled();
       expect(items).toEqual([]);
     });
@@ -1006,7 +1006,7 @@ describe('Zabbix', () => {
 
       await zabbix.getAllItems('group.*', 'host.*', '', '', { hostTags, evaltype });
 
-      expect(zabbix.getHosts).toHaveBeenCalledWith('group.*', 'host.*', hostTags, evaltype);
+      expect(zabbix.getHosts).toHaveBeenCalledWith('group.*', 'host.*', hostTags, evaltype, undefined);
     });
 
     it('works when options has no hostTags and evaltype', async () => {
@@ -1016,7 +1016,7 @@ describe('Zabbix', () => {
 
       await zabbix.getAllItems('group.*', 'host.*', '', '');
 
-      expect(zabbix.getHosts).toHaveBeenCalledWith('group.*', 'host.*', undefined, undefined);
+      expect(zabbix.getHosts).toHaveBeenCalledWith('group.*', 'host.*', undefined, undefined, undefined);
     });
   });
 
@@ -1031,13 +1031,59 @@ describe('Zabbix', () => {
 
       await zabbix.getHosts('group.*', 'host.*', hostTagFilters, evalType);
 
-      expect(zabbix.getAllHosts).toHaveBeenCalledWith('group.*', false, hostTagFilters, evalType);
+      expect(zabbix.getAllHosts).toHaveBeenCalledWith('group.*', false, hostTagFilters, evalType, undefined);
     });
 
     it('works without hostTagFilters and evalType', async () => {
       await zabbix.getHosts('group.*', 'host.*');
 
-      expect(zabbix.getAllHosts).toHaveBeenCalledWith('group.*', false, undefined, undefined);
+      expect(zabbix.getAllHosts).toHaveBeenCalledWith('group.*', false, undefined, undefined, undefined);
+    });
+  });
+
+  describe('onlyEnabledHosts', () => {
+    const disabledHostExcluded = (...args: unknown[]) => (args[4] ? [{ hostid: '1', name: 'on' }] : bothHosts);
+    const bothHosts = [
+      { hostid: '1', name: 'on' },
+      { hostid: '2', name: 'off' },
+    ];
+    let getHosts: jest.Mock;
+
+    beforeEach(() => {
+      zabbix.version = '7.0.0';
+      zabbix.getVersion = jest.fn().mockResolvedValue('7.0.0');
+      zabbix.getGroups = jest.fn().mockResolvedValue([{ groupid: '5', name: 'Servers' }]);
+      getHosts = jest.fn().mockImplementation(async (...args) => disabledHostExcluded(...args));
+      zabbix.zabbixAPI.getHosts = getHosts;
+      zabbix.zabbixAPI.getApps = jest.fn().mockResolvedValue([{ applicationid: '9', name: 'App' }]);
+      zabbix.zabbixAPI.getMacros = jest.fn().mockResolvedValue([]);
+      zabbix.zabbixAPI.getHistory = jest.fn().mockResolvedValue([]);
+      zabbix.zabbixAPI.getItems = jest
+        .fn()
+        .mockResolvedValue([{ itemid: '3', name: 'CPU', status: '0', tags: [{ tag: 'a', value: 'b' }], hosts: [] }]);
+    });
+
+    it('returns every host unless it is on', async () => {
+      expect(await zabbix.getHosts('Servers', '/.*/')).toEqual(bothHosts);
+      expect(await zabbix.getHosts('Servers', '/.*/', undefined, undefined, true)).toEqual([bothHosts[0]]);
+    });
+
+    const on = { onlyEnabledHosts: true };
+    it.each<[string, string, () => Promise<unknown>]>([
+      ['getApps', '7.0.0', () => zabbix.getApps('Servers', '/.*/', '', undefined, undefined, true)],
+      ['getApps on Zabbix 5.0', '5.0.0', () => zabbix.getApps('Servers', '/.*/', 'App', undefined, undefined, true)],
+      ['getItemTags', '7.0.0', () => zabbix.getItemTags('Servers', '/.*/', '/.*/', undefined, undefined, true)],
+      ['getItems', '7.0.0', () => zabbix.getItems('Servers', '/.*/', '', '', '/.*/', on)],
+      ['getItems with a regex item tag', '7.0.0', () => zabbix.getItems('Servers', '/.*/', '', '/a.*/', '/.*/', on)],
+      ['getItems on Zabbix 5.0', '5.0.0', () => zabbix.getItems('Servers', '/.*/', '', '', '/.*/', on)],
+      ['getItemValues', '7.0.0', () => zabbix.getItemValues('Servers', '/.*/', '', '/.*/', on)],
+    ])('%s reads enabled hosts only', async (_name, version, run) => {
+      zabbix.version = version;
+      zabbix.zabbixAPI.version = version;
+      await run();
+
+      expect(getHosts).toHaveBeenCalled();
+      getHosts.mock.calls.forEach((args) => expect(args[4]).toBe(true));
     });
   });
 });

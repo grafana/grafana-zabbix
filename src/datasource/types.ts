@@ -78,6 +78,7 @@ export interface VariableQuery {
   showDisabledItems?: boolean;
   hostTags?: HostTagFilter[];
   evaltype?: ZabbixTagEvalType;
+  onlyEnabledHosts?: boolean;
 }
 
 export type LegacyVariableQuery = VariableQuery | string;

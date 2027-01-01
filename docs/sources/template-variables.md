@@ -65,6 +65,11 @@ All filter fields support regex patterns (for example, `/.*/` to match all value
 
 The **Host tag** field (Zabbix 5.4+) narrows the hosts by host tag before the **Host** filter is applied. It uses the same operators and **AND/OR** / **OR** evaluation as the Host tag filter in the query editor, and tags inherited from linked templates are matched too. Leave **Host** empty to return every host that matches the tags. Tag names and values support template variables; a multi-value variable in a tag value matches any of the selected values, and a variable with **All** selected places no constraint on that tag.
 
+Turn on **Only enabled hosts** to leave out hosts that are disabled in Zabbix. It's available for every query type except **Group** and is off by default. Hosts in maintenance are still included. Keep the following in mind:
+
+- After you enable or disable a host in Zabbix, the variable can take up to the data source **Cache TTL** (`1h` by default) to reflect the change.
+- If the variable includes an **All** option with a custom all value such as `/.*/`, panels use that value as is, so they still query disabled hosts. Leave the custom all value empty to query only the listed hosts.
+
 For the **Item** and **Item values** query types, the editor shows either **Application** (Zabbix < 5.4) or **Item Tag** (Zabbix 5.4+) depending on your Zabbix server version. Only one field is visible at a time.
 
 When the **Item** query type is selected, you can also toggle **Show disabled items** to include disabled items in the results.

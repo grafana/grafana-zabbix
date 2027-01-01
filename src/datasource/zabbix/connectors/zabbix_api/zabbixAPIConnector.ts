@@ -233,7 +233,8 @@ export class ZabbixAPIConnector {
     groupids: string[],
     getHostTags?: boolean,
     hostTagFilters?: HostTagFilter[],
-    evalType?: ZabbixTagEvalType
+    evalType?: ZabbixTagEvalType,
+    onlyEnabledHosts?: boolean
   ): Promise<any[]> {
     const params: any = {
       output: ['hostid', 'name', 'host'],
@@ -241,6 +242,10 @@ export class ZabbixAPIConnector {
     };
     if (groupids) {
       params.groupids = groupids;
+    }
+    if (onlyEnabledHosts) {
+      // Never send `false`: Zabbix treats this as a flag and filters on any value.
+      params.monitored_hosts = true;
     }
 
     // ensure only non empty tag keys are being sent
