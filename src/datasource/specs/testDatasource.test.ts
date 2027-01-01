@@ -20,7 +20,7 @@ describe('ZabbixDatasource.testDatasource', () => {
     });
   });
 
-  it('shows the reason when the Direct DB data source health check fails', async () => {
+  it('shows the Zabbix result and the reason when the Direct DB data source health check fails', async () => {
     mockHealthCheck().mockResolvedValue({ status: 'OK', message: 'Zabbix API version 7.0.7' } as any);
     const sqlDatasource = {
       type: 'mysql',
@@ -30,7 +30,8 @@ describe('ZabbixDatasource.testDatasource', () => {
 
     await expect(createDatasource(connector).testDatasource()).rejects.toMatchObject({
       status: 'error',
-      message: 'Access denied for user',
+      message: 'Zabbix API version 7.0.7, but the Direct DB connection failed',
+      error: { details: { message: 'Access denied for user' } },
     });
   });
 

@@ -188,6 +188,13 @@ describe('Zabbix', () => {
 
       await expect(testResult).resolves.toMatchObject({ dsType: 'influxdb', dsName: 'InfluxDB DS' });
     });
+
+    it('fails when the DB connector could not be set up', async () => {
+      const error = new Error('Datasource my-mysql-uid was not found');
+      getMock.mockRejectedValueOnce(error);
+
+      await expect(new Zabbix(ctx).testDataSource()).rejects.toBe(error);
+    });
   });
 
   describe('getApmLogs', () => {

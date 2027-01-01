@@ -331,6 +331,8 @@ For more information about the `[plugin.plugin_id]` section and about overriding
 
 Click **Save & test** to verify the connection. A successful test displays the message "**Zabbix API version**" followed by the detected version number. If Direct DB Connection is enabled, the message also includes the database connector type.
 
+If Zabbix responds but the Direct DB connection fails, the message shows the detected Zabbix version followed by the database error.
+
 If the test fails, refer to the [troubleshooting guide](https://grafana.com/docs/plugins/alexanderzobnin-zabbix-app/latest/troubleshooting/) for common connection issues and solutions.
 
 ## Connect through Private Data Source Connect

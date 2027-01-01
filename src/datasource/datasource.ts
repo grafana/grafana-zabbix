@@ -6,7 +6,6 @@ import * as c from './constants';
 import responseHandler from './responseHandler';
 import problemsHandler from './problemsHandler';
 import { Zabbix } from './zabbix/zabbix';
-import { ZabbixAPIError } from './zabbix/connectors/zabbix_api/zabbixAPIConnector';
 import { LegacyVariableQuery, ProblemDTO, VariableQuery, VariableQueryTypes } from './types';
 import {
   HostTagFilter,
@@ -57,6 +56,13 @@ import { AnnotationQueryEditor } from './components/AnnotationQueryEditor';
 import { trackRequest } from './tracking';
 import { from, map, merge, Observable, of, share, switchMap, takeUntil, timer } from 'rxjs';
 import { getDataSourceInstanceSettings } from '@grafana/plugin-compat/datasources';
+
+// Failed health checks carry the reason in `message`, failed requests in `data.message`
+function getTestErrorMessage(error: any): string {
+  return (
+    error?.data?.message || error?.message || (typeof error === 'string' && error) || 'Could not connect to given url'
+  );
+}
 
 export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, ZabbixDSOptions> {
   trends: boolean;
@@ -842,8 +848,16 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
   async testDatasource() {
     try {
       const testResult = await super.testDatasource();
-      const dbConnectorStatus = await this.zabbix.testDataSource();
       let message = testResult.message;
+      let dbConnectorStatus;
+      try {
+        dbConnectorStatus = await this.zabbix.testDataSource();
+      } catch (error) {
+        // Zabbix passed the test, so show its result together with the database error
+        throw new HealthCheckError(`${message}, but the Direct DB connection failed`, {
+          message: getTestErrorMessage(error),
+        });
+      }
       if (dbConnectorStatus) {
         message += `, DB connector type: ${dbConnectorStatus.dsType}, DB connector name: ${dbConnectorStatus.dsName}`;
       }
@@ -852,34 +866,14 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
         message: message,
         title: testResult.status,
       };
-    } catch (error: any) {
-      if (error instanceof ZabbixAPIError) {
-        return Promise.reject({
-          status: 'error',
-          message: error.message,
-          error: new HealthCheckError(error.message, {}),
-        });
-      } else if (error?.data?.message) {
-        return Promise.reject({
-          status: 'error',
-          message: error.data.message,
-          error: new HealthCheckError(error.data.message, {}),
-        });
-      } else if (typeof error === 'string') {
-        return Promise.reject({
-          status: 'error',
-          message: error,
-          error: new HealthCheckError(error, {}),
-        });
-      } else {
-        // Failed health checks, of Zabbix or the Direct DB data source, carry the reason in `message`
-        const message = error?.message || 'Could not connect to given url';
-        return Promise.reject({
-          status: 'error',
-          message,
-          error: new HealthCheckError(message, {}),
-        });
-      }
+    } catch (error) {
+      const healthCheckError =
+        error instanceof HealthCheckError ? error : new HealthCheckError(getTestErrorMessage(error), {});
+      return Promise.reject({
+        status: 'error',
+        message: healthCheckError.message,
+        error: healthCheckError,
+      });
     }
   }
 
