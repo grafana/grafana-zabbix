@@ -152,6 +152,54 @@ describe('ConfigEditor', () => {
     });
   });
 
+  describe('minimum role to execute scripts', () => {
+    const originalFetch = window.fetch;
+    beforeEach(() => {
+      window.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [] } as Response);
+    });
+    afterEach(() => {
+      window.fetch = originalFetch;
+    });
+
+    it('renders the setting without warnings by default', () => {
+      render(<ConfigEditor options={getDefaultOptions()} onOptionsChange={jest.fn()} />);
+
+      expect(screen.getByText('Minimum role to execute scripts')).toBeInTheDocument();
+      expect(screen.queryByText('Viewers can run scripts')).not.toBeInTheDocument();
+      expect(screen.queryByText('Per-user authentication is enabled')).not.toBeInTheDocument();
+    });
+
+    it('stores the selected role', async () => {
+      const onOptionsChange = jest.fn();
+      render(<ConfigEditor options={getDefaultOptions()} onOptionsChange={onOptionsChange} />);
+      onOptionsChange.mockClear();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Editor' }));
+
+      expect(onOptionsChange).toHaveBeenCalledWith(
+        expect.objectContaining({ jsonData: expect.objectContaining({ scriptExecutionMinRole: 'Editor' }) })
+      );
+    });
+
+    it('warns when viewers are allowed to run scripts', () => {
+      const options = getDefaultOptions();
+      options.jsonData = { ...options.jsonData, scriptExecutionMinRole: 'Viewer' };
+
+      render(<ConfigEditor options={options} onOptionsChange={jest.fn()} />);
+
+      expect(screen.getByText('Viewers can run scripts')).toBeInTheDocument();
+    });
+
+    it('explains that Zabbix enforces script permissions with per-user auth', () => {
+      const options = getDefaultOptions();
+      options.jsonData = { ...options.jsonData, perUserAuth: true };
+
+      render(<ConfigEditor options={options} onOptionsChange={jest.fn()} />);
+
+      expect(screen.getByText('Per-user authentication is enabled')).toBeInTheDocument();
+    });
+  });
+
   describe('Direct DB datasource selection', () => {
     beforeEach(() => {
       // List items don't include the numeric id

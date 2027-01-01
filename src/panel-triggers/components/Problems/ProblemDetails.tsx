@@ -147,37 +147,41 @@ export const ProblemDetails = ({
             <div className="problem-actions-left">
               <ExploreButton problem={problem} panelId={panelId} range={timeRange} />
             </div>
-            {problem.showAckButton && (
+            {(problem.showScriptButton || problem.showAckButton) && (
               <div className="problem-actions">
-                <ModalController>
-                  {({ showModal, hideModal }) => (
-                    <ExecScriptButton
-                      className="problem-action-button"
-                      onClick={() => {
-                        showModal(ExecScriptModal, {
-                          getScripts: getScriptsInternal,
-                          onSubmit: onExecuteScriptInternal,
-                          onDismiss: hideModal,
-                        });
-                      }}
-                    />
-                  )}
-                </ModalController>
-                <ModalController>
-                  {({ showModal, hideModal }) => (
-                    <AckButton
-                      className="problem-action-button"
-                      onClick={() => {
-                        showModal(AckModal, {
-                          ...getAckModalActionProps(problem, panelProblems),
-                          severity: problemSeverity,
-                          onSubmit: ackProblem,
-                          onDismiss: hideModal,
-                        });
-                      }}
-                    />
-                  )}
-                </ModalController>
+                {problem.showScriptButton && (
+                  <ModalController>
+                    {({ showModal, hideModal }) => (
+                      <ExecScriptButton
+                        className="problem-action-button"
+                        onClick={() => {
+                          showModal(ExecScriptModal, {
+                            getScripts: getScriptsInternal,
+                            onSubmit: onExecuteScriptInternal,
+                            onDismiss: hideModal,
+                          });
+                        }}
+                      />
+                    )}
+                  </ModalController>
+                )}
+                {problem.showAckButton && (
+                  <ModalController>
+                    {({ showModal, hideModal }) => (
+                      <AckButton
+                        className="problem-action-button"
+                        onClick={() => {
+                          showModal(AckModal, {
+                            ...getAckModalActionProps(problem, panelProblems),
+                            severity: problemSeverity,
+                            onSubmit: ackProblem,
+                            onDismiss: hideModal,
+                          });
+                        }}
+                      />
+                    )}
+                  </ModalController>
+                )}
               </div>
             )}
             <ProblemStatusBar problem={problem} alerts={alerts} className={compactStatusBar && 'compact'} />

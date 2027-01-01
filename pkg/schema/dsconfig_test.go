@@ -35,6 +35,7 @@ type zabbixJSONDataConformance struct {
 	QueryTimeout                int64                    `json:"queryTimeout,omitempty"`
 	DisableDataAlignment        bool                     `json:"disableDataAlignment,omitempty"`
 	DisableReadOnlyUsersAck     bool                     `json:"disableReadOnlyUsersAck,omitempty"`
+	ScriptExecutionMinRole      string                   `json:"scriptExecutionMinRole,omitempty"`
 	PerUserAuth                 bool                     `json:"perUserAuth,omitempty"`
 	PerUserAuthField            string                   `json:"perUserAuthField,omitempty"`
 	PerUserAuthExcludeUsers     []string                 `json:"perUserAuthExcludeUsers,omitempty"`

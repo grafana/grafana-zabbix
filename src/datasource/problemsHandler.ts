@@ -122,6 +122,13 @@ export function setAckButtonStatus(triggers, showAckButton) {
   return triggers;
 }
 
+export function setScriptButtonStatus(triggers, showScriptButton: boolean) {
+  _.each(triggers, (trigger) => {
+    trigger.showScriptButton = showScriptButton;
+  });
+  return triggers;
+}
+
 export function setActionCapabilities(triggers, actionCapabilities: ProblemActionCapabilities) {
   _.each(triggers, (trigger) => {
     trigger.actionCapabilities = actionCapabilities;
@@ -327,6 +334,7 @@ const problemsHandler = {
   formatAcknowledges,
   setMaintenanceStatus,
   setAckButtonStatus,
+  setScriptButtonStatus,
   setActionCapabilities,
   filterTriggersPre,
   sortProblems,

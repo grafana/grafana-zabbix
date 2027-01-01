@@ -81,11 +81,17 @@ func (ds *ZabbixDatasource) ZabbixAPIHandler(rw http.ResponseWriter, req *http.R
 
 	// Block mutating methods (script.execute, event.acknowledge) for callers
 	// whose Grafana role is too low, before anything reaches Zabbix.
+	user := backend.UserFromContext(ctx)
 	role := ""
-	if user := backend.UserFromContext(ctx); user != nil {
+	if user != nil {
 		role = user.Role
 	}
-	if err := authorizeAPIMethod(reqData.Method, role, dsInstance.Settings.DisableReadOnlyUsersAck); err != nil {
+	authzOpts := apiAuthzOptions{
+		DisableReadOnlyAck:        dsInstance.Settings.DisableReadOnlyUsersAck,
+		ScriptMinRole:             dsInstance.Settings.ScriptExecutionMinRole,
+		ZabbixEnforcesPermissions: perUserAuthApplies(user, dsInstance.Settings),
+	}
+	if err := authorizeAPIMethod(reqData.Method, role, authzOpts); err != nil {
 		ds.logger.Warn("Blocked method for insufficient role", "method", reqData.Method, "role", role)
 		writeError(rw, http.StatusForbidden, err)
 		return

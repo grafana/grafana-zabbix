@@ -301,8 +301,28 @@ These settings are under **Additional settings** > **Other**.
 | Setting | Description |
 |---------|-------------|
 | **Disable acknowledges for read-only users** | Prevents non-editor users from acknowledging problems in Grafana. |
+| **Minimum role to execute scripts** | The lowest Grafana organization role that can run Zabbix scripts from the Problems panel. Values: **Admin** (default), **Editor**, or **Viewer**. Refer to [Control who can run scripts](#control-who-can-run-scripts). |
 | **Disable data alignment** | Disables automatic alignment of time series points to the start of their collection interval. Data alignment is required for stacked graphs to render correctly. You can also toggle this per query in the query options. |
 | **Show problem annotations on metric panels** | Turns on [panel problem annotations](https://grafana.com/docs/plugins/alexanderzobnin-zabbix-app/latest/annotations/#annotate-a-panel-with-its-items-problems) for every Metrics and Item ID query that doesn't set them itself, on panels that draw annotations: time series, candlestick, heatmap, state timeline, and status history. Each query can still turn them on or off in its **Problem annotations** section. Off by default. When on, each of these panels that uses this data source makes up to two extra Zabbix API calls per refresh. |
+
+### Control who can run scripts
+
+The Problems panel can run Zabbix scripts, such as `ping` or `traceroute`, on the host of a problem. Scripts run on your monitored hosts, so the plugin checks the Grafana user's organization role before it sends the request to Zabbix.
+
+How the check works depends on which Zabbix credentials the request uses:
+
+- **Shared credentials** (per-user authentication off, or the user is in **Exclude users from per-user authentication**): Zabbix sees every request as the stored Zabbix user and can't tell Grafana users apart. The plugin allows the request only if the user's organization role is at least **Minimum role to execute scripts**. By default, only organization admins can run scripts.
+- **Per-user authentication**: the request runs as the user's own Zabbix user, so Zabbix decides. The user's Zabbix user role must allow **Execute scripts**, and the script's **User group** and **Required host permissions** must match the user. The plugin doesn't apply **Minimum role to execute scripts** to these users.
+
+Users who can't run scripts don't see the **Execute script** button in the Problems panel.
+
+{{< admonition type="warning" >}}
+If you set **Minimum role to execute scripts** to **Viewer**, anyone who can open a dashboard that uses this data source can run any script that the stored Zabbix user can run, on any host that user can reach. Limit the stored Zabbix user's scripts and host permissions accordingly, or use per-user authentication so that Zabbix checks each user's own permissions.
+{{< /admonition >}}
+
+{{< admonition type="warning" >}}
+Per-user authentication trusts the Grafana username or email to identify the Zabbix user. Grafana users who can edit their own profile could change it to match another Zabbix user and run scripts with that user's permissions. Use per-user authentication only when an external authentication provider, such as SSO or LDAP, manages your Grafana users, so that they can't change these fields themselves.
+{{< /admonition >}}
 
 ## Configure gRPC message size limits
 
@@ -369,6 +389,8 @@ datasources:
       dbConnectionDatasourceName: <DB_DATASOURCE_NAME>
       dbConnectionRetentionPolicy: ''
       disableReadOnlyUsersAck: false
+      # Lowest Grafana org role that can run Zabbix scripts: Admin (default), Editor or Viewer
+      scriptExecutionMinRole: Admin
       disableDataAlignment: false
       # Optional: global severity name and color overrides for Problems panels
       severityOverrides:
@@ -413,6 +435,7 @@ The following table lists all available `jsonData` and `secureJsonData` fields f
 | `dbConnectionDatasourceName` | `jsonData` | Name of the Grafana data source for the Zabbix database. Resolved to a UID at runtime when `dbConnectionDatasourceUID` isn't set. |
 | `dbConnectionRetentionPolicy` | `jsonData` | InfluxDB retention policy name for long-term data. |
 | `disableReadOnlyUsersAck` | `jsonData` | Disable acknowledges for read-only users. Default: `false`. |
+| `scriptExecutionMinRole` | `jsonData` | Lowest Grafana organization role that can run Zabbix scripts when the request uses the shared credentials. Values: `Admin` (default), `Editor`, or `Viewer`. Any other value is treated as `Admin`. |
 | `disableDataAlignment` | `jsonData` | Disable time series data alignment. Default: `false`. |
 | `problemAnnotationsByDefault` | `jsonData` | Show problem annotations on Metrics and Item ID queries that don't set them themselves. Default: `false`. |
 | `perUserAuth` | `jsonData` | Enable per-user authentication. Default: `false`. |

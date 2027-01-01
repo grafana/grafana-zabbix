@@ -27,6 +27,9 @@ type ZabbixDatasourceSettingsDTO struct {
 	PerUserAuth             bool     `json:"perUserAuth"`
 	PerUserAuthField        string   `json:"perUserAuthField"`
 	PerUserAuthExcludeUsers []string `json:"perUserAuthExcludeUsers"`
+	// ScriptExecutionMinRole is the lowest Grafana org role allowed to run Zabbix
+	// scripts (Admin, Editor or Viewer). Empty or unknown values mean Admin.
+	ScriptExecutionMinRole string `json:"scriptExecutionMinRole"`
 }
 
 // ZabbixDatasourceSettings model
@@ -49,4 +52,7 @@ type ZabbixDatasourceSettings struct {
 	PerUserAuth             bool     `json:"perUserAuth"`
 	PerUserAuthField        string   `json:"perUserAuthField"`
 	PerUserAuthExcludeUsers []string `json:"perUserAuthExcludeUsers"`
+	// ScriptExecutionMinRole is the lowest Grafana org role allowed to run Zabbix
+	// scripts (Admin, Editor or Viewer). Empty or unknown values mean Admin.
+	ScriptExecutionMinRole string `json:"scriptExecutionMinRole"`
 }

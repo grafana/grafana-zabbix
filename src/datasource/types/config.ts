@@ -45,6 +45,11 @@ export type ZabbixDSOptions = {
   perUserAuthField?: 'username' | 'email';
   perUserAuthExcludeUsers?: string[];
   /**
+   * Lowest Grafana org role allowed to run Zabbix scripts from Problems panels.
+   * Unset means Admin. With per-user auth, it only applies to users excluded from it.
+   */
+  scriptExecutionMinRole?: ScriptExecutionMinRole;
+  /**
    * Global overrides for the problem severity names and colors used by Problems panels
    * that query this data source. Entries only need to set the fields they override;
    * unset fields keep the plugin defaults. Panels that already have their own custom
@@ -79,3 +84,6 @@ interface OldDBConnection {
 type ZabbixSecureJSONDataKeys = 'password' | 'apiToken';
 
 export type ZabbixSecureJSONData = Partial<Record<ZabbixSecureJSONDataKeys, string>>;
+
+/** Grafana org roles that can be set as the minimum role for running Zabbix scripts. */
+export type ScriptExecutionMinRole = 'Admin' | 'Editor' | 'Viewer';

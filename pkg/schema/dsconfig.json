@@ -295,6 +295,38 @@
       }
     },
     {
+      "id": "other.scriptExecutionMinRole",
+      "key": "scriptExecutionMinRole",
+      "label": "Minimum role to execute scripts",
+      "description": "Lowest Grafana organization role that can run Zabbix scripts from the Problems panel when the request uses the shared Zabbix credentials. Any other value is treated as Admin. Not applied to users authenticated with perUserAuth, whose script permissions Zabbix enforces.",
+      "valueType": "string",
+      "target": "jsonData",
+      "defaultValue": "Admin",
+      "validations": [
+        {
+          "type": "allowedValues",
+          "values": ["Admin", "Editor", "Viewer"]
+        }
+      ],
+      "ui": {
+        "component": "select",
+        "options": [
+          {
+            "label": "Admin",
+            "value": "Admin"
+          },
+          {
+            "label": "Editor",
+            "value": "Editor"
+          },
+          {
+            "label": "Viewer",
+            "value": "Viewer"
+          }
+        ]
+      }
+    },
+    {
       "id": "other.disableDataAlignment",
       "key": "disableDataAlignment",
       "label": "Disable data alignment",
@@ -487,11 +519,12 @@
     {
       "id": "other",
       "title": "Other & Per-User Authentication",
-      "description": "Problem acknowledgment permissions, data alignment, problem annotations, per-user Zabbix RBAC, and Private Data Source Connect.",
+      "description": "Problem acknowledgment and script execution permissions, data alignment, problem annotations, per-user Zabbix RBAC, and Private Data Source Connect.",
       "order": 8,
       "optional": true,
       "fieldRefs": [
         "other.disableReadOnlyUsersAck",
+        "other.scriptExecutionMinRole",
         "other.disableDataAlignment",
         "other.problemAnnotationsByDefault",
         "perUserAuth.enabled",
