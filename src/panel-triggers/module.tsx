@@ -103,12 +103,28 @@ export const plugin = new PanelPlugin<ProblemsPanelOptions, {}>(ProblemsPanel)
         description: `Format problem description and other data as HTML. Use with caution, it's potential cross-site scripting (XSS) vulnerability.`,
         defaultValue: defaultPanelOptions.allowDangerousHTML,
       })
+      .addBooleanSwitch({
+        path: 'autoAllColumns',
+        name: 'Auto width for all columns',
+        description:
+          'Size columns using the current page of results and wrap long text. Turn off to restore saved widths.',
+        defaultValue: defaultPanelOptions.autoAllColumns,
+        showIf: (options) => options.layout === 'table',
+      })
+      .addBooleanSwitch({
+        path: 'autoProblemWidth',
+        name: 'Auto width for Problem',
+        description:
+          'Fill the remaining table width (minimum 200 px). Turn off to use the saved Problem width or resize it manually.',
+        defaultValue: defaultPanelOptions.autoProblemWidth,
+        showIf: (options) => options.layout === 'table' && !options.autoAllColumns,
+      })
       .addCustomEditor({
         id: 'resetColumns',
         path: 'resizedColumns',
         name: 'Reset resized columns',
         editor: ResetColumnsEditor,
-        showIf: (options) => options.layout === 'table',
+        showIf: (options) => options.layout === 'table' && !options.autoAllColumns,
       })
       .addCustomEditor({
         id: 'dataLinks',
