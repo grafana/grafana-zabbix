@@ -123,6 +123,7 @@ func newZabbixDatasourceInstance(ctx context.Context, dsSettings backend.DataSou
 // CheckHealth checks if the plugin is running properly
 func (ds *ZabbixDatasource) CheckHealth(ctx context.Context, req *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {
 	res := &backend.CheckHealthResult{}
+	ctx = withUserHeader(ctx, req.GetHTTPHeader(userHeaderName))
 
 	dsInstance, err := ds.getDSInstance(ctx, req.PluginContext)
 	if err != nil {
@@ -148,6 +149,7 @@ func (ds *ZabbixDatasource) CheckHealth(ctx context.Context, req *backend.CheckH
 func (ds *ZabbixDatasource) QueryData(ctx context.Context, req *backend.QueryDataRequest) (*backend.QueryDataResponse, error) {
 	metrics.DataSourceQueryTotal.WithLabelValues("metrics").Inc()
 	qdr := backend.NewQueryDataResponse()
+	ctx = withUserHeader(ctx, req.GetHTTPHeader(userHeaderName))
 
 	zabbixDS, err := ds.getDSInstance(ctx, req.PluginContext)
 	if err != nil {

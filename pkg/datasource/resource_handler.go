@@ -70,7 +70,7 @@ func (ds *ZabbixDatasource) ZabbixAPIHandler(rw http.ResponseWriter, req *http.R
 		return
 	}
 
-	ctx := req.Context()
+	ctx := withUserHeader(req.Context(), req.Header.Get(userHeaderName))
 	pluginCxt := backend.PluginConfigFromContext(ctx)
 	dsInstance, err := ds.getDSInstance(ctx, pluginCxt)
 	if err != nil {
@@ -154,7 +154,7 @@ func (ds *ZabbixDatasource) DBConnectionPostProcessingHandler(rw http.ResponseWr
 		return
 	}
 
-	ctx := req.Context()
+	ctx := withUserHeader(req.Context(), req.Header.Get(userHeaderName))
 	pluginCxt := backend.PluginConfigFromContext(ctx)
 	dsInstance, err := ds.getDSInstance(ctx, pluginCxt)
 	if err != nil {
