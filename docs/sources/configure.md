@@ -185,6 +185,18 @@ These settings apply to the HTTP connection between Grafana and the Zabbix web s
 | **User** and **Password** | (Basic authentication only) The credentials that the reverse proxy expects. The password is stored securely in Grafana. |
 | **HTTP headers** | Custom headers sent with every request to the Zabbix API, for example a token that a reverse proxy requires. Header values are stored securely in Grafana. |
 
+### Identify the Grafana user in Zabbix web server logs
+
+To see which Grafana user started each Zabbix API request, enable [`send_user_header`](https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/#send_user_header) in the Grafana configuration file and restart Grafana. The plugin then sends the user's login in the `X-Grafana-User` header, which you can add to the access log of the Zabbix web server or reverse proxy.
+
+The header is for logging only: it doesn't change the Zabbix user or permissions that a query runs with. To use the permissions of each user, refer to [Configure per-user authentication](#configure-per-user-authentication).
+
+Some requests don't include the header or don't reach the web server:
+
+- Requests without a signed-in user, such as alert rule evaluations and anonymous access, don't include the header.
+- The plugin caches host groups, hosts, items, and other metadata, so only the request that fills the cache reaches Zabbix.
+- Direct DB Connection queries for history and trends go to the database, not to the web server.
+
 ## Configure per-user authentication
 
 Per-user authentication maps each Grafana user to a Zabbix user so that queries respect the role-based access control (RBAC) already configured in Zabbix. When enabled, the plugin authenticates to the Zabbix API as the matching Zabbix user instead of using the shared credentials configured in the **Auth type** section. Find these settings under **Additional settings** > **Per-user authentication**.
