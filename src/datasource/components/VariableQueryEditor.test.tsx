@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ZabbixVariableQueryEditor } from './VariableQueryEditor';
 import { VariableQueryTypes } from '../types';
 import { HostTagOperatorValue } from './QueryEditor/types';
@@ -102,5 +102,52 @@ describe('ZabbixVariableQueryEditor', () => {
     await waitFor(() => expect(operatorInput.getAttribute('data-options')).toContain('Does not equal'));
     expect(operatorInput.getAttribute('data-options')).not.toContain('"Not equal"');
     expect(datasource.zabbix.getVersion).toHaveBeenCalled();
+  });
+
+  describe('Only enabled hosts', () => {
+    const renderWithHosts = (query: any) => {
+      const onChange = jest.fn();
+      const datasource = {
+        zabbix: {
+          getVersion: jest.fn().mockResolvedValue('7.0.0'),
+          getAllHosts: jest.fn().mockResolvedValue([]),
+          isZabbix54OrHigherSync: () => true,
+        },
+      };
+      render(<ZabbixVariableQueryEditor query={query} onChange={onChange} datasource={datasource} templateSrv={{}} />);
+      return onChange;
+    };
+
+    it.each([
+      VariableQueryTypes.Host,
+      VariableQueryTypes.Application,
+      VariableQueryTypes.ItemTag,
+      VariableQueryTypes.Item,
+      VariableQueryTypes.ItemValues,
+    ])('is off for a saved %s query and saves the choice', async (queryType) => {
+      const onChange = renderWithHosts({ queryType, group: 'G', host: '/.*/' });
+      const toggle = await screen.findByLabelText('Only enabled hosts');
+      expect(toggle).not.toBeChecked();
+
+      fireEvent.click(toggle);
+
+      expect(onChange).toHaveBeenCalledWith(
+        expect.objectContaining({ queryType, host: '/.*/', onlyEnabledHosts: true }),
+        `Zabbix - ${queryType}`
+      );
+      expect(toggle).toBeChecked();
+    });
+
+    it('shows the saved choice', async () => {
+      renderWithHosts({ queryType: VariableQueryTypes.Host, group: 'G', host: '/.*/', onlyEnabledHosts: true });
+
+      expect(await screen.findByLabelText('Only enabled hosts')).toBeChecked();
+    });
+
+    it('is hidden for Group queries', () => {
+      renderEditor({ queryType: VariableQueryTypes.Group, group: 'G' });
+
+      expect(screen.queryByLabelText('Only enabled hosts')).not.toBeInTheDocument();
+    });
   });
 });

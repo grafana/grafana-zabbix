@@ -30,6 +30,7 @@ export class ZabbixVariableQueryEditor extends PureComponent<VariableQueryProps,
     item: '',
     showDisabledItems: false,
     hostTags: [],
+    onlyEnabledHosts: false,
   };
 
   constructor(props: VariableQueryProps) {
@@ -79,7 +80,18 @@ export class ZabbixVariableQueryEditor extends PureComponent<VariableQueryProps,
   };
 
   buildQueryModel(overrides: Partial<VariableQuery> = {}): VariableQuery {
-    const { queryType, group, host, application, itemTag, item, showDisabledItems, hostTags, evaltype } = this.state;
+    const {
+      queryType,
+      group,
+      host,
+      application,
+      itemTag,
+      item,
+      showDisabledItems,
+      hostTags,
+      evaltype,
+      onlyEnabledHosts,
+    } = this.state;
     return {
       queryType,
       group,
@@ -90,6 +102,7 @@ export class ZabbixVariableQueryEditor extends PureComponent<VariableQueryProps,
       showDisabledItems,
       hostTags,
       evaltype,
+      onlyEnabledHosts,
       ...overrides,
     };
   }
@@ -124,6 +137,13 @@ export class ZabbixVariableQueryEditor extends PureComponent<VariableQueryProps,
     this.props.onChange(queryModel, `Zabbix - ${queryModel.queryType}`);
   };
 
+  handleOnlyEnabledHostsChange = (evt: React.FormEvent<HTMLInputElement>) => {
+    const onlyEnabledHosts = evt.currentTarget.checked;
+    this.setState({ ...this.state, onlyEnabledHosts });
+    const queryModel = this.buildQueryModel({ onlyEnabledHosts });
+    this.props.onChange(queryModel, `Zabbix - ${queryModel.queryType}`);
+  };
+
   handleHostTagsChange = (hostTags: HostTagFilter[]) => {
     // Skip no-op emits.
     if (hostTagFiltersEqual(this.state.hostTags, hostTags)) {
@@ -155,6 +175,7 @@ export class ZabbixVariableQueryEditor extends PureComponent<VariableQueryProps,
       showDisabledItems,
       hostTags,
       evaltype,
+      onlyEnabledHosts,
     } = this.state;
     const { datasource } = this.props;
     const supportsItemTags = datasource?.zabbix?.isZabbix54OrHigherSync() || false;
@@ -206,6 +227,18 @@ export class ZabbixVariableQueryEditor extends PureComponent<VariableQueryProps,
                 value={host}
                 onChange={(evt) => this.handleQueryUpdate(evt, 'host')}
                 onBlur={this.handleQueryChange}
+              />
+            </InlineField>
+          </InlineFieldRow>
+        )}
+
+        {selectedQueryType.value !== VariableQueryTypes.Group && (
+          <InlineFieldRow>
+            <InlineField label="Only enabled hosts" labelWidth={18} style={{ alignItems: 'center' }}>
+              <Switch
+                id="zabbix-variable-only-enabled-hosts"
+                value={onlyEnabledHosts}
+                onChange={this.handleOnlyEnabledHostsChange}
               />
             </InlineField>
           </InlineFieldRow>

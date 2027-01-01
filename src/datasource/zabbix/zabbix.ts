@@ -436,11 +436,12 @@ export class Zabbix implements ZabbixConnector {
     groupFilter: string,
     getHostTags?: boolean,
     hostTagFilters?: HostTagFilter[],
-    evalType?: ZabbixTagEvalType
+    evalType?: ZabbixTagEvalType,
+    onlyEnabledHosts?: boolean
   ): Promise<Host[]> {
     return this.getGroups(groupFilter).then((groups) => {
       const groupids = _.map(groups, 'groupid');
-      return this.zabbixAPI.getHosts(groupids, getHostTags, hostTagFilters, evalType);
+      return this.zabbixAPI.getHosts(groupids, getHostTags, hostTagFilters, evalType, onlyEnabledHosts);
     });
   }
 
@@ -448,9 +449,10 @@ export class Zabbix implements ZabbixConnector {
     groupFilter?: string,
     hostFilter?: string,
     hostTagFilters?: HostTagFilter[],
-    evalType?: ZabbixTagEvalType
+    evalType?: ZabbixTagEvalType,
+    onlyEnabledHosts?: boolean
   ): Promise<any[]> {
-    return this.getAllHosts(groupFilter, false, hostTagFilters, evalType).then((hosts) =>
+    return this.getAllHosts(groupFilter, false, hostTagFilters, evalType, onlyEnabledHosts).then((hosts) =>
       findByFilter(hosts, hostFilter)
     );
   }
@@ -480,12 +482,13 @@ export class Zabbix implements ZabbixConnector {
     hostFilter?,
     appFilter?,
     hostTagFilters?: HostTagFilter[],
-    evalType?: ZabbixTagEvalType
+    evalType?: ZabbixTagEvalType,
+    onlyEnabledHosts?: boolean
   ): Promise<AppsResponse> {
     await this.getVersion();
     const skipAppFilter = !this.supportsApplications();
 
-    return this.getHosts(groupFilter, hostFilter, hostTagFilters, evalType).then((hosts) => {
+    return this.getHosts(groupFilter, hostFilter, hostTagFilters, evalType, onlyEnabledHosts).then((hosts) => {
       const hostids = _.map(hosts, 'hostid');
       if (appFilter && !skipAppFilter) {
         return this.zabbixAPI.getApps(hostids).then((apps) => filterByQuery(apps, appFilter));
@@ -514,11 +517,13 @@ export class Zabbix implements ZabbixConnector {
     hostFilter?,
     itemTagFilter?,
     hostTagFilters?: HostTagFilter[],
-    evalType?: ZabbixTagEvalType
+    evalType?: ZabbixTagEvalType,
+    onlyEnabledHosts?: boolean
   ) {
     const items = await this.getAllItems(groupFilter, hostFilter, null, null, {
       hostTags: hostTagFilters,
       evaltype: evalType,
+      onlyEnabledHosts,
     });
     let tags: ZBXItemTag[] = _.flatten(
       items.map((item: ZBXItem) => {
@@ -545,7 +550,13 @@ export class Zabbix implements ZabbixConnector {
       return this.getAllItemsBefore54(groupFilter, hostFilter, appFilter, itemTagFilter, options);
     }
 
-    const hosts = await this.getHosts(groupFilter, hostFilter, options.hostTags, options.evaltype);
+    const hosts = await this.getHosts(
+      groupFilter,
+      hostFilter,
+      options.hostTags,
+      options.evaltype,
+      options.onlyEnabledHosts
+    );
     if (!hosts || hosts.length === 0) {
       return [];
     }
@@ -553,7 +564,14 @@ export class Zabbix implements ZabbixConnector {
 
     // Support regexp in tags
     if (utils.isRegex(itemTagFilter)) {
-      const tags = await this.getItemTags(groupFilter, hostFilter, itemTagFilter, options.hostTags, options.evaltype);
+      const tags = await this.getItemTags(
+        groupFilter,
+        hostFilter,
+        itemTagFilter,
+        options.hostTags,
+        options.evaltype,
+        options.onlyEnabledHosts
+      );
       if (tags.length === 0) {
         return [];
       }
@@ -576,7 +594,14 @@ export class Zabbix implements ZabbixConnector {
   }
 
   async getAllItemsBefore54(groupFilter, hostFilter, appFilter, itemTagFilter, options: any = {}) {
-    const apps = await this.getApps(groupFilter, hostFilter, appFilter, options.hostTags, options.evaltype);
+    const apps = await this.getApps(
+      groupFilter,
+      hostFilter,
+      appFilter,
+      options.hostTags,
+      options.evaltype,
+      options.onlyEnabledHosts
+    );
     let items: any[];
 
     if (apps.appFilterEmpty) {

@@ -481,6 +481,28 @@ describe('Zabbix API connector', () => {
       });
     });
 
+    it('asks Zabbix for monitored hosts only when onlyEnabledHosts is on', async () => {
+      const zabbixAPIConnector = new ZabbixAPIConnector('admin', true, resourceClient);
+      zabbixAPIConnector.request = jest.fn().mockResolvedValue([]);
+
+      await zabbixAPIConnector.getHosts(['1'], false, undefined, undefined, true);
+
+      expect(zabbixAPIConnector.request).toHaveBeenCalledWith(
+        'host.get',
+        expect.objectContaining({ groupids: ['1'], monitored_hosts: true })
+      );
+    });
+
+    it('omits monitored_hosts when onlyEnabledHosts is off, because Zabbix also filters on false', async () => {
+      const zabbixAPIConnector = new ZabbixAPIConnector('admin', true, resourceClient);
+      const request = jest.fn().mockResolvedValue([]);
+      zabbixAPIConnector.request = request;
+
+      await zabbixAPIConnector.getHosts(['1'], false, undefined, undefined, false);
+
+      expect(request.mock.calls[0][1]).not.toHaveProperty('monitored_hosts');
+    });
+
     it('requests direct and inherited tags when getHostTags is true', async () => {
       const zabbixAPIConnector = new ZabbixAPIConnector('admin', true, resourceClient);
       zabbixAPIConnector.request = jest.fn().mockResolvedValue([]);
