@@ -457,6 +457,11 @@ export function convertToWide(data: MutableDataFrame[]): DataFrame[] {
     length: timeField.values.length,
   };
 
+  const notices = data.flatMap((f) => f.meta?.notices ?? []);
+  if (notices.length) {
+    frame.meta = { notices };
+  }
+
   return [frame];
 }
 

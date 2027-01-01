@@ -105,6 +105,7 @@ export interface ZabbixQueryOptions {
   showDisabledItems?: boolean;
   skipEmptyValues?: boolean;
   disableDataAlignment?: boolean;
+  carryLastValue?: boolean;
   useZabbixValueMapping?: boolean;
   useTrends?: 'default' | 'true' | 'false';
   // Problems options

@@ -36,10 +36,11 @@ const trendsOptions: Array<ComboboxOption<string>> = [
 interface Props {
   queryType: string;
   queryOptions: ZabbixQueryOptions;
+  directDB?: boolean;
   onChange: (options: ZabbixQueryOptions) => void;
 }
 
-export const QueryOptionsEditor = ({ queryType, queryOptions, onChange }: Props) => {
+export const QueryOptionsEditor = ({ queryType, queryOptions, directDB, onChange }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
   const styles = useStyles2(getStyles);
 
@@ -127,6 +128,19 @@ export const QueryOptionsEditor = ({ queryType, queryOptions, onChange }: Props)
             onChange={() => onChange({ ...queryOptions, disableDataAlignment: !queryOptions.disableDataAlignment })}
           />
         </InlineField>
+        {queryType !== c.MODE_ITSERVICE && !directDB && (
+          <InlineField
+            label="Carry last value forward"
+            labelWidth={24}
+            tooltip="Keep each value until the next one, starting with the last value from up to 7 days before the time range. Use it for items that discard unchanged values. An item that stopped reporting looks the same as an unchanged one."
+          >
+            <InlineSwitch
+              data-testid="zabbix-carry-last-value"
+              value={queryOptions.carryLastValue}
+              onChange={() => onChange({ ...queryOptions, carryLastValue: !queryOptions.carryLastValue })}
+            />
+          </InlineField>
+        )}
       </>
     );
   };

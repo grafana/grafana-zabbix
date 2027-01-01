@@ -85,6 +85,7 @@ type QueryOptions struct {
 	DisableDataAlignment  bool   `json:"disableDataAlignment"`
 	UseZabbixValueMapping bool   `json:"useZabbixValueMapping"`
 	UseTrends             string `json:"useTrends"`
+	CarryLastValue        bool   `json:"carryLastValue"`
 }
 
 // QueryOptions model
