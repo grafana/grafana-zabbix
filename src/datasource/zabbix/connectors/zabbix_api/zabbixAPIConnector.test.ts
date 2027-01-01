@@ -866,6 +866,36 @@ describe('Zabbix API connector', () => {
       expect(postResource).toHaveBeenCalledTimes(3); // initial attempt + 2 retries
     });
 
+    it('applies full jitter to retry backoff delays', async () => {
+      jest.useFakeTimers();
+      const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0.5);
+      try {
+        postResource
+          .mockRejectedValueOnce({ status: 503 })
+          .mockRejectedValueOnce({ status: 503 })
+          .mockResolvedValueOnce({ result: 'ok' });
+
+        const connector = new ZabbixAPIConnector('admin', true, resourceClient);
+        const resultPromise = connector.backendAPIRequest('host.get', {});
+
+        // First delay: 0.5 * 300ms = 150ms.
+        await jest.advanceTimersByTimeAsync(149);
+        expect(postResource).toHaveBeenCalledTimes(1);
+        await jest.advanceTimersByTimeAsync(1);
+        expect(postResource).toHaveBeenCalledTimes(2);
+
+        // Second delay: 0.5 * 900ms = 450ms.
+        await jest.advanceTimersByTimeAsync(449);
+        expect(postResource).toHaveBeenCalledTimes(2);
+        await jest.advanceTimersByTimeAsync(1);
+
+        expect(await resultPromise).toBe('ok');
+        expect(postResource).toHaveBeenCalledTimes(3);
+      } finally {
+        randomSpy.mockRestore();
+      }
+    });
+
     it('does not retry a non-transient error, e.g. a 400 validation/guardrail error', async () => {
       postResource.mockRejectedValue({ status: 400, data: { message: 'bad request' } });
 

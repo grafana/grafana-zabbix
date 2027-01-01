@@ -193,6 +193,7 @@ export const ConfigEditor = (props: Props) => {
       jsonData.cacheTTL ||
       jsonData.timeout ||
       jsonData.queryTimeout ||
+      jsonData.maxConcurrentRequests ||
       jsonData.trendsFrom ||
       jsonData.trendsRange ||
       jsonData.trends === false ||
@@ -501,6 +502,29 @@ export const ConfigEditor = (props: Props) => {
                     jsonData: {
                       ...options.jsonData,
                       queryTimeout: parseInt(event.currentTarget.value, 10) || undefined,
+                    },
+                  });
+                }}
+              />
+            </Field>
+
+            <Field
+              label="Max Concurrent API Requests"
+              description="Maximum number of simultaneous requests sent from this data source instance to the Zabbix API. Additional requests wait in a queue instead of overwhelming PHP-FPM. Default is 20"
+            >
+              <Input
+                id="zabbix-max-concurrent-requests"
+                name="maxConcurrentRequests"
+                type="number"
+                value={options.jsonData.maxConcurrentRequests}
+                placeholder="20"
+                aria-label="Max Concurrent API Requests"
+                onChange={(event) => {
+                  onOptionsChange({
+                    ...options,
+                    jsonData: {
+                      ...options.jsonData,
+                      maxConcurrentRequests: parseInt(event.currentTarget.value, 10) || undefined,
                     },
                   });
                 }}

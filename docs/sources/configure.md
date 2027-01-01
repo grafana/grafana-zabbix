@@ -227,6 +227,9 @@ Under **Additional settings** > **Query options**, you can set the maximum execu
 | Setting | Description |
 |---------|-------------|
 | **Query Timeout** | Maximum execution time in seconds for database queries. Queries exceeding this limit are automatically terminated. Default: `60`. |
+| **Max Concurrent API Requests** | Maximum number of simultaneous requests sent from this data source instance to the Zabbix API. Additional requests wait in a queue and respect the query timeout and request cancellation. Set to `20` by default to protect PHP-FPM pools on smaller Zabbix installations from dashboard bursts; raise it for larger Zabbix installations. |
+
+Overlapping identical read requests (`*.get` methods) are coalesced into a single in-flight Zabbix API call per data source instance, while results are still cached separately per per-user token when per-user authentication is enabled. Transient `502` and `504` responses are retried up to twice with jittered backoff for read-only methods only (`503` is not retried by the backend because nginx `limit_req` returns it by default); mutating calls are never retried on HTTP status responses.
 
 ## Configure Direct DB Connection
 
@@ -408,6 +411,7 @@ The following table lists all available `jsonData` and `secureJsonData` fields f
 | `cacheTTL` | `jsonData` | Cache lifetime for metric names. Default: `1h`. |
 | `timeout` | `jsonData` | Zabbix API connection timeout in seconds. Default: `30`. |
 | `queryTimeout` | `jsonData` | Maximum execution time for database queries in seconds. Default: `60`. |
+| `maxConcurrentRequests` | `jsonData` | Maximum number of simultaneous API requests sent from this data source instance to Zabbix. Additional requests queue (respecting query timeout and context cancellation). Default: `20`. |
 | `dbConnectionEnable` | `jsonData` | Enable Direct DB Connection. Default: `false`. |
 | `dbConnectionDatasourceUID` | `jsonData` | UID of the Grafana data source for the Zabbix database. Preferred over `dbConnectionDatasourceName`. |
 | `dbConnectionDatasourceName` | `jsonData` | Name of the Grafana data source for the Zabbix database. Resolved to a UID at runtime when `dbConnectionDatasourceUID` isn't set. |

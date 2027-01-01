@@ -87,7 +87,7 @@ func NewZabbixClientWithHandler(t *testing.T, handler func(ApiRequestPayload) st
 	require.NoError(t, err)
 
 	client.api.SetAuth("test")
-	client.version = 60
+	client.version.Store(60)
 
 	return client
 }

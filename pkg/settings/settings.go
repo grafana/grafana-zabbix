@@ -91,6 +91,15 @@ func ReadZabbixSettings(dsInstanceSettings *backend.DataSourceInstanceSettings) 
 		queryTimeout = 60
 	}
 
+	maxConcurrentRequests, err := parseTimeoutValue(zabbixSettingsDTO.MaxConcurrentRequests, 20, "maxConcurrentRequests")
+	if err != nil {
+		return nil, err
+	}
+	// Default to 20 concurrent requests if maxConcurrentRequests is 0 or negative
+	if maxConcurrentRequests <= 0 {
+		maxConcurrentRequests = 20
+	}
+
 	zabbixSettings := &ZabbixDatasourceSettings{
 		AuthType:                zabbixSettingsDTO.AuthType,
 		Trends:                  zabbixSettingsDTO.Trends,
@@ -99,6 +108,7 @@ func ReadZabbixSettings(dsInstanceSettings *backend.DataSourceInstanceSettings) 
 		CacheTTL:                cacheTTL,
 		Timeout:                 time.Duration(timeout) * time.Second,
 		QueryTimeout:            time.Duration(queryTimeout) * time.Second,
+		MaxConcurrentRequests:   int(maxConcurrentRequests),
 		DisableDataAlignment:    zabbixSettingsDTO.DisableDataAlignment,
 		DisableReadOnlyUsersAck: zabbixSettingsDTO.DisableReadOnlyUsersAck,
 		PerUserAuth:             zabbixSettingsDTO.PerUserAuth,

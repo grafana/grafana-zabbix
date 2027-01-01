@@ -434,7 +434,7 @@ func (ds *Zabbix) GetAllItems(ctx context.Context, hostids []string, appids []st
 		filter["value_type"] = []int{1, 2, 4}
 	}
 
-	if ds.version >= 54 {
+	if ds.version.Load() >= 54 {
 		params["selectTags"] = "extend"
 		if len(itemTagFilter) > 0 {
 			allTags := strings.Split(itemTagFilter, ",")
@@ -496,7 +496,7 @@ func (ds *Zabbix) GetItemsByIDs(ctx context.Context, itemids []string) ([]*Item,
 	}
 
 	// Item tags were introduced in Zabbix 5.4; older versions don't support selectTags.
-	if ds.version >= 54 {
+	if ds.version.Load() >= 54 {
 		params["selectTags"] = "extend"
 	}
 
@@ -673,20 +673,45 @@ func (ds *Zabbix) GetFullVersion(ctx context.Context) (string, error) {
 		}
 	}
 
-	result, err := ds.request(ctx, "apiinfo.version", ZabbixAPIParams{})
-	if err != nil {
-		return "", err
+	// Coalesce concurrent cold-cache version lookups: a dashboard burst must not
+	// fire dozens of identical apiinfo.version requests before caching the result.
+	ch := ds.versionGroup.DoChan(versionCacheKey, func() (interface{}, error) {
+		if cached, ok := ds.versionCache.Get(versionCacheKey); ok {
+			if version, ok := cached.(string); ok && version != "" {
+				return version, nil
+			}
+		}
+
+		fetchCtx, cancel := ds.sharedFetchContext(ctx)
+		defer cancel()
+
+		result, err := ds.request(fetchCtx, "apiinfo.version", ZabbixAPIParams{})
+		if err != nil {
+			return nil, err
+		}
+
+		var version string
+		if err := convertTo(result, &version); err != nil {
+			return nil, err
+		}
+
+		ds.versionCache.Set(versionCacheKey, version)
+		return version, nil
+	})
+
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case res := <-ch:
+		if res.Err != nil {
+			return "", res.Err
+		}
+		version, ok := res.Val.(string)
+		if !ok {
+			return "", fmt.Errorf("unexpected Zabbix version result type %T", res.Val)
+		}
+		return version, nil
 	}
-
-	var version string
-	err = convertTo(result, &version)
-	if err != nil {
-		return "", err
-	}
-
-	ds.versionCache.Set(versionCacheKey, version)
-
-	return version, nil
 }
 
 func (ds *Zabbix) GetVersion(ctx context.Context) (int, error) {
