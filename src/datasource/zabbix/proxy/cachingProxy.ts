@@ -3,6 +3,8 @@
  * cache result of function call.
  */
 
+import _ from 'lodash';
+
 export class CachingProxy {
   cacheEnabled: boolean;
   ttl: number;
@@ -104,7 +106,11 @@ function cacheRequest(func, funcName, funcScope, self) {
 function getRequestHash(args) {
   try {
     if (typeof args === 'object') {
-      args = Array.from(args || {}).filter((arg: any) => !Boolean(arg?.scopedVars?.__sceneObject));
+      // A dashboard request holds a circular scene object and a new id each time, so key it only by
+      // the options that change the database query
+      args = Array.from(args || {}).map((arg: any) =>
+        arg?.scopedVars?.__sceneObject ? _.pick(arg, ['consolidateBy', 'intervalMs']) : arg
+      );
     }
     const argsJson = JSON.stringify(args);
     return getHash(argsJson);
