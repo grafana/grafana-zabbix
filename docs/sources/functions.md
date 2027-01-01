@@ -37,7 +37,7 @@ Reorder functions in the editor by dragging them. Remove a function by clicking 
 
 ## Where functions run
 
-Most functions are evaluated in the plugin backend, which means they also work in Grafana alert rules. The alias functions (`setAlias`, `setAliasByRegex`, `replaceAlias`) and `consolidateBy` are resolved by the frontend or the Direct DB Connection path, so they don't affect alert evaluation. For details on using functions in alerts, refer to [Functions in alert rules](https://grafana.com/docs/plugins/alexanderzobnin-zabbix-app/latest/alerting/#functions-in-alert-rules).
+Most functions are evaluated in the plugin backend, which means they also work in Grafana alert rules. The alias functions (`setAlias`, `setAliasByRegex`, `replaceAlias`) are resolved by the frontend, so they don't affect alert evaluation. For details on using functions in alerts, refer to [Functions in alert rules](https://grafana.com/docs/plugins/alexanderzobnin-zabbix-app/latest/alerting/#functions-in-alert-rules).
 
 ## Built-in variables
 
@@ -314,7 +314,13 @@ Trend functions control how trend data is returned.
 trendValue(valueType)
 ```
 
-Specifies which trend value Zabbix returns when querying trends data. Supported values: `avg`, `min`, `max`, `sum`, `count`.
+Specifies which trend value Zabbix returns when querying trends data. Supported values: `avg`, `min`, `max`, `sum`, `count`. The function has no effect on trends queries that also use `consolidateBy`, which takes precedence.
+
+When the number of data points exceeds the graph width in pixels, the plugin consolidates trends with the same function, so `trendValue(max)` keeps the peaks and `trendValue(min)` keeps the lows. Through the Zabbix API, `trendValue(count)` adds up the hourly counts.
+
+To show the minimum, average, and maximum of an item over a long time range, as Zabbix graphs do, add three queries for the same item: one with `trendValue(min)`, one with `trendValue(avg)`, and one with `trendValue(max)`.
+
+This works when the plugin reads trends through the Zabbix API. With Direct DB Connection, queries for the same item can return the same values, even if they use different functions. The time range must be long enough to use trends. Refer to [Configure trends](https://grafana.com/docs/plugins/alexanderzobnin-zabbix-app/latest/configure/#configure-trends).
 
 ## Time functions
 
@@ -419,7 +425,7 @@ Grafana dashboard transforms such as "Join by label" are applied to raw query da
 consolidateBy(consolidationFunc)
 ```
 
-Changes the consolidation function used when the number of data points exceeds the graph width in pixels. By default, the plugin uses `avg`. Valid values: `sum`, `avg`, `min`, `max`, `count`.
+Changes the consolidation function used when the number of data points exceeds the graph width in pixels. By default, the plugin uses `avg`, or the value selected with `trendValue` when it queries trends. Valid values: `sum`, `avg`, `min`, `max`, `count`.
 
 When using [Direct DB Connection](https://grafana.com/docs/plugins/alexanderzobnin-zabbix-app/latest/configure/#configure-direct-db-connection), this function directly controls the SQL aggregation function. Pair it with `groupBy` for accurate results:
 

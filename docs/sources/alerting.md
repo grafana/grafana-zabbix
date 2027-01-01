@@ -40,10 +40,9 @@ Other query types (Problems, Triggers, Services, Text, User macros, Inventory) a
 
 Data processing functions are evaluated in the backend, so they work in alert rules. You can use transform functions (`groupBy`, `scale`, `delta`, `rate`, `movingAverage`, and others), aggregate functions (`aggregateBy`, `sumSeries`, `percentileAgg`), filter functions (`top`, `bottom`, `sortSeries`), and time functions (`timeShift`).
 
-The following functions are skipped during alert evaluation because they only affect display or are resolved by the frontend:
+The alias functions `setAlias`, `setAliasByRegex`, and `replaceAlias` are skipped during alert evaluation because they change display names but not the underlying data.
 
-- Alias functions: `setAlias`, `setAliasByRegex`, and `replaceAlias` change display names but not the underlying data.
-- `consolidateBy` and `trendValue` are applied by the frontend or the Direct DB Connection path and have no effect on backend alert evaluation.
+`trendValue` and `consolidateBy` do affect alert evaluation: they select the value read from trends and how the plugin consolidates data points when a query returns more than its maximum number of data points.
 
 Two functions are especially useful when writing alert queries:
 

@@ -176,6 +176,13 @@ func (ds *ZabbixDatasourceInstance) applyDataProcessing(ctx context.Context, que
 			downsampleFunc := consolidateBy
 			if downsampleFunc == "" {
 				downsampleFunc = "avg"
+				if useTrend {
+					downsampleFunc = ds.getTrendValueType(query)
+					if downsampleFunc == "count" {
+						// Each trend point already holds a count, so add them up instead of counting the points
+						downsampleFunc = "sum"
+					}
+				}
 			}
 			downsampled, err := applyGroupBy(s.TS, query.Interval.String(), downsampleFunc)
 			if err == nil {
