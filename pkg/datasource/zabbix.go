@@ -126,8 +126,29 @@ func (ds *ZabbixDatasourceInstance) queryNumericDataForItems(ctx context.Context
 		return nil, err
 	}
 
+	skippedItems := 0
+	if query.Options.CarryLastValue {
+		var previous zabbix.History
+		previous, skippedItems, err = ds.getValuesBeforeRange(ctx, query, items, history, trendValueType)
+		if err != nil {
+			return nil, err
+		}
+		history = append(previous, history...)
+	}
+
 	series := convertHistoryToTimeSeries(history, items)
-	return ds.applyDataProcessing(ctx, query, series, false)
+	frames, err := ds.applyDataProcessing(ctx, query, series, false)
+	if err != nil {
+		return nil, err
+	}
+
+	if skippedItems > 0 && len(frames) > 0 {
+		frames[0].AppendNotices(data.Notice{
+			Severity: data.NoticeSeverityWarning,
+			Text:     fmt.Sprintf("Carry last value forward: %d items were not checked for a value before the time range. The limit is %d items per query.", skippedItems, carryLastValueMaxItems),
+		})
+	}
+	return frames, nil
 }
 
 func (ds *ZabbixDatasourceInstance) applyDataProcessing(ctx context.Context, query *QueryModel, series []*timeseries.TimeSeriesData, DBPostProcessing bool) ([]*data.Frame, error) {
@@ -139,18 +160,30 @@ func (ds *ZabbixDatasourceInstance) applyDataProcessing(ctx context.Context, que
 		sortSeriesPoints(series)
 	}
 
+	// The direct DB path has no lookup before the time range, so it doesn't carry values
+	carryLastValue := query.Options.CarryLastValue && !DBPostProcessing
+	if carryLastValue {
+		end := query.TimeRange.To
+		if now := time.Now(); end.After(now) {
+			end = now
+		}
+		for _, s := range series {
+			s.TS = s.TS.HoldLastValue(carryMaxGap(s.Meta.Item, useTrend), end)
+		}
+	}
+
 	// Align time series data if possible
 	disableDataAlignment := query.Options.DisableDataAlignment || ds.Settings.DisableDataAlignment || query.QueryType == MODE_ITSERVICE
 	if !disableDataAlignment {
 		if useTrend {
 			// Skip if data fetched directly from DB (it already contains nulls)
-			if !DBPostProcessing {
+			if !DBPostProcessing && !carryLastValue {
 				for _, s := range series {
 					// Trend data is already aligned (by 1 hour interval), but null values should be added
 					s.TS = s.TS.FillTrendWithNulls()
 				}
 			}
-		} else {
+		} else if !carryLastValue {
 			for _, s := range series {
 				// Skip unnecessary data alignment if item interval less than query interval
 				// because data will be downsampled in this case. 2 multiplier used to prevent situations when query and item
@@ -176,6 +209,9 @@ func (ds *ZabbixDatasourceInstance) applyDataProcessing(ctx context.Context, que
 			downsampleFunc := consolidateBy
 			if downsampleFunc == "" {
 				downsampleFunc = "avg"
+			}
+			if carryLastValue {
+				s.TS = s.TS.RepeatInGaps(query.Interval)
 			}
 			downsampled, err := applyGroupBy(s.TS, query.Interval.String(), downsampleFunc)
 			if err == nil {

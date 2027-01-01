@@ -96,6 +96,7 @@ const getDefaultQuery: () => Partial<ZabbixMetricsQuery> = () => ({
     showDisabledItems: false,
     skipEmptyValues: false,
     disableDataAlignment: false,
+    carryLastValue: false,
     useZabbixValueMapping: false,
     useTrends: 'default',
     count: false,
@@ -292,7 +293,12 @@ export const QueryEditor = ({
       {queryType === c.MODE_INVENTORY && (
         <InventoryQueryEditor query={query} datasource={datasource} onChange={onChangeInternal} />
       )}
-      <QueryOptionsEditor queryType={queryType} queryOptions={query.options} onChange={onOptionsChange} />
+      <QueryOptionsEditor
+        queryType={queryType}
+        queryOptions={query.options}
+        directDB={datasource.enableDirectDBConnection}
+        onChange={onOptionsChange}
+      />
     </Stack>
   );
 };

@@ -174,3 +174,35 @@ func PrepareForStack(series []*TimeSeriesData) []*TimeSeriesData {
 
 	return series
 }
+
+// HoldLastValue keeps every value until the next one, and the last value until end, where points are more
+// than maxGap apart. It only adds points at the edges of a gap, so series stay small and values stay exact.
+func (ts TimeSeries) HoldLastValue(maxGap time.Duration, end time.Time) TimeSeries {
+	held := make(TimeSeries, 0, ts.Len()+1)
+	for i, point := range ts {
+		held = append(held, point)
+		next := end
+		if i < ts.Len()-1 {
+			next = ts[i+1].Time.Add(-time.Second)
+		}
+		if next.Sub(point.Time) > maxGap {
+			held = append(held, TimePoint{Time: next, Value: point.Value})
+		}
+	}
+	return held
+}
+
+// RepeatInGaps repeats each point every interval until the next one, so grouping by that interval leaves no empty groups.
+func (ts TimeSeries) RepeatInGaps(interval time.Duration) TimeSeries {
+	repeated := make(TimeSeries, 0, ts.Len())
+	for i, point := range ts {
+		repeated = append(repeated, point)
+		if i == ts.Len()-1 {
+			break
+		}
+		for t := point.Time.Add(interval); t.Before(ts[i+1].Time); t = t.Add(interval) {
+			repeated = append(repeated, TimePoint{Time: t, Value: point.Value})
+		}
+	}
+	return repeated
+}

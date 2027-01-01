@@ -53,6 +53,29 @@ func (ds *Zabbix) getHistory(ctx context.Context, itemids []string, historyType 
 	return history, err
 }
 
+// GetLastHistoryPoint returns the newest value of the item in the time range, or an empty history if there is none.
+func (ds *Zabbix) GetLastHistoryPoint(ctx context.Context, item *Item, timeRange backend.TimeRange) (History, error) {
+	params := ZabbixAPIParams{
+		"output":    "extend",
+		"itemids":   []string{item.ID},
+		"history":   item.ValueType,
+		"time_from": timeRange.From.Unix(),
+		"time_till": timeRange.To.Unix(),
+		"sortfield": "clock",
+		"sortorder": "DESC",
+		"limit":     1,
+	}
+
+	result, err := ds.Request(ctx, &ZabbixAPIRequest{Method: "history.get", Params: params})
+	if err != nil {
+		return nil, err
+	}
+
+	var history History
+	err = convertTo(result, &history)
+	return history, err
+}
+
 func (ds *Zabbix) GetTrend(ctx context.Context, items []*Item, timeRange backend.TimeRange) (Trend, error) {
 	itemids := make([]string, 0)
 	for _, item := range items {

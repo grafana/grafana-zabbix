@@ -71,8 +71,22 @@ Expand the **Options** section to access additional settings:
 | **Show disabled items** | Include disabled items in the item drop-down. |
 | **Use Zabbix value mapping** | Apply Zabbix value mappings to the returned data. |
 | **Disable data alignment** | Disable automatic alignment of data points to collection intervals. |
+| **Carry last value forward** | Keep each value until the next one. Refer to [Show items that discard unchanged values](#show-items-that-discard-unchanged-values). Not available with Direct DB Connection. |
 
 Expand the **Problem annotations** section to show, on the panel, the problems of the triggers that use the items the query returns. Refer to [Annotate a panel with its items' problems](https://grafana.com/docs/plugins/alexanderzobnin-zabbix-app/latest/annotations/#annotate-a-panel-with-its-items-problems).
+
+#### Show items that discard unchanged values
+
+Items with the **Discard unchanged** or **Discard unchanged with heartbeat** preprocessing step store few values, so a panel can show gaps, or no data if the last value is older than the time range. Turn on **Carry last value forward** to:
+
+- Start the series with the last value from before the time range, up to 7 days back.
+- Keep each value until the next one, and the last value until the end of the time range or the current time.
+
+Consider the following before you turn it on:
+
+- An item that stopped reporting looks the same as an item that didn't change. In alert rules, it can delay or hide the **No data** state.
+- Each item without a value at the start of the range needs one extra Zabbix API request, for up to 100 items per query. The panel shows a warning when items are left out. Queries that use trends don't have this limit.
+- The `groupBy` function can still return empty intervals between stored values.
 
 ### Text
 
@@ -153,7 +167,7 @@ Use Item ID queries to retrieve data for specific Zabbix items by their numeric 
 |-------|-------------|
 | **Item Ids** | A comma-separated list of Zabbix item IDs. |
 
-This query type shares the same **Options** as Metrics (Trends, Show disabled items, Use Zabbix value mapping, Disable data alignment). It also has the **Problem annotations** section of Metrics queries.
+This query type shares the same **Options** as Metrics (Trends, Show disabled items, Use Zabbix value mapping, Disable data alignment, Carry last value forward). It also has the **Problem annotations** section of Metrics queries.
 
 ### Triggers
 
