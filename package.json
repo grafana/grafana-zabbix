@@ -58,8 +58,8 @@
     "@types/node": "25.9.13",
     "@types/react": "18.3.33",
     "@types/react-dom": "18.3.7",
-    "@typescript-eslint/eslint-plugin": "8.77.0",
-    "@typescript-eslint/parser": "8.77.0",
+    "@typescript-eslint/eslint-plugin": "8.79.0",
+    "@typescript-eslint/parser": "8.79.0",
     "copy-webpack-plugin": "14.0.0",
     "cspell": "10.7.0",
     "css-loader": "7.1.5",
@@ -91,7 +91,7 @@
     "terser-webpack-plugin": "5.6.1",
     "ts-node": "10.9.2",
     "typescript": "6.0.3",
-    "webpack": "5.114.4",
+    "webpack": "5.114.5",
     "webpack-cli": "7.3.4",
     "webpack-livereload-plugin": "3.0.2",
     "webpack-remove-empty-scripts": "1.1.1",
@@ -102,12 +102,12 @@
     "brace-expansion@^1": "1.1.21",
     "brace-expansion@^2": "2.1.7",
     "brace-expansion@^5": "5.0.12",
-    "basic-ftp": "6.2.4",
+    "basic-ftp": "6.2.8",
     "@jest/reporters": {
       "glob@>=10.0.0 <14.0.2": "$glob"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.8"
+      "minimatch": "11.0.25"
     },
     "jest-config": {
       "glob@>=10.0.0 <14.0.2": "$glob"
