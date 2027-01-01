@@ -167,7 +167,7 @@ Use Triggers queries to count triggers matching specific criteria. This query ty
 | **Proxy** | Filter by Zabbix proxy (visible when **Count by** is set to Problems). |
 | **Application** | Filter by application (Zabbix versions before 5.4). |
 | **Item tag** | Filter by item tag (Zabbix 5.4+, visible when **Count by** is set to Items). |
-| **Problem** | Filter by problem name (visible when **Count by** is set to Problems). |
+| **Problem** | Filter by problem name (visible when **Count by** is set to Problems). An empty value matches no problems and the count is 0. To match any problem, enter `/.*/`. |
 | **Item** | Filter by item name (visible when **Count by** is set to Items). |
 | **Tags** | Filter by tags in `tag1:value1, tag2:value2` format (Zabbix 5.4+). |
 | **Min severity** | Minimum trigger severity: Not classified, Information, Warning, Average, High, or Disaster. |
@@ -359,13 +359,30 @@ Display active high-severity problems on a table panel.
 
 ### Count active problems for a stat panel
 
-Show the number of current problems in a host group on a stat panel.
+Show the number of current problems in a host group on a stat or gauge panel.
+
+- **Query type:** Problems
+- **Group:** `Production`
+- **Host:** `/.*/`
+- **Show:** Problems
+- **Severity:** the severities to count, for example High. Leave empty to count all of them.
+- **Acknowledged** (in **Options**): acknowledged or unacknowledged, to count only those problems.
+- In the panel options, set **Calculation** to **Count** and **Fields** to **All fields**.
+
+The count can't exceed the query **Limit**, which is `1001` by default.
+
+### Count triggers in a problem state by severity
+
+Show one value per severity on a single stat panel.
 
 - **Query type:** Triggers
-- **Count by:** Problems
+- **Count by:** All triggers
 - **Group:** `Production`
-- **Min severity:** High
-- Enable **Count** in the query fields.
+- **Host:** `/.*/`
+- Keep **Count** disabled in the query fields.
+- In the panel options, set **Calculation** to **Total**.
+
+This query counts triggers, not problems: a trigger with several open problems counts once. If **Group** matches several host groups, a trigger whose host is in more than one of them is counted once per group.
 
 ### Show hosts on a map
 
