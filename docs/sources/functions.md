@@ -316,7 +316,7 @@ trendValue(valueType)
 
 Specifies which trend value Zabbix returns when querying trends data. Supported values: `avg`, `min`, `max`, `sum`, `count`. The function has no effect on trends queries that also use `consolidateBy`, which takes precedence.
 
-When the number of data points exceeds the graph width in pixels, the plugin consolidates trends with the same function, so `trendValue(max)` keeps the peaks and `trendValue(min)` keeps the lows. Through the Zabbix API, `trendValue(count)` adds up the hourly counts.
+When the number of data points exceeds the graph width in pixels, the plugin consolidates trends with the same function, so `trendValue(max)` keeps the peaks and `trendValue(min)` keeps the lows. `trendValue(count)` adds up the hourly counts.
 
 To show the minimum, average, and maximum of an item over a long time range, as Zabbix graphs do, add three queries for the same item: one with `trendValue(min)`, one with `trendValue(avg)`, and one with `trendValue(max)`.
 

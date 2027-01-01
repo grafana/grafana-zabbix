@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/alexanderzobnin/grafana-zabbix/pkg/settings"
+	"github.com/alexanderzobnin/grafana-zabbix/pkg/timeseries"
 	"github.com/alexanderzobnin/grafana-zabbix/pkg/zabbix"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
@@ -69,6 +70,8 @@ func TestQueryNumericDataForItems_DownsamplingFunction(t *testing.T) {
 		{"trendValue(sum)", "true", []QueryFunction{fn("trendValue", "sum")}, []float64{720, 930}},
 		{"trendValue(count) adds up the hourly counts", "true", []QueryFunction{fn("trendValue", "count")}, []float64{120, 90}},
 		{"consolidateBy wins over trendValue", "true", []QueryFunction{fn("trendValue", "max"), fn("consolidateBy", "min")}, []float64{1, 2}},
+		{"consolidateBy(count) adds up the hourly counts", "true", []QueryFunction{fn("consolidateBy", "count")}, []float64{120, 90}},
+		{"consolidateBy(count) counts history values", "false", []QueryFunction{fn("consolidateBy", "count")}, []float64{2, 2}},
 		{"trendValue doesn't affect history", "false", []QueryFunction{fn("trendValue", "max")}, []float64{55, 25}},
 	}
 
@@ -99,6 +102,35 @@ func TestQueryNumericDataForItems_DownsamplingFunction(t *testing.T) {
 				values = append(values, value.(float64))
 			}
 			require.Equal(t, tt.expected, values)
+		})
+	}
+}
+
+// The database already counted the values of each point, in trends and in history.
+func TestApplyDataProcessing_DirectDBCountIsAddedUp(t *testing.T) {
+	for _, useTrends := range []string{"true", "false"} {
+		t.Run("trends "+useTrends, func(t *testing.T) {
+			ds := MockZabbixDataSource("", 200)
+			query := &QueryModel{
+				Functions:     []QueryFunction{{Def: QueryFunctionDef{Name: "consolidateBy"}, Params: []interface{}{"count"}}},
+				Options:       QueryOptions{UseTrends: useTrends},
+				MaxDataPoints: 2,
+				Interval:      2 * time.Hour,
+				TimeRange:     backend.TimeRange{From: time.Unix(1699999200, 0), To: time.Unix(1700013600, 0)},
+			}
+			series := timeseries.NewTimeSeriesData()
+			series.Meta.Item = &zabbix.Item{ID: "1", Name: "item"}
+			for i, count := range []float64{60, 60, 30, 60} {
+				series.Add(timeseries.TimePoint{Time: time.Unix(1699999200+int64(i)*3600, 0), Value: &count})
+			}
+
+			frames, err := ds.applyDataProcessing(context.Background(), query, []*timeseries.TimeSeriesData{series}, true)
+			require.NoError(t, err)
+			require.Equal(t, 2, frames[0].Fields[1].Len())
+			for i, expected := range []float64{120, 90} {
+				value, _ := frames[0].Fields[1].ConcreteAt(i)
+				require.Equal(t, expected, value)
+			}
 		})
 	}
 }
