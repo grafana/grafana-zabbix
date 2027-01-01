@@ -308,8 +308,10 @@ These errors occur when executing queries against the Zabbix data source.
 
 | Cause | Solution |
 |-------|----------|
-| Time range doesn't contain data | Expand the dashboard time range or verify data exists in Zabbix for the selected period. |
+| Time range doesn't contain data | Expand the dashboard time range or verify data exists in Zabbix for the selected period. Items that use the **Discard unchanged with heartbeat** preprocessing step can store as little as one value per heartbeat, for example one per day, so use a range longer than the heartbeat. |
 | Wrong group, host, or item selected | Verify you've selected the correct host group, host, and item. Check that the item has recent data in the Zabbix web interface under **Monitoring** > **Latest data**. |
+| Empty **Item** field in a Text query | An empty **Item** matches no items. Select an item, or use a regular expression such as `/.*/`. |
+| Stat panel with a Text query | The Stat panel shows only numeric fields by default. In the panel options, under **Value options**, set **Fields** to **All fields** or to the text field. |
 | Trends misconfiguration | If querying a long time range, verify trends are enabled and the **After** and **Range** settings match your Zabbix history and trends retention periods. |
 | Disabled items | Enable **Show disabled items** in the query options if you need to query items that are currently disabled in Zabbix. |
 | Permissions issue | Verify the Zabbix user has read access to the specific host group and host. |
