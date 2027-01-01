@@ -84,6 +84,7 @@ export class SQLConnector {
   getTrends(items, timeFrom, timeTill, options) {
     const { consolidateBy } = options;
     const { aggFunction, intervalSec } = getAggFunc(timeFrom, timeTill, options);
+    const isCount = consolidateBy === 'count';
 
     // Group items by value type and perform request for each value type
     const grouped_items = _.groupBy(items, 'value_type');
@@ -91,14 +92,15 @@ export class SQLConnector {
       const itemids = _.map(items, 'itemid').join(', ');
       const table = TREND_TO_TABLE_MAP[value_type];
       let valueColumn = _.includes(['avg', 'min', 'max', 'sum'], consolidateBy) ? consolidateBy : 'avg';
-      valueColumn = consolidateByTrendColumns[valueColumn];
+      // Each trend row already holds the number of values of its hour, so add them up instead of counting the rows
+      valueColumn = isCount ? 'num' : consolidateByTrendColumns[valueColumn];
       let query = this.sqlDialect.trendsQuery(
         itemids,
         table,
         timeFrom,
         timeTill,
         intervalSec,
-        aggFunction,
+        isCount ? 'SUM' : aggFunction,
         valueColumn
       );
 
