@@ -24,7 +24,7 @@ const countMatchingItems = (items: ZBXItem[], itemFilter: string): number => {
 };
 
 export const MetricsQueryEditor = ({ query, datasource, onChange, onItemCountChange }: Props) => {
-  const suggestions = useItemPickerOptions(datasource, query, 'num');
+  const suggestions = useItemPickerOptions(datasource, query, { itemType: 'num' });
   const items = suggestions.items.value;
   const { itemFilter } = suggestions;
 

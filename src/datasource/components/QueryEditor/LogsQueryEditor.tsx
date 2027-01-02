@@ -16,7 +16,7 @@ export interface Props {
 }
 
 export const LogsQueryEditor = ({ query, datasource, onChange }: Props) => {
-  const suggestions = useItemPickerOptions(datasource, query, 'log');
+  const suggestions = useItemPickerOptions(datasource, query, { itemType: 'log' });
 
   const onTextFilterChange = (v: FormEvent<HTMLInputElement>) => {
     const newValue = v?.currentTarget?.value;

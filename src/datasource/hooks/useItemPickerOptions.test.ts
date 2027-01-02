@@ -1,5 +1,5 @@
 import { renderHook, waitFor } from '@testing-library/react';
-import { useItemPickerOptions } from './useItemPickerOptions';
+import { PickerField, useItemPickerOptions } from './useItemPickerOptions';
 
 jest.mock('@grafana/runtime', () => ({
   ...jest.requireActual('@grafana/runtime'),
@@ -51,7 +51,7 @@ const buildQuery = (overrides = {}): any => ({
 describe('useItemPickerOptions', () => {
   it('builds the suggestions of every picker', async () => {
     const datasource = buildDatasource();
-    const { result } = renderHook(() => useItemPickerOptions(datasource, buildQuery(), 'num'));
+    const { result } = renderHook(() => useItemPickerOptions(datasource, buildQuery(), { itemType: 'num' }));
 
     await waitFor(() => expect(result.current.items.options).toEqual([variable, option('Load'), option('Uptime')]));
     expect(result.current.groups.value).toEqual([variable, { value: '/.*/' }, option('Servers')]);
@@ -69,7 +69,7 @@ describe('useItemPickerOptions', () => {
     async (itemType) => {
       const datasource = buildDatasource();
       const query = buildQuery();
-      const { result } = renderHook(() => useItemPickerOptions(datasource, query, itemType));
+      const { result } = renderHook(() => useItemPickerOptions(datasource, query, { itemType }));
 
       await waitFor(() => expect(result.current.items.value).toHaveLength(3));
       await waitFor(() => expect(datasource.zabbix.getAllItems).toHaveBeenCalledTimes(2));
@@ -87,7 +87,7 @@ describe('useItemPickerOptions', () => {
 
   it('replaces variables in the group before loading the host tags', async () => {
     const datasource = buildDatasource();
-    const { result } = renderHook(() => useItemPickerOptions(datasource, buildQuery(), 'num'));
+    const { result } = renderHook(() => useItemPickerOptions(datasource, buildQuery(), { itemType: 'num' }));
 
     await waitFor(() => expect(result.current.hostTags.value).toBeDefined());
     expect(datasource.zabbix.getAllHosts).toHaveBeenCalledWith('Servers', true);
@@ -96,16 +96,19 @@ describe('useItemPickerOptions', () => {
   it('does not suggest item tags before Zabbix 5.4', async () => {
     const datasource = buildDatasource();
     datasource.zabbix.isZabbix54OrHigher.mockResolvedValue(false);
-    const { result } = renderHook(() => useItemPickerOptions(datasource, buildQuery(), 'num'));
+    const { result } = renderHook(() => useItemPickerOptions(datasource, buildQuery(), { itemType: 'num' }));
 
     await waitFor(() => expect(result.current.itemTags.value).toEqual([]));
   });
 
   it('reloads hosts and items when a host tag changes, but not when the query is only re-created', async () => {
     const datasource = buildDatasource();
-    const { result, rerender } = renderHook(({ query }) => useItemPickerOptions(datasource, query, 'num'), {
-      initialProps: { query: buildQuery() },
-    });
+    const { result, rerender } = renderHook(
+      ({ query }) => useItemPickerOptions(datasource, query, { itemType: 'num' }),
+      {
+        initialProps: { query: buildQuery() },
+      }
+    );
     await waitFor(() => expect(result.current.items.value).toBeDefined());
     await waitFor(() => expect(result.current.itemTags.value).toBeDefined());
     datasource.zabbix.getAllHosts.mockClear();
@@ -120,5 +123,30 @@ describe('useItemPickerOptions', () => {
     await waitFor(() => expect(result.current.items.loading).toBe(false));
     expect(datasource.zabbix.getAllHosts.mock.calls).toEqual([['Servers', false, hostTags, '0']]);
     expect(datasource.zabbix.getAllItems).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads only the suggestions of the chosen pickers and ignores host tags without their picker', async () => {
+    const datasource = buildDatasource();
+    const { result } = renderHook(() => useItemPickerOptions(datasource, buildQuery(), { fields: ['group', 'host'] }));
+
+    await waitFor(() => expect(result.current.hosts.value).toBeDefined());
+    await waitFor(() => expect(result.current.groups.value).toBeDefined());
+    expect(datasource.zabbix.getAllHosts.mock.calls).toEqual([['Servers', false, undefined, undefined]]);
+    expect(datasource.zabbix.getAllApps).not.toHaveBeenCalled();
+    expect(datasource.zabbix.isZabbix54OrHigher).not.toHaveBeenCalled();
+    expect(datasource.zabbix.getAllItems).not.toHaveBeenCalled();
+  });
+
+  it('loads the suggestions of a picker that is added later', async () => {
+    const datasource = buildDatasource();
+    const { result, rerender } = renderHook(
+      ({ fields }) => useItemPickerOptions(datasource, buildQuery(), { fields, itemType: 'num' }),
+      { initialProps: { fields: ['group'] as PickerField[] } }
+    );
+    await waitFor(() => expect(result.current.groups.value).toBeDefined());
+    expect(datasource.zabbix.getAllItems).not.toHaveBeenCalled();
+
+    rerender({ fields: ['group', 'item'] });
+    await waitFor(() => expect(result.current.items.options).toEqual([variable, option('Load'), option('Uptime')]));
   });
 });
