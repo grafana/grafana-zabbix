@@ -1,4 +1,3 @@
-import _ from 'lodash';
 import React, { useEffect, FormEvent } from 'react';
 import { useAsyncFn } from '../../hooks/useAsyncFn';
 
@@ -7,11 +6,10 @@ import { Combobox, ComboboxOption, InlineField, InlineSwitch, Input } from '@gra
 import { QueryEditorRow } from './QueryEditorRow';
 import { MetricPicker } from '../../../components';
 import { getVariableOptions } from './utils';
-import { itemTagToString } from '../../utils';
 import { ZabbixDatasource } from '../../datasource';
 import { ZabbixMetricsQuery } from '../../types/query';
-import { ZBXItem, ZBXItemTag } from '../../types';
-import { useInterpolatedQuery } from '../../hooks/useInterpolatedQuery';
+import { useItemPickerOptions } from '../../hooks/useItemPickerOptions';
+import { PickerFields } from './PickerFields';
 
 const countByOptions: Array<ComboboxOption<string>> = [
   { value: '', label: 'All triggers' },
@@ -35,78 +33,12 @@ export interface Props {
 }
 
 export const TriggersQueryEditor = ({ query, datasource, onChange }: Props) => {
-  const interpolatedQuery = useInterpolatedQuery(datasource, query);
-
-  const loadGroupOptions = async () => {
-    const groups = await datasource.zabbix.getAllGroups();
-    const options = groups?.map((group) => ({
-      value: group.name,
-      label: group.name,
-    }));
-    options.unshift(...getVariableOptions());
-    return options;
-  };
-
-  const [{ loading: groupsLoading, value: groupsOptions }, fetchGroups] = useAsyncFn(async () => {
-    const options = await loadGroupOptions();
-    return options;
-  }, []);
-
-  const loadHostOptions = async (group: string) => {
-    const hosts = await datasource.zabbix.getAllHosts(group);
-    let options: Array<ComboboxOption<string>> = hosts?.map((host) => ({
-      value: host.name,
-      label: host.name,
-    }));
-    options = _.uniqBy(options, (o) => o.value);
-    options.unshift({ value: '/.*/' });
-    options.unshift(...getVariableOptions());
-    return options;
-  };
-
-  const [{ loading: hostsLoading, value: hostOptions }, fetchHosts] = useAsyncFn(async () => {
-    const options = await loadHostOptions(interpolatedQuery.group.filter);
-    return options;
-  }, [interpolatedQuery.group.filter]);
-
-  const loadAppOptions = async (group: string, host: string) => {
-    const apps = await datasource.zabbix.getAllApps(group, host);
-    let options: Array<ComboboxOption<string>> = apps?.map((app) => ({
-      value: app.name,
-      label: app.name,
-    }));
-    options = _.uniqBy(options, (o) => o.value);
-    options.unshift(...getVariableOptions());
-    return options;
-  };
-
-  const [{ loading: appsLoading, value: appOptions }, fetchApps] = useAsyncFn(async () => {
-    const options = await loadAppOptions(interpolatedQuery.group.filter, interpolatedQuery.host.filter);
-    return options;
-  }, [interpolatedQuery.group.filter, interpolatedQuery.host.filter]);
-
-  const loadTagOptions = async (group: string, host: string) => {
-    const tagsAvailable = await datasource.zabbix.isZabbix54OrHigher();
-    if (!tagsAvailable) {
-      return [];
-    }
-    const items = await datasource.zabbix.getAllItems(group, host, null, null, {});
-    const tags: ZBXItemTag[] = _.flatten(items.map((item: ZBXItem) => item.tags || []));
-
-    const tagList = _.uniqBy(tags, (t) => t.tag + t.value || '').map((t) => itemTagToString(t));
-    let options: Array<ComboboxOption<string>> = tagList?.map((tag) => ({
-      value: tag,
-      label: tag,
-    }));
-    options = _.uniqBy(options, (o) => o.value);
-    options.unshift(...getVariableOptions());
-    return options;
-  };
-
-  const [{ loading: tagsLoading, value: tagOptions }, fetchItemTags] = useAsyncFn(async () => {
-    const options = await loadTagOptions(interpolatedQuery.group.filter, interpolatedQuery.host.filter);
-    return options;
-  }, [interpolatedQuery.group.filter, interpolatedQuery.host.filter]);
+  const countByItems = query.countTriggersBy === 'items';
+  const suggestions = useItemPickerOptions(datasource, query, {
+    fields: countByItems ? ['group', 'host', 'application', 'itemTag', 'item'] : ['group', 'host', 'application'],
+    itemType: 'num',
+  });
+  const pickerProps = { query, datasource, suggestions, onChange };
 
   const loadProxyOptions = async () => {
     const proxies = await datasource.zabbix.getProxies();
@@ -123,65 +55,9 @@ export const TriggersQueryEditor = ({ query, datasource, onChange }: Props) => {
     return options;
   }, []);
 
-  const loadItemOptions = async (group: string, host: string, app: string, itemTag: string) => {
-    const options = {
-      itemtype: 'num',
-      showDisabledItems: query.options.showDisabledItems,
-    };
-    const items = await datasource.zabbix.getAllItems(group, host, app, itemTag, options);
-    let itemOptions: Array<ComboboxOption<string>> = items?.map((item) => ({
-      value: item.name,
-      label: item.name,
-    }));
-    itemOptions = _.uniqBy(itemOptions, (o) => o.value);
-    itemOptions.unshift(...getVariableOptions());
-    return itemOptions;
-  };
-
-  const [{ loading: itemsLoading, value: itemOptions }, fetchItems] = useAsyncFn(async () => {
-    const options = await loadItemOptions(
-      interpolatedQuery.group.filter,
-      interpolatedQuery.host.filter,
-      interpolatedQuery.application.filter,
-      interpolatedQuery.itemTag.filter
-    );
-    return options;
-  }, [
-    interpolatedQuery.group.filter,
-    interpolatedQuery.host.filter,
-    interpolatedQuery.application.filter,
-    interpolatedQuery.itemTag.filter,
-  ]);
-
-  // Update suggestions on every metric change
-  const groupFilter = interpolatedQuery.group?.filter;
-  const hostFilter = interpolatedQuery.host?.filter;
-  const appFilter = interpolatedQuery.application?.filter;
-  const tagFilter = interpolatedQuery.itemTag?.filter;
-
-  useEffect(() => {
-    fetchGroups();
-  }, []);
-
-  useEffect(() => {
-    fetchHosts();
-  }, [groupFilter]);
-
-  useEffect(() => {
-    fetchApps();
-  }, [groupFilter, hostFilter]);
-
-  useEffect(() => {
-    fetchItemTags();
-  }, [groupFilter, hostFilter]);
-
   useEffect(() => {
     fetchProxies();
   }, []);
-
-  useEffect(() => {
-    fetchItems();
-  }, [groupFilter, hostFilter, appFilter, tagFilter]);
 
   const onTextFilterChange = (prop: string) => {
     return (v: FormEvent<HTMLInputElement>) => {
@@ -222,28 +98,7 @@ export const TriggersQueryEditor = ({ query, datasource, onChange }: Props) => {
         </InlineField>
       </QueryEditorRow>
       <QueryEditorRow>
-        <InlineField label="Group" labelWidth={12}>
-          <MetricPicker
-            width={24}
-            value={query.group?.filter}
-            options={groupsOptions}
-            isLoading={groupsLoading}
-            onChange={onFilterChange('group')}
-            placeholder="Group name"
-            createCustomValue={true}
-          />
-        </InlineField>
-        <InlineField label="Host" labelWidth={12}>
-          <MetricPicker
-            width={24}
-            value={query.host?.filter}
-            options={hostOptions}
-            isLoading={hostsLoading}
-            onChange={onFilterChange('host')}
-            createCustomValue={true}
-            placeholder="Host name"
-          />
-        </InlineField>
+        <PickerFields {...pickerProps} fields={['group', 'host']} />
         {query.countTriggersBy === 'problems' && (
           <InlineField label="Proxy" labelWidth={12}>
             <MetricPicker
@@ -259,32 +114,8 @@ export const TriggersQueryEditor = ({ query, datasource, onChange }: Props) => {
         )}
       </QueryEditorRow>
       <QueryEditorRow>
-        {supportsApplications && (
-          <InlineField label="Application" labelWidth={12}>
-            <MetricPicker
-              width={24}
-              value={query.application?.filter}
-              options={appOptions}
-              isLoading={appsLoading}
-              onChange={onFilterChange('application')}
-              createCustomValue={true}
-              placeholder="Application name"
-            />
-          </InlineField>
-        )}
-        {!supportsApplications && query.countTriggersBy === 'items' && (
-          <InlineField label="Item tag" labelWidth={12}>
-            <MetricPicker
-              width={24}
-              value={query.itemTag.filter}
-              options={tagOptions}
-              isLoading={tagsLoading}
-              onChange={onFilterChange('itemTag')}
-              createCustomValue={true}
-              placeholder="Item tag name"
-            />
-          </InlineField>
-        )}
+        {supportsApplications && <PickerFields {...pickerProps} fields={['application']} />}
+        {!supportsApplications && countByItems && <PickerFields {...pickerProps} fields={['itemTag']} />}
         {query.countTriggersBy === 'problems' && (
           <>
             <InlineField label="Problem" labelWidth={12}>
@@ -297,19 +128,7 @@ export const TriggersQueryEditor = ({ query, datasource, onChange }: Props) => {
             </InlineField>
           </>
         )}
-        {query.countTriggersBy === 'items' && (
-          <InlineField label="Item" labelWidth={12}>
-            <MetricPicker
-              width={24}
-              value={query.item.filter}
-              options={itemOptions}
-              isLoading={itemsLoading}
-              onChange={onFilterChange('item')}
-              createCustomValue={true}
-              placeholder="Item name"
-            />
-          </InlineField>
-        )}
+        {countByItems && <PickerFields {...pickerProps} fields={['item']} />}
         {!supportsApplications && (
           <InlineField label="Tags" labelWidth={12}>
             <Input
