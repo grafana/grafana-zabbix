@@ -312,22 +312,31 @@ func TestValidateAPIMethod(t *testing.T) {
 func TestAuthorizeAPIMethod(t *testing.T) {
 	roles := []string{"Admin", "Editor", "Viewer", "None", ""}
 	tests := []struct {
-		method             string
-		disableReadOnlyAck bool
-		allowedRoles       []string
+		method       string
+		opts         apiAuthzOptions
+		allowedRoles []string
 	}{
-		{method: "script.execute", disableReadOnlyAck: false, allowedRoles: []string{"Admin"}},
-		{method: "script.execute", disableReadOnlyAck: true, allowedRoles: []string{"Admin"}},
-		{method: "event.acknowledge", disableReadOnlyAck: false, allowedRoles: roles},
-		{method: "event.acknowledge", disableReadOnlyAck: true, allowedRoles: []string{"Admin", "Editor"}},
-		{method: "user.get", disableReadOnlyAck: true, allowedRoles: roles},
-		{method: "host.get", disableReadOnlyAck: true, allowedRoles: roles},
+		// script.execute: Admin by default, lowered by ScriptMinRole, skipped when Zabbix enforces.
+		{method: "script.execute", opts: apiAuthzOptions{}, allowedRoles: []string{"Admin"}},
+		{method: "script.execute", opts: apiAuthzOptions{DisableReadOnlyAck: true}, allowedRoles: []string{"Admin"}},
+		{method: "script.execute", opts: apiAuthzOptions{ScriptMinRole: "Admin"}, allowedRoles: []string{"Admin"}},
+		{method: "script.execute", opts: apiAuthzOptions{ScriptMinRole: "Editor"}, allowedRoles: []string{"Admin", "Editor"}},
+		{method: "script.execute", opts: apiAuthzOptions{ScriptMinRole: "Viewer"}, allowedRoles: []string{"Admin", "Editor", "Viewer"}},
+		{method: "script.execute", opts: apiAuthzOptions{ScriptMinRole: "bogus"}, allowedRoles: []string{"Admin"}},
+		{method: "script.execute", opts: apiAuthzOptions{ScriptMinRole: "None"}, allowedRoles: []string{"Admin"}},
+		{method: "script.execute", opts: apiAuthzOptions{ZabbixEnforcesPermissions: true}, allowedRoles: roles},
+		// event.acknowledge is unchanged by the script settings.
+		{method: "event.acknowledge", opts: apiAuthzOptions{}, allowedRoles: roles},
+		{method: "event.acknowledge", opts: apiAuthzOptions{DisableReadOnlyAck: true}, allowedRoles: []string{"Admin", "Editor"}},
+		{method: "event.acknowledge", opts: apiAuthzOptions{DisableReadOnlyAck: true, ScriptMinRole: "Viewer", ZabbixEnforcesPermissions: true}, allowedRoles: []string{"Admin", "Editor"}},
+		{method: "user.get", opts: apiAuthzOptions{DisableReadOnlyAck: true}, allowedRoles: roles},
+		{method: "host.get", opts: apiAuthzOptions{DisableReadOnlyAck: true}, allowedRoles: roles},
 	}
 	for _, tt := range tests {
 		for _, role := range roles {
-			name := fmt.Sprintf("%s_role=%q_disableReadOnlyAck=%v", tt.method, role, tt.disableReadOnlyAck)
+			name := fmt.Sprintf("%s_role=%q_opts=%+v", tt.method, role, tt.opts)
 			t.Run(name, func(t *testing.T) {
-				err := authorizeAPIMethod(tt.method, role, tt.disableReadOnlyAck)
+				err := authorizeAPIMethod(tt.method, role, tt.opts)
 				if slices.Contains(tt.allowedRoles, role) {
 					assert.NoError(t, err)
 				} else {
@@ -335,5 +344,27 @@ func TestAuthorizeAPIMethod(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestRoleAtLeast(t *testing.T) {
+	tests := []struct {
+		role, minRole string
+		want          bool
+	}{
+		{"Admin", "Admin", true},
+		{"Editor", "Admin", false},
+		{"Editor", "Editor", true},
+		{"Viewer", "Editor", false},
+		{"Viewer", "Viewer", true},
+		{"Admin", "Viewer", true},
+		{"None", "Viewer", false},
+		{"", "Viewer", false},
+		{"admin", "Viewer", false}, // role names are case-sensitive, as Grafana sends them
+	}
+	for _, tt := range tests {
+		t.Run(fmt.Sprintf("%q>=%q", tt.role, tt.minRole), func(t *testing.T) {
+			assert.Equal(t, tt.want, roleAtLeast(tt.role, tt.minRole))
+		})
 	}
 }

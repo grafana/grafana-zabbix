@@ -31,6 +31,7 @@ import {
 } from '@grafana/ui';
 import { SeverityOverride, ZabbixAuthType, ZabbixDSOptions, ZabbixSecureJSONData } from '../types/config';
 import { DEFAULT_SEVERITY } from '../../panel-triggers/types';
+import { DEFAULT_SCRIPT_EXECUTION_MIN_ROLE, normalizeScriptExecutionMinRole } from '../scriptPermissions';
 import { gte } from 'semver';
 import { Auth, AuthMethod, ConfigSubSection, convertLegacyAuthProps, TLSSettings } from '@grafana/plugin-ui';
 import { css } from '@emotion/css';
@@ -198,6 +199,7 @@ export const ConfigEditor = (props: Props) => {
       jsonData.trends === false ||
       jsonData.dbConnectionEnable ||
       jsonData.disableReadOnlyUsersAck ||
+      normalizeScriptExecutionMinRole(jsonData.scriptExecutionMinRole) !== DEFAULT_SCRIPT_EXECUTION_MIN_ROLE ||
       jsonData.disableDataAlignment ||
       jsonData.perUserAuth ||
       jsonData.severityOverrides?.length ||
@@ -745,6 +747,34 @@ export const ConfigEditor = (props: Props) => {
             </Field>
 
             <Field
+              label="Minimum role to execute scripts"
+              description="Lowest Grafana organization role that can run Zabbix scripts from the Problems panel. Scripts run on monitored hosts with the data source's stored Zabbix credentials"
+            >
+              <Combobox
+                id="zabbix-script-execution-min-role"
+                width={40}
+                options={SCRIPT_EXECUTION_ROLE_OPTIONS}
+                value={normalizeScriptExecutionMinRole(options.jsonData.scriptExecutionMinRole)}
+                onChange={jsonDataSelectHandler('scriptExecutionMinRole', options, onOptionsChange)}
+              />
+            </Field>
+            {normalizeScriptExecutionMinRole(options.jsonData.scriptExecutionMinRole) === 'Viewer' && (
+              <Alert severity="warning" title="Viewers can run scripts">
+                Every user who can view a dashboard with this data source can run any script the stored Zabbix user is
+                allowed to run, on any host it can reach. Make sure the stored user only has the scripts and host
+                permissions you intend to open to everyone, or use per-user authentication so Zabbix checks each
+                user&apos;s own permissions.
+              </Alert>
+            )}
+            {options.jsonData.perUserAuth && (
+              <Alert severity="info" title="Per-user authentication is enabled">
+                With per-user authentication, Zabbix decides which scripts each user can run, based on their Zabbix user
+                role and the script&apos;s user group and host permissions. This minimum role only applies to users
+                excluded from per-user authentication, who run scripts with the stored credentials.
+              </Alert>
+            )}
+
+            <Field
               label="Disable data alignment"
               description="Data alignment feature aligns points based on item update interval. For instance, if value collected once per minute, then timestamp of the each point will be set to the start of corresponding minute. This alignment required for proper work of the stacked graphs. If you don't need stacked graphs and want to get exactly the same timestamps as in Zabbix, then you can disable this feature"
             >
@@ -865,6 +895,12 @@ const jsonDataChangeHandler =
       },
     });
   };
+
+const SCRIPT_EXECUTION_ROLE_OPTIONS: Array<ComboboxOption<string>> = [
+  { label: 'Admin', value: 'Admin', description: 'Default. Only organization admins can run scripts.' },
+  { label: 'Editor', value: 'Editor', description: 'Editors and admins can run scripts.' },
+  { label: 'Viewer', value: 'Viewer', description: 'Everyone with access to the dashboard can run scripts.' },
+];
 
 const jsonDataSelectHandler =
   (

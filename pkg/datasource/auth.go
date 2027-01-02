@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexanderzobnin/grafana-zabbix/pkg/settings"
 	"github.com/alexanderzobnin/grafana-zabbix/pkg/zabbixapi"
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 )
@@ -39,13 +40,7 @@ func (ds *ZabbixDatasource) applyPerUserAuth(ctx context.Context, zabbixDS *Zabb
 		return ctx, errors.New("no Grafana user found in request context")
 	}
 
-	var identity string
-	switch zabbixDS.Settings.PerUserAuthField {
-	case "email":
-		identity = user.Email
-	default:
-		identity = user.Login
-	}
+	identity := perUserIdentity(user, zabbixDS.Settings)
 
 	// An empty identity cannot be mapped to a Zabbix user. Fail instead of
 	// silently falling back to the stored credentials, which would bypass the
@@ -59,20 +54,7 @@ func (ds *ZabbixDatasource) applyPerUserAuth(ctx context.Context, zabbixDS *Zabb
 		return ctx, errors.New("per-user authentication is enabled but the Grafana user's " + field + " is empty")
 	}
 
-	// Check if the user is excluded from per-user auth
-	excluded := false
-	exclusionList := zabbixDS.Settings.PerUserAuthExcludeUsers
-	if exclusionList == nil {
-		exclusionList = []string{"admin"}
-	}
-	for _, excludedUser := range exclusionList {
-		if strings.EqualFold(identity, excludedUser) {
-			excluded = true
-			break
-		}
-	}
-
-	if excluded {
+	if isExcludedFromPerUserAuth(identity, zabbixDS.Settings) {
 		ds.logger.Info("User is excluded from per-user authentication, using stored credentials")
 		return ctx, nil
 	}
@@ -195,4 +177,44 @@ func (ds *ZabbixDatasource) generateUserToken(ctx context.Context, zabbixDS *Zab
 	ds.tokenCache.Set(datasourceUID, identity, userId, token, TokenTTL)
 
 	return token, nil
+}
+
+// perUserIdentity returns the identity used to map a Grafana user to a Zabbix
+// user under per-user auth: the email or the login, per PerUserAuthField.
+func perUserIdentity(user *backend.User, s *settings.ZabbixDatasourceSettings) string {
+	if user == nil {
+		return ""
+	}
+	if s.PerUserAuthField == "email" {
+		return user.Email
+	}
+	return user.Login
+}
+
+// isExcludedFromPerUserAuth reports whether identity is on the exclusion list,
+// whose users run with the stored credentials. A nil list means ["admin"].
+func isExcludedFromPerUserAuth(identity string, s *settings.ZabbixDatasourceSettings) bool {
+	exclusionList := s.PerUserAuthExcludeUsers
+	if exclusionList == nil {
+		exclusionList = []string{"admin"}
+	}
+	for _, excludedUser := range exclusionList {
+		if strings.EqualFold(identity, excludedUser) {
+			return true
+		}
+	}
+	return false
+}
+
+// perUserAuthApplies reports, without calling Zabbix, whether a request from
+// user will reach Zabbix with that user's own token. It is false when per-user
+// auth is off, for anonymous users and users with an empty identity (which
+// applyPerUserAuth rejects), and for users on the exclusion list (who use the
+// stored credentials).
+func perUserAuthApplies(user *backend.User, s *settings.ZabbixDatasourceSettings) bool {
+	if s == nil || !s.PerUserAuth {
+		return false
+	}
+	identity := perUserIdentity(user, s)
+	return identity != "" && !isExcludedFromPerUserAuth(identity, s)
 }

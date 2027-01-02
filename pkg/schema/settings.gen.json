@@ -147,6 +147,16 @@
             "type": "number",
             "default": 60
           },
+          "scriptExecutionMinRole": {
+            "description": "Lowest Grafana organization role that can run Zabbix scripts from the Problems panel when the request uses the shared Zabbix credentials. Any other value is treated as Admin. Not applied to users authenticated with perUserAuth, whose script permissions Zabbix enforces.",
+            "type": "string",
+            "default": "Admin",
+            "enum": [
+              "Admin",
+              "Editor",
+              "Viewer"
+            ]
+          },
           "serverName": {
             "description": "Server name used for TLS SNI / certificate verification. Forwarded to the SDK as `TLSOptions.ServerName`.",
             "type": "string",

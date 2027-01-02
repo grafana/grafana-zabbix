@@ -36,6 +36,7 @@ describe('ProblemDetails', () => {
     timestamp: 1700000000,
     manual_close: '1',
     showAckButton: true,
+    showScriptButton: true,
     datasource: 'zabbix',
     tags: [],
     acknowledges: [],
@@ -79,15 +80,28 @@ describe('ProblemDetails', () => {
     mockGetProblemEvents.mockResolvedValue([]);
   });
 
-  it('renders the acknowledge action button when showAckButton is set', async () => {
+  it('renders the acknowledge and execute script buttons when both flags are set', async () => {
     await renderDetails(createProblem());
     expect(screen.getByRole('button', { name: 'Acknowledge problem' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Execute script' })).toBeInTheDocument();
   });
 
-  it('hides action buttons when showAckButton is not set', async () => {
-    await renderDetails(createProblem({ showAckButton: false }));
+  it('hides action buttons when neither flag is set', async () => {
+    await renderDetails(createProblem({ showAckButton: false, showScriptButton: false }));
     expect(screen.queryByRole('button', { name: 'Acknowledge problem' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Execute script' })).not.toBeInTheDocument();
+  });
+
+  it('hides execute script but keeps acknowledge when the user may not run scripts', async () => {
+    await renderDetails(createProblem({ showAckButton: true, showScriptButton: false }));
+    expect(screen.getByRole('button', { name: 'Acknowledge problem' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Execute script' })).not.toBeInTheDocument();
+  });
+
+  it('shows execute script without acknowledge when acknowledges are disabled for the user', async () => {
+    await renderDetails(createProblem({ showAckButton: false, showScriptButton: true }));
+    expect(screen.queryByRole('button', { name: 'Acknowledge problem' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Execute script' })).toBeInTheDocument();
   });
 
   it('offers acknowledge but not unacknowledge for an unacknowledged problem', async () => {

@@ -148,3 +148,26 @@ func TestReadZabbixSettings_PerUserAuthDisabledByDefault(t *testing.T) {
 	assert.Nil(t, s.PerUserAuthExcludeUsers)
 	assert.Equal(t, AuthTypeUserLogin, s.AuthType, "auth type should default to userLogin")
 }
+
+func TestReadZabbixSettings_ScriptExecutionMinRole(t *testing.T) {
+	tests := []struct {
+		name     string
+		jsonData string
+		want     string
+	}{
+		{name: "unset defaults to Admin", jsonData: `{}`, want: ScriptRoleAdmin},
+		{name: "empty defaults to Admin", jsonData: `{"scriptExecutionMinRole": ""}`, want: ScriptRoleAdmin},
+		{name: "Admin", jsonData: `{"scriptExecutionMinRole": "Admin"}`, want: ScriptRoleAdmin},
+		{name: "Editor", jsonData: `{"scriptExecutionMinRole": "Editor"}`, want: ScriptRoleEditor},
+		{name: "Viewer", jsonData: `{"scriptExecutionMinRole": "Viewer"}`, want: ScriptRoleViewer},
+		{name: "unknown fails closed to Admin", jsonData: `{"scriptExecutionMinRole": "None"}`, want: ScriptRoleAdmin},
+		{name: "wrong case fails closed to Admin", jsonData: `{"scriptExecutionMinRole": "viewer"}`, want: ScriptRoleAdmin},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, err := ReadZabbixSettings(&backend.DataSourceInstanceSettings{JSONData: []byte(tt.jsonData)})
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, s.ScriptExecutionMinRole)
+		})
+	}
+}

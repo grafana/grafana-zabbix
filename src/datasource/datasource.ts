@@ -31,6 +31,7 @@ import {
   selectTriggers,
   triggersOfItems,
 } from './problemAnnotations';
+import { canExecuteScripts } from './scriptPermissions';
 import {
   BackendSrvRequest,
   config,
@@ -714,6 +715,7 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
       config.bootData.user.orgRole === OrgRole.Admin;
 
     let showAckButton = true;
+    const showScriptButton = canExecuteScripts(this.instanceSettings.jsonData, config.bootData.user);
 
     const showProblems = target.showProblems || ShowProblemTypes.Problems;
     const showProxy = target.options.hostProxy;
@@ -811,6 +813,7 @@ export class ZabbixDatasource extends DataSourceWithBackend<ZabbixMetricsQuery, 
       })
       .then((problems) => problemsHandler.setMaintenanceStatus(problems))
       .then((problems) => problemsHandler.setAckButtonStatus(problems, showAckButton))
+      .then((problems) => problemsHandler.setScriptButtonStatus(problems, showScriptButton))
       .then((problems) => problemsHandler.setActionCapabilities(problems, actionCapabilities))
       .then((problems) => problemsHandler.filterTriggersPre(problems, target))
       .then((problems) => problemsHandler.sortProblems(problems, target))

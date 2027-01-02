@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexanderzobnin/grafana-zabbix/pkg/settings"
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 )
 
@@ -22,9 +23,31 @@ var (
 
 // Grafana org roles, as reported by backend.User.Role
 const (
+	roleViewer = "Viewer"
 	roleEditor = "Editor"
 	roleAdmin  = "Admin"
 )
+
+// roleRank orders Grafana org roles. Any other value, including "None" and an
+// empty role, ranks below Viewer.
+func roleRank(role string) int {
+	switch role {
+	case roleAdmin:
+		return 3
+	case roleEditor:
+		return 2
+	case roleViewer:
+		return 1
+	default:
+		return 0
+	}
+}
+
+// roleAtLeast reports whether role is a known Grafana org role at or above minRole.
+func roleAtLeast(role, minRole string) bool {
+	rank := roleRank(role)
+	return rank > 0 && rank >= roleRank(minRole)
+}
 
 // Default guardrail limits
 // These limits help prevent performance issues and excessive resource consumption.
@@ -141,20 +164,39 @@ func ValidateAPIMethod(method string) error {
 	return nil
 }
 
+// apiAuthzOptions carries the data source settings and request facts that
+// authorizeAPIMethod needs.
+type apiAuthzOptions struct {
+	// DisableReadOnlyAck mirrors the "Disable acknowledges for read-only users" setting.
+	DisableReadOnlyAck bool
+	// ScriptMinRole is the lowest Grafana org role allowed to call script.execute.
+	// Empty or unknown values mean Admin.
+	ScriptMinRole string
+	// ZabbixEnforcesPermissions is true when the call will reach Zabbix with the
+	// caller's own per-user token. Zabbix then applies the user's role
+	// ("Execute scripts" action) and each script's user group and host
+	// permission rules, so Grafana does not gate script.execute.
+	ZabbixEnforcesPermissions bool
+}
+
 // authorizeAPIMethod checks whether a caller with the given Grafana org role may
-// invoke a mutating Zabbix API method. The data source talks to Zabbix with shared
-// stored credentials, so Zabbix cannot enforce this itself. Read methods are always allowed.
-//   - script.execute requires Admin.
+// invoke a mutating Zabbix API method. With shared stored credentials Zabbix
+// cannot tell users apart, so Grafana enforces the rule. Read methods are always allowed.
+//   - script.execute requires ScriptMinRole (Admin by default), unless the call
+//     runs with the caller's own per-user Zabbix token.
 //   - event.acknowledge requires Editor or Admin when disableReadOnlyAck is set,
 //     mirroring the frontend rule.
-func authorizeAPIMethod(method, role string, disableReadOnlyAck bool) error {
+func authorizeAPIMethod(method, role string, opts apiAuthzOptions) error {
 	switch method {
 	case "script.execute":
-		if role != roleAdmin {
+		if opts.ZabbixEnforcesPermissions {
+			return nil
+		}
+		if !roleAtLeast(role, settings.NormalizeScriptExecutionMinRole(opts.ScriptMinRole)) {
 			return ErrInsufficientRole
 		}
 	case "event.acknowledge":
-		if disableReadOnlyAck && role != roleEditor && role != roleAdmin {
+		if opts.DisableReadOnlyAck && role != roleEditor && role != roleAdmin {
 			return ErrInsufficientRole
 		}
 	}

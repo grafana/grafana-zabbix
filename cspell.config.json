@@ -97,6 +97,7 @@
     "templating",
     "timeseries",
     "timeshift",
+    "traceroute",
     "triggerid",
     "triggerids",
     "trufflehog",

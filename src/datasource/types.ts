@@ -142,6 +142,7 @@ export interface ProblemDTO {
   error?: string;
 
   showAckButton?: boolean;
+  showScriptButton?: boolean;
   type?: string;
 
   /** Cause event id, '0' if the problem is a cause itself (Zabbix 6.4+). */
@@ -180,6 +181,7 @@ export interface ZBXProblem {
   r_ns?: string;
   severity?: string;
   showAckButton?: boolean;
+  showScriptButton?: boolean;
   source?: string;
   suppressed?: string;
   suppression_data?: ZBXSuppressionData[];

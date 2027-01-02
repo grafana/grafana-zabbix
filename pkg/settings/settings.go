@@ -104,7 +104,28 @@ func ReadZabbixSettings(dsInstanceSettings *backend.DataSourceInstanceSettings) 
 		PerUserAuth:             zabbixSettingsDTO.PerUserAuth,
 		PerUserAuthField:        zabbixSettingsDTO.PerUserAuthField,
 		PerUserAuthExcludeUsers: zabbixSettingsDTO.PerUserAuthExcludeUsers,
+		ScriptExecutionMinRole:  NormalizeScriptExecutionMinRole(zabbixSettingsDTO.ScriptExecutionMinRole),
 	}
 
 	return zabbixSettings, nil
+}
+
+// Allowed values for ScriptExecutionMinRole, matching the Grafana org role names.
+const (
+	ScriptRoleAdmin  = "Admin"
+	ScriptRoleEditor = "Editor"
+	ScriptRoleViewer = "Viewer"
+)
+
+// NormalizeScriptExecutionMinRole returns a valid minimum role for script
+// execution. Anything other than Editor or Viewer (including an empty value
+// from data sources saved before this setting existed) becomes Admin, so the
+// setting fails closed.
+func NormalizeScriptExecutionMinRole(role string) string {
+	switch role {
+	case ScriptRoleEditor, ScriptRoleViewer:
+		return role
+	default:
+		return ScriptRoleAdmin
+	}
 }
