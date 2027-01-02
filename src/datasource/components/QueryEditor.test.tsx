@@ -33,6 +33,7 @@ jest.mock('./QueryEditor/UserMacrosQueryEditor', () => ({
     return null;
   },
 }));
+jest.mock('./QueryEditor/ProblemAnnotationsEditor', () => ({ ProblemAnnotationsEditor: () => null }));
 jest.mock('./QueryEditor/QueryFunctionsEditor', () => ({ QueryFunctionsEditor: () => null }));
 jest.mock('./QueryEditor/QueryOptionsEditor', () => ({ QueryOptionsEditor: () => null }));
 jest.mock('./ItemCountWarning', () => ({ ItemCountWarning: () => null }));

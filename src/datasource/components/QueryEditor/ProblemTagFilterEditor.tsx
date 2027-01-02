@@ -87,7 +87,7 @@ export const ProblemTagFilterEditor = ({
   );
 
   return (
-    <div>
+    <Stack direction="column" gap={tagFilters.length ? 1 : 0}>
       <Stack direction="row">
         <Tooltip content="Add tag filter">
           <Button icon="plus" variant="secondary" aria-label="Add new tag filter" onClick={onAddTagFilter} />
@@ -147,6 +147,6 @@ export const ProblemTagFilterEditor = ({
           );
         })}
       </Stack>
-    </div>
+    </Stack>
   );
 };

@@ -22,6 +22,14 @@ export type ZabbixDSOptions = {
   disableReadOnlyUsersAck: boolean;
   disableDataAlignment: boolean;
   enableSecureSocksProxy?: boolean;
+  /** Allowed cookies from the generic HTTP settings. The plugin backend does not forward cookies to Zabbix. */
+  keepCookies?: string[];
+  /** Standard Grafana datasource HTTP options (TLS and custom headers) */
+  tlsAuth?: boolean;
+  tlsAuthWithCACert?: boolean;
+  tlsSkipVerify?: boolean;
+  serverName?: string;
+  httpHeaderName1?: string;
   /** @deprecated
    * Use `dbConnectionEnable` `dbConnectionDatasourceUID` `dbConnectionDatasourceName` `dbConnectionRetentionPolicy` instead.
    * Currently only used to support migration for older schemas.
