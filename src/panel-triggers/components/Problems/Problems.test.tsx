@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { ProblemList, ProblemListProps } from './Problems';
 import { ProblemDTO, ZBXAlert, ZBXEvent } from '../../../datasource/types';
 import { ProblemsPanelOptions, DEFAULT_SEVERITY } from '../../types';
@@ -448,6 +448,24 @@ describe('ProblemList', () => {
         .find((header) => header.textContent?.replace(/[⇅▲▼]/g, '').trim() === label);
     };
 
+    it('should sort by severity when problems have no priority', () => {
+      const createProblem = (id: string, severity: string) => ({
+        ...createMockProblem(id, 1000),
+        host: `Test Host ${id}`,
+        severity,
+        priority: undefined,
+      });
+      const props = {
+        ...defaultProps,
+        panelOptions: { ...defaultPanelOptions, sortProblems: 'priority' as const },
+        problems: [createProblem('1', '1'), createProblem('2', '5'), createProblem('3', '3')],
+      };
+
+      render(<ProblemList {...props} />);
+
+      expect(getHostColumn()).toEqual(['Test Host 2', 'Test Host 3', 'Test Host 1']);
+    });
+
     it('should show a sort indicator only on sortable columns', () => {
       render(<ProblemList {...defaultProps} panelOptions={allColumnsOptions} problems={sortableColumnProblems} />);
 
@@ -514,6 +532,27 @@ describe('ProblemList', () => {
         expect([firstClick, secondClick]).toContainEqual(expectedAsc);
         expect([firstClick, secondClick]).toContainEqual([...expectedAsc].reverse());
       }
+    });
+  });
+
+  describe('Panel refresh', () => {
+    const createProblems = () => [
+      { ...createMockProblem('1', 1000), host: 'Test Host 1' },
+      { ...createMockProblem('2', 3000), host: 'Test Host 2' },
+      { ...createMockProblem('3', 2000), host: 'Test Host 3' },
+    ];
+
+    it('should keep a row expanded when new data arrives', async () => {
+      const { container, rerender } = render(<ProblemList {...defaultProps} problems={createProblems()} />);
+
+      fireEvent.click(container.querySelector('.custom-expander button')!);
+      expect(container.querySelectorAll('.custom-expander .expanded')).toHaveLength(1);
+
+      rerender(<ProblemList {...defaultProps} problems={createProblems()} />);
+      // The table schedules state resets in a microtask
+      await act(async () => {});
+
+      expect(container.querySelectorAll('.custom-expander .expanded')).toHaveLength(1);
     });
   });
 

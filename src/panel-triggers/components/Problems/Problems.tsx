@@ -22,15 +22,11 @@ import {
   SortingState,
   createColumnHelper,
   flexRender,
-  getCoreRowModel,
-  getExpandedRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-  useReactTable,
+  useTable,
 } from '@tanstack/react-table';
 import { reportInteraction } from '@grafana/runtime';
 import { ProblemDetails } from './ProblemDetails';
+import { PROBLEMS_TABLE_FEATURES } from './constants';
 import { getDataSourceName, useDataSourceNames } from '../../datasourceNames';
 import { capitalizeFirstLetter, parseCustomTagColumns } from './utils';
 
@@ -54,7 +50,7 @@ export interface ProblemListProps {
   onColumnResize?: (newResized: RTResized) => void;
 }
 
-const columnHelper = createColumnHelper<ProblemDTO>();
+const columnHelper = createColumnHelper<typeof PROBLEMS_TABLE_FEATURES, ProblemDTO>();
 
 const buildCustomTagColumns = (customTagColumns?: string) => {
   const tagNames = parseCustomTagColumns(customTagColumns);
@@ -74,7 +70,7 @@ const buildCustomTagColumns = (customTagColumns?: string) => {
         id: `problem-tag_${tagName}`,
         header: capitalizeFirstLetter(tagName),
         size: 150,
-        sortingFn: 'alphanumeric',
+        sortFn: 'alphanumeric',
         meta: {
           className: `problem-tag_${tagName}`,
         },
@@ -135,26 +131,26 @@ export const ProblemList = (props: ProblemListProps) => {
         header: 'Host',
         size: 120,
         enableSorting: true,
-        sortingFn: 'alphanumeric',
+        sortFn: 'alphanumeric',
         cell: ({ cell }) => <HostCell name={cell.getValue()} maintenance={cell.row.original.hostInMaintenance} />,
       }),
       columnHelper.accessor('hostTechName', {
         header: 'Host (Technical Name)',
         size: 170,
         enableSorting: true,
-        sortingFn: 'alphanumeric',
+        sortFn: 'alphanumeric',
         cell: ({ cell }) => <HostCell name={cell.getValue()} maintenance={cell.row.original.hostInMaintenance} />,
       }),
       columnHelper.accessor('hostIp', {
         header: 'Host IP',
         size: 120,
         enableSorting: true,
-        sortingFn: 'alphanumeric',
+        sortFn: 'alphanumeric',
       }),
       columnHelper.accessor('groups', {
         header: 'Host Groups',
         size: 150,
-        sortingFn: (rowA, rowB) =>
+        sortFn: (rowA, rowB) =>
           joinGroupNames(rowA.original.groups).localeCompare(joinGroupNames(rowB.original.groups)),
         cell: ({ cell }) => <span>{joinGroupNames(cell.getValue())}</span>,
       }),
@@ -162,13 +158,15 @@ export const ProblemList = (props: ProblemListProps) => {
         header: 'Proxy',
         size: 120,
         enableSorting: true,
-        sortingFn: 'alphanumeric',
+        sortFn: 'alphanumeric',
       }),
       columnHelper.accessor('priority', {
         header: 'Severity',
         size: 80,
         sortDescFirst: true,
-        sortingFn: (rowA, rowB) => {
+        // API problems have no priority, and rows with undefined values would tie before sortFn compares severity.
+        sortUndefined: false,
+        sortFn: (rowA, rowB) => {
           const a = parseInt(rowA.original.severity ?? '0', 10);
           const b = parseInt(rowB.original.severity ?? '0', 10);
           return a - b;
@@ -212,13 +210,13 @@ export const ProblemList = (props: ProblemListProps) => {
         size: 250,
         minSize: 200,
         enableSorting: true,
-        sortingFn: 'alphanumeric',
+        sortFn: 'alphanumeric',
         cell: ({ cell }) => <span className="problem-description">{cell.getValue()}</span>,
       }),
       columnHelper.accessor('opdata', {
         header: 'Operational data',
         size: 150,
-        sortingFn: 'alphanumeric',
+        sortFn: 'alphanumeric',
       }),
       columnHelper.accessor('acknowledged', {
         header: 'Ack',
@@ -247,7 +245,7 @@ export const ProblemList = (props: ProblemListProps) => {
         size: 120,
         enableSorting: true,
         // Sort by the visible name instead of comparing refs or raw uids
-        sortingFn: (rowA, rowB) =>
+        sortFn: (rowA, rowB) =>
           getDataSourceName(rowA.original.datasource, datasourceNames).localeCompare(
             getDataSourceName(rowB.original.datasource, datasourceNames)
           ),
@@ -259,7 +257,7 @@ export const ProblemList = (props: ProblemListProps) => {
         size: 100,
         enableSorting: true,
         // Age counts backwards from timestamp: a newer timestamp is a smaller age.
-        sortingFn: (rowA, rowB) => Number(rowB.original.timestamp) - Number(rowA.original.timestamp),
+        sortFn: (rowA, rowB) => Number(rowB.original.timestamp) - Number(rowA.original.timestamp),
         meta: {
           className: 'problem-age',
         },
@@ -270,7 +268,7 @@ export const ProblemList = (props: ProblemListProps) => {
         header: 'Time',
         size: 150,
         enableSorting: true,
-        sortingFn: (rowA, rowB) => Number(rowA.original.timestamp) - Number(rowB.original.timestamp),
+        sortFn: (rowA, rowB) => Number(rowA.original.timestamp) - Number(rowB.original.timestamp),
         meta: {
           className: 'last-change',
         },
@@ -336,12 +334,14 @@ export const ProblemList = (props: ProblemListProps) => {
 
   // Follow the "Sort by" panel option when it is changed in the editor
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the user can re-sort after the option is applied
     setSorting(getSortingFromOption(panelOptions.sortProblems));
   }, [panelOptions.sortProblems]);
 
   // Clear global filter when the option is disabled
   useEffect(() => {
     if (!panelOptions.showSearchFilter) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the filter must not come back when the option is re-enabled
       setGlobalFilter('');
     }
   }, [panelOptions.showSearchFilter]);
@@ -357,6 +357,7 @@ export const ProblemList = (props: ProblemListProps) => {
 
   // Update pagination when pageSize prop changes
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the user can change the page size after the option is applied
     setPagination((prev) => ({
       ...prev,
       pageSize: effectivePageSize,
@@ -384,9 +385,8 @@ export const ProblemList = (props: ProblemListProps) => {
     [panelOptions]
   );
 
-  // https://github.com/TanStack/table/issues/6137
-  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table's useReactTable returns functions that cannot be memoized
-  const table = useReactTable({
+  const table = useTable({
+    features: PROBLEMS_TABLE_FEATURES,
     data: problems,
     columns,
     enableColumnResizing: true,
@@ -419,11 +419,8 @@ export const ProblemList = (props: ProblemListProps) => {
       onColumnResize?.(resized);
     },
     getRowCanExpand: () => true,
-    getCoreRowModel: getCoreRowModel(),
-    getExpandedRowModel: getExpandedRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
+    // Keep rows (and dialogs opened from them) expanded when the panel refreshes.
+    autoResetExpanded: false,
   });
 
   const handleTagClick = (tag: ZBXTag, datasource: DataSourceRef, ctrlKey?: boolean, shiftKey?: boolean) => {
@@ -451,8 +448,8 @@ export const ProblemList = (props: ProblemListProps) => {
     const clampedPage = Math.max(1, Math.min(pageNumber, maxPage));
     const newPageIndex = clampedPage - 1;
 
-    if (newPageIndex !== table.getState().pagination.pageIndex) {
-      reportPageChange(newPageIndex > table.getState().pagination.pageIndex ? 'next' : 'prev');
+    if (newPageIndex !== table.state.pagination.pageIndex) {
+      reportPageChange(newPageIndex > table.state.pagination.pageIndex ? 'next' : 'prev');
       table.setPageIndex(newPageIndex);
     }
   };
@@ -461,7 +458,7 @@ export const ProblemList = (props: ProblemListProps) => {
     // On blur, ensure the input shows a valid value
     const inputValue = e.target.value;
     if (!inputValue) {
-      e.target.value = String(table.getState().pagination.pageIndex + 1);
+      e.target.value = String(table.state.pagination.pageIndex + 1);
       return;
     }
     const pageNumber = Number(inputValue);
@@ -484,7 +481,7 @@ export const ProblemList = (props: ProblemListProps) => {
     const newPageSize = Number(e.target.value);
     reportPageSizeChange(newPageSize);
     table.setPageSize(newPageSize);
-    onPageSizeChange?.(newPageSize, table.getState().pagination.pageIndex);
+    onPageSizeChange?.(newPageSize, table.state.pagination.pageIndex);
   };
 
   // Calculate page size options
@@ -560,6 +557,7 @@ export const ProblemList = (props: ProblemListProps) => {
                 </td>
               </tr>
             ) : (
+              // eslint-disable-next-line react-hooks/refs -- the ref is set before a row can be expanded
               table.getRowModel().rows.map((row, rowIndex) => (
                 <Fragment key={row.id}>
                   <tr className={rowIndex % 2 === 1 ? 'even-row' : 'odd-row'}>
@@ -615,7 +613,7 @@ export const ProblemList = (props: ProblemListProps) => {
             <input
               type="number"
               className="pagination-v8-page-input"
-              value={table.getState().pagination.pageIndex + 1}
+              value={table.state.pagination.pageIndex + 1}
               onChange={handlePageInputChange}
               onBlur={handlePageInputBlur}
               min={1}
@@ -626,7 +624,7 @@ export const ProblemList = (props: ProblemListProps) => {
           <select
             name="pagination-v8-select"
             className="pagination-v8-select"
-            value={table.getState().pagination.pageSize}
+            value={table.state.pagination.pageSize}
             onChange={handlePageSizeChange}
           >
             {pageSizeOptions.map((size) => (
