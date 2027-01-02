@@ -2,6 +2,7 @@ import _ from 'lodash';
 import React, { useCallback, useEffect, FormEvent } from 'react';
 import { useAsyncFn } from '../../hooks/useAsyncFn';
 
+import { ScopedVars } from '@grafana/data';
 import { InlineField, InlineSwitch, Input, ComboboxOption } from '@grafana/ui';
 import { QueryEditorRow } from './QueryEditorRow';
 import { MetricPicker } from '../../../components';
@@ -15,10 +16,11 @@ export interface Props {
   query: ZabbixMetricsQuery;
   datasource: ZabbixDatasource;
   onChange: (query: ZabbixMetricsQuery) => void;
+  scopedVars?: ScopedVars;
 }
 
-export const TextMetricsQueryEditor = ({ query, datasource, onChange }: Props) => {
-  const interpolatedQuery = useInterpolatedQuery(datasource, query);
+export const TextMetricsQueryEditor = ({ query, datasource, onChange, scopedVars }: Props) => {
+  const interpolatedQuery = useInterpolatedQuery(datasource, query, scopedVars);
   const hostTagsKey = JSON.stringify(interpolatedQuery.hostTags ?? []);
 
   const loadGroupOptions = async () => {
