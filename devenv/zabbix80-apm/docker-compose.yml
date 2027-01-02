@@ -29,7 +29,7 @@ services:
 
   # Zabbix 8.0 telemetry requires ClickHouse >= 26.8.17.4
   clickhouse:
-    image: clickhouse/clickhouse-server:26.8
+    image: clickhouse/clickhouse-server:26.9@sha256:b7c852b40709f0791fc9d2c6ca767f45035be177a4f8b0c214e07c7e5c184b88
     environment:
       CLICKHOUSE_DB: zabbix
       CLICKHOUSE_USER: zabbix
@@ -44,7 +44,7 @@ services:
       retries: 30
 
   database:
-    image: postgres:18
+    image: postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
     environment:
       POSTGRES_USER: zabbix
       POSTGRES_PASSWORD: zabbix
@@ -56,7 +56,7 @@ services:
       retries: 30
 
   zabbix-server:
-    image: zabbix/zabbix-server-pgsql:alpine-8.0-latest
+    image: zabbix/zabbix-server-pgsql:alpine-8.0-latest@sha256:df488d6cf5335c650a44e07f0b86cd51c2fd4582f970491883902e3a3b1853ef
     ports:
       - '10051:10051'
     depends_on:
@@ -71,7 +71,7 @@ services:
       ZBX_TIMEOUT: 10
 
   zabbix-web:
-    image: zabbix/zabbix-web-apache-pgsql:alpine-8.0-latest
+    image: zabbix/zabbix-web-apache-pgsql:alpine-8.0-latest@sha256:89467fea32f40134f59da08540211a9aa0f90070dc59de6fce4ead3e976d0815
     ports:
       - '8188:8080'
     depends_on:
@@ -95,7 +95,7 @@ services:
 
   # Registers the APM proxy and the global ClickHouse data source via the Zabbix API
   apm-bootstrap:
-    image: zabbix/zabbix-proxy-sqlite3:alpine-8.0-latest
+    image: zabbix/zabbix-proxy-sqlite3:alpine-8.0-latest@sha256:e18515e168bc94e39ed2b23a07f0cae11923d83d0d95b01dc75aae90fa91de83
     entrypoint: ['/bin/sh', '/bootstrap-apm.sh']
     volumes:
       - ./bootstrap/bootstrap-apm.sh:/bootstrap-apm.sh:ro
@@ -110,7 +110,7 @@ services:
   # StartAPMCollector/TelemetryProvider have no ZBX_* mapping in the stock config
   # includes, hence the indexed ZBX_TELEMETRYPROVIDER_0 understood by the entrypoint.
   zabbix-proxy:
-    image: zabbix/zabbix-proxy-sqlite3:alpine-8.0-latest
+    image: zabbix/zabbix-proxy-sqlite3:alpine-8.0-latest@sha256:e18515e168bc94e39ed2b23a07f0cae11923d83d0d95b01dc75aae90fa91de83
     depends_on:
       clickhouse:
         condition: service_healthy
