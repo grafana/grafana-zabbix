@@ -22,6 +22,14 @@ export type ZabbixDSOptions = {
   disableReadOnlyUsersAck: boolean;
   disableDataAlignment: boolean;
   enableSecureSocksProxy?: boolean;
+  /** Allowed cookies from the generic HTTP settings. The plugin backend does not forward cookies to Zabbix. */
+  keepCookies?: string[];
+  /** Standard Grafana datasource HTTP options (TLS and custom headers) */
+  tlsAuth?: boolean;
+  tlsAuthWithCACert?: boolean;
+  tlsSkipVerify?: boolean;
+  serverName?: string;
+  httpHeaderName1?: string;
   /** @deprecated
    * Use `dbConnectionEnable` `dbConnectionDatasourceUID` `dbConnectionDatasourceName` `dbConnectionRetentionPolicy` instead.
    * Currently only used to support migration for older schemas.
@@ -43,6 +51,11 @@ export type ZabbixDSOptions = {
    * name or color for a severity keep it.
    */
   severityOverrides?: SeverityOverride[];
+  /**
+   * Annotate Metrics and Item ID queries with the problems of their items' triggers
+   * unless a query sets `problemAnnotations.enabled` itself. Off by default.
+   */
+  problemAnnotationsByDefault?: boolean;
 } & DataSourceJsonData;
 
 export interface SeverityOverride {

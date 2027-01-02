@@ -16,6 +16,8 @@ import { ItemIdQueryEditor } from './QueryEditor/ItemIdQueryEditor';
 import { ServicesQueryEditor } from './QueryEditor/ServicesQueryEditor';
 import { TriggersQueryEditor } from './QueryEditor/TriggersQueryEditor';
 import { UserMacrosQueryEditor } from './QueryEditor/UserMacrosQueryEditor';
+import { InventoryQueryEditor } from './QueryEditor/InventoryQueryEditor';
+import { ProblemAnnotationsEditor } from './QueryEditor/ProblemAnnotationsEditor';
 import { QueryEditorRow } from './QueryEditor/QueryEditorRow';
 import { ItemCountWarning } from './ItemCountWarning';
 import { TimeRangeWarning } from './TimeRangeWarning';
@@ -66,6 +68,11 @@ const zabbixQueryTypeOptions: Array<ComboboxOption<QueryType>> = [
     value: c.MODE_MULTIMETRIC_TABLE,
     label: 'Multi-metric Table',
     description: 'Query multiple metrics as table columns',
+  },
+  {
+    value: c.MODE_INVENTORY,
+    label: 'Inventory',
+    description: 'Query host inventory fields',
   },
 ];
 
@@ -203,6 +210,7 @@ export const QueryEditor = ({
           onItemCountChange={setItemCount}
         />
         <QueryFunctionsEditor query={query} onChange={onChangeInternal} />
+        <ProblemAnnotationsEditor query={query} datasource={datasource} onChange={onChangeInternal} />
       </>
     );
   };
@@ -212,6 +220,7 @@ export const QueryEditor = ({
       <>
         <ItemIdQueryEditor query={query} onChange={onChangeInternal} />
         <QueryFunctionsEditor query={query} onChange={onChangeInternal} />
+        <ProblemAnnotationsEditor query={query} datasource={datasource} onChange={onChangeInternal} />
       </>
     );
   };
@@ -280,6 +289,9 @@ export const QueryEditor = ({
       {queryType === c.MODE_TRIGGERS && renderTriggersEditor()}
       {queryType === c.MODE_MACROS && renderUserMacrosEditor()}
       {queryType === c.MODE_MULTIMETRIC_TABLE && renderMultiMetricTableEditor()}
+      {queryType === c.MODE_INVENTORY && (
+        <InventoryQueryEditor query={query} datasource={datasource} onChange={onChangeInternal} />
+      )}
       <QueryOptionsEditor queryType={queryType} queryOptions={query.options} onChange={onOptionsChange} />
     </Stack>
   );

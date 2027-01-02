@@ -37,6 +37,7 @@
   "words": [
     "alexanderzobnin",
     "amannn",
+    "apiinfo",
     "apmlog",
     "applicationids",
     "clickhouse",
@@ -51,7 +52,10 @@
     "evaltype",
     "eventid",
     "eventids",
+    "geomap",
     "Gleb",
+    "getsla",
+    "getsli",
     "grafana",
     "groupid",
     "groupids",
@@ -76,6 +80,7 @@
     "mydomain",
     "noexec",
     "npmPreapprovedPackages",
+    "objectids",
     "opdata",
     "percpu",
     "psql",
@@ -104,7 +109,10 @@
     "unsuppress",
     "unsuppressed",
     "unsuppresses",
+    "unsuppressing",
     "uplot",
+    "usermacro",
+    "valuemap",
     "zabbix",
     "Zobnin"
   ]

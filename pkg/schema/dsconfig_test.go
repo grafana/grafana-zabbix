@@ -23,7 +23,7 @@ type zabbixSeverityOverride struct {
 // concrete integer types for timeout and queryTimeout, which the runtime DTO
 // accepts as interface{} for legacy string compatibility) together with the
 // remaining jsonData fields consumed by HTTP client options, Zabbix client
-// authentication, Direct DB Connection, severity overrides, and PDC.
+// authentication, Direct DB Connection, severity overrides, problem annotations, and PDC.
 type zabbixJSONDataConformance struct {
 	AuthType                    string                   `json:"authType,omitempty"`
 	Username                    string                   `json:"username,omitempty"`
@@ -43,6 +43,7 @@ type zabbixJSONDataConformance struct {
 	DBConnectionDatasourceName  string                   `json:"dbConnectionDatasourceName,omitempty"`
 	DBConnectionRetentionPolicy string                   `json:"dbConnectionRetentionPolicy,omitempty"`
 	SeverityOverrides           []zabbixSeverityOverride `json:"severityOverrides,omitempty"`
+	ProblemAnnotationsByDefault bool                     `json:"problemAnnotationsByDefault,omitempty"`
 	EnableSecureSocksProxy      bool                     `json:"enableSecureSocksProxy,omitempty"`
 
 	// Standard plugin SDK HTTP client jsonData fields.

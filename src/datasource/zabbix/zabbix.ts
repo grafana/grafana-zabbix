@@ -66,14 +66,19 @@ const REQUESTS_TO_PROXYFY = [
   'getProblems',
   'getEventsHistory',
   'getTriggersByIds',
+  'getItemTriggers',
+  'getTriggerEvents',
   'getScripts',
   'getValueMappings',
   'getSLAList',
   'getUsers',
   'getHostInterfaces',
+  'getHostInventory',
 ];
 
 const REQUESTS_TO_CACHE = [
+  // Triggers of items change about as rarely as the items themselves
+  'getItemTriggers',
   'getGroups',
   'getHosts',
   'getApps',
@@ -87,6 +92,7 @@ const REQUESTS_TO_CACHE = [
   'getSLAList',
   'getUsers',
   'getHostInterfaces',
+  'getHostInventory',
 ];
 
 const REQUESTS_TO_BIND = [
@@ -106,12 +112,15 @@ const REQUESTS_TO_BIND = [
   'getProxies',
   'getEventAlerts',
   'getExtendedEventData',
+  'getItemTriggers',
+  'getTriggerEvents',
   'getScripts',
   'executeScript',
   'getValueMappings',
   'getSLAList',
   'getUsers',
   'getHostInterfaces',
+  'getHostInventory',
 ];
 
 type ZabbixOptions = Pick<DataSourceInstanceSettings<ZabbixDSOptions>, 'basicAuth' | 'withCredentials'> & {
@@ -157,6 +166,8 @@ export class Zabbix implements ZabbixConnector {
   ) => Promise<any>;
   getProxies: () => Promise<any>;
   getEventAlerts: (eventids) => Promise<any>;
+  getItemTriggers: (itemids: string[]) => Promise<any[]>;
+  getTriggerEvents: (triggerids: string[], timeFrom: number, timeTo: number, limit?: number) => Promise<any[]>;
   getExtendedEventData: (eventids) => Promise<any>;
   getMacros: (hostids: any[]) => Promise<any>;
   getUserMacros: (hostmacroids) => Promise<any>;
@@ -164,6 +175,7 @@ export class Zabbix implements ZabbixConnector {
   getSLAList: () => Promise<any>;
   getUsers: () => Promise<any>;
   getHostInterfaces: (hostids: string[]) => Promise<any>;
+  getHostInventory: (hostids: string[], fields: string[]) => Promise<any>;
 
   constructor(options: ZabbixOptions) {
     const {
