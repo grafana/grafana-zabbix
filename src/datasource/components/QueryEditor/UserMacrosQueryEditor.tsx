@@ -9,6 +9,8 @@ import { getVariableOptions } from './utils';
 import { ZabbixDatasource } from '../../datasource';
 import { ZabbixMetricsQuery } from '../../types/query';
 import { useInterpolatedQuery } from '../../hooks/useInterpolatedQuery';
+import { useItemPickerOptions } from '../../hooks/useItemPickerOptions';
+import { PickerFields } from './PickerFields';
 
 export interface Props {
   query: ZabbixMetricsQuery;
@@ -18,37 +20,7 @@ export interface Props {
 
 export const UserMacrosQueryEditor = ({ query, datasource, onChange }: Props) => {
   const interpolatedQuery = useInterpolatedQuery(datasource, query);
-  const loadGroupOptions = async () => {
-    const groups = await datasource.zabbix.getAllGroups();
-    const options = groups?.map((group) => ({
-      value: group.name,
-      label: group.name,
-    }));
-    options.unshift(...getVariableOptions());
-    return options;
-  };
-
-  const [{ loading: groupsLoading, value: groupsOptions }, fetchGroups] = useAsyncFn(async () => {
-    const options = await loadGroupOptions();
-    return options;
-  }, []);
-
-  const loadHostOptions = async (group: string) => {
-    const hosts = await datasource.zabbix.getAllHosts(group);
-    let options: Array<ComboboxOption<string>> = hosts?.map((host) => ({
-      value: host.name,
-      label: host.name,
-    }));
-    options = _.uniqBy(options, (o) => o.value);
-    options.unshift({ value: '/.*/' });
-    options.unshift(...getVariableOptions());
-    return options;
-  };
-
-  const [{ loading: hostsLoading, value: hostOptions }, fetchHosts] = useAsyncFn(async () => {
-    const options = await loadHostOptions(interpolatedQuery.group.filter);
-    return options;
-  }, [interpolatedQuery.group.filter]);
+  const suggestions = useItemPickerOptions(datasource, query, { fields: ['group', 'host'] });
 
   const loadMacrosOptions = async (group: string, host: string) => {
     const macros = await datasource.zabbix.getAllMacros(group, host);
@@ -72,14 +44,6 @@ export const UserMacrosQueryEditor = ({ query, datasource, onChange }: Props) =>
   const hostFilter = interpolatedQuery.host?.filter;
 
   useEffect(() => {
-    fetchGroups();
-  }, []);
-
-  useEffect(() => {
-    fetchHosts();
-  }, [groupFilter]);
-
-  useEffect(() => {
     fetchmacros();
   }, [groupFilter, hostFilter]);
 
@@ -94,28 +58,13 @@ export const UserMacrosQueryEditor = ({ query, datasource, onChange }: Props) =>
   return (
     <>
       <QueryEditorRow>
-        <InlineField label="Group" labelWidth={12}>
-          <MetricPicker
-            width={24}
-            value={query.group.filter}
-            options={groupsOptions}
-            isLoading={groupsLoading}
-            onChange={onFilterChange('group')}
-            createCustomValue={true}
-            placeholder="Group name"
-          />
-        </InlineField>
-        <InlineField label="Host" labelWidth={12}>
-          <MetricPicker
-            width={24}
-            value={query.host.filter}
-            options={hostOptions}
-            isLoading={hostsLoading}
-            onChange={onFilterChange('host')}
-            createCustomValue={true}
-            placeholder="Host name"
-          />
-        </InlineField>
+        <PickerFields
+          query={query}
+          datasource={datasource}
+          suggestions={suggestions}
+          fields={['group', 'host']}
+          onChange={onChange}
+        />
       </QueryEditorRow>
       <QueryEditorRow>
         <InlineField label="Macros" labelWidth={12}>
