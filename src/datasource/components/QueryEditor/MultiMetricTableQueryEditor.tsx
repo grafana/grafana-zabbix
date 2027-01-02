@@ -16,18 +16,13 @@ import {
   ComboboxOption,
   useStyles2,
 } from '@grafana/ui';
-import {
-  ZabbixMetricsQuery,
-  MetricColumnConfig,
-  MultiMetricTableConfig,
-  HostTagFilter,
-  ZabbixTagEvalType,
-} from '../../types/query';
+import { ZabbixMetricsQuery, MetricColumnConfig, MultiMetricTableConfig } from '../../types/query';
 import { ZabbixDatasource } from '../../datasource';
 import { MetricPicker } from '../../../components/MetricPicker/MetricPicker';
-import { HostTagQueryEditor } from './HostTagQueryEditor';
-import { getVariableOptions, matchesItemPattern, processHostTags } from './utils';
+import { getVariableOptions, matchesItemPattern } from './utils';
 import { useInterpolatedQuery } from '../../hooks/useInterpolatedQuery';
+import { useItemPickerOptions } from '../../hooks/useItemPickerOptions';
+import { PickerFields } from './PickerFields';
 import { ZBXItem } from '../../types';
 
 interface Props {
@@ -63,6 +58,7 @@ const aggregationOptions = [
 
 export const MultiMetricTableQueryEditor = ({ query, datasource, onChange }: Props) => {
   const interpolatedQuery = useInterpolatedQuery(datasource, query);
+  const suggestions = useItemPickerOptions(datasource, query, { fields: ['group', 'hostTag', 'host'] });
   const styles = useStyles2(getStyles);
 
   // Ensure defaults
@@ -94,65 +90,6 @@ export const MultiMetricTableQueryEditor = ({ query, datasource, onChange }: Pro
 
   // Local state for the metric column name, committed on blur.
   const [localMetricNames, setLocalMetricNames] = useState(tableConfig.metrics.map((m) => m.columnName));
-
-  // Load group options
-  const loadGroupOptions = async () => {
-    const groups = await datasource.zabbix.getAllGroups();
-    const options = groups?.map((group) => ({
-      value: group.name,
-      label: group.name,
-    }));
-    if (options.length > 0) {
-      options.unshift({ value: '/.*/' });
-    }
-    options.unshift(...getVariableOptions());
-    return options;
-  };
-
-  const [{ loading: groupsLoading, value: groupsOptions }, fetchGroups] = useAsyncFn(async () => {
-    const options = await loadGroupOptions();
-    return options;
-  }, []);
-
-  // Load host tag options
-  const loadHostTagOptions = async (group: string) => {
-    const hostsWithTags = await datasource.zabbix.getAllHosts(group, true);
-    const hostTags = processHostTags(hostsWithTags ?? []);
-    let options: Array<ComboboxOption<string>> = hostTags?.map((tag) => ({
-      value: tag.tag,
-      label: tag.tag,
-    }));
-    return options;
-  };
-
-  const [{ loading: hostTagsLoading, value: hostTagsOptions }, fetchHostTags] = useAsyncFn(async () => {
-    const options = await loadHostTagOptions(query.group.filter);
-    return options;
-  }, [query.group.filter]);
-
-  // Load host options
-  const loadHostOptions = async (group: string, hostTags?: HostTagFilter[], evalType?: ZabbixTagEvalType) => {
-    const hosts = await datasource.zabbix.getAllHosts(group, false, hostTags, evalType);
-    let options: Array<ComboboxOption<string>> = hosts?.map((host) => ({
-      value: host.name,
-      label: host.name,
-    }));
-    options = uniqBy(options, (o) => o.value);
-    if (options.length > 0) {
-      options.unshift({ value: '/.*/' });
-    }
-    options.unshift(...getVariableOptions());
-    return options;
-  };
-
-  const [{ loading: hostsLoading, value: hostOptions }, fetchHosts] = useAsyncFn(async () => {
-    const options = await loadHostOptions(
-      interpolatedQuery.group.filter,
-      interpolatedQuery.hostTags,
-      interpolatedQuery.evaltype
-    );
-    return options;
-  }, [interpolatedQuery.group.filter, interpolatedQuery.hostTags, interpolatedQuery.evaltype]);
 
   const hasTextMetrics = tableConfig.metrics.some((m) => m.valueType === 'text');
 
@@ -275,18 +212,6 @@ export const MultiMetricTableQueryEditor = ({ query, datasource, onChange }: Pro
 
   // Fetch options on mount and when dependencies change
   useEffect(() => {
-    fetchGroups();
-  }, []);
-
-  useEffect(() => {
-    fetchHostTags();
-  }, [query.group.filter]);
-
-  useEffect(() => {
-    fetchHosts();
-  }, [interpolatedQuery.group.filter, interpolatedQuery.hostTags, interpolatedQuery.evaltype]);
-
-  useEffect(() => {
     fetchItems();
   }, [
     interpolatedQuery.group.filter,
@@ -305,27 +230,9 @@ export const MultiMetricTableQueryEditor = ({ query, datasource, onChange }: Pro
     hasTextMetrics,
   ]);
 
-  const onGroupChange = (value: string) => {
-    onChange({
-      ...safeQuery,
-      group: { filter: value || '' },
-      host: { filter: '' },
-    });
-  };
-
-  const onHostTagFilterChange = (hostTags: HostTagFilter[]) => {
-    onChange({ ...safeQuery, hostTags: hostTags });
-  };
-
-  const onHostTagEvalTypeChange = (evalType: ZabbixTagEvalType) => {
-    onChange({ ...safeQuery, evaltype: evalType });
-  };
-
-  const onHostChange = (value: string) => {
-    onChange({
-      ...safeQuery,
-      host: { filter: value || '' },
-    });
+  const onPickerChange = (newQuery: ZabbixMetricsQuery) => {
+    const groupChanged = newQuery.group.filter !== safeQuery.group.filter;
+    onChange(groupChanged ? { ...newQuery, host: { filter: '' } } : newQuery);
   };
 
   const onEntityPatternChange = (value: string) => {
@@ -504,38 +411,13 @@ export const MultiMetricTableQueryEditor = ({ query, datasource, onChange }: Pro
     <Stack direction="column" gap={2}>
       {/* First row: Group, Host tag, Host - matching MetricsQueryEditor */}
       <InlineFieldRow>
-        <InlineField label="Group" labelWidth={12}>
-          <MetricPicker
-            width={24}
-            value={safeQuery.group.filter}
-            options={groupsOptions}
-            isLoading={groupsLoading}
-            placeholder="Group name"
-            createCustomValue={true}
-            onChange={onGroupChange}
-          />
-        </InlineField>
-        <InlineField label="Host tag" labelWidth={12}>
-          <HostTagQueryEditor
-            hostTagOptions={hostTagsOptions}
-            evalTypeValue={safeQuery.evaltype}
-            hostTagOptionsLoading={hostTagsLoading}
-            onHostTagFilterChange={onHostTagFilterChange}
-            onHostTagEvalTypeChange={onHostTagEvalTypeChange}
-            version={datasource.zabbix.version}
-          />
-        </InlineField>
-        <InlineField label="Host" labelWidth={12}>
-          <MetricPicker
-            width={24}
-            value={safeQuery.host.filter}
-            options={hostOptions}
-            isLoading={hostsLoading}
-            placeholder="Host name"
-            createCustomValue={true}
-            onChange={onHostChange}
-          />
-        </InlineField>
+        <PickerFields
+          query={safeQuery}
+          datasource={datasource}
+          suggestions={suggestions}
+          fields={['group', 'hostTag', 'host']}
+          onChange={onPickerChange}
+        />
       </InlineFieldRow>
 
       {/* Second row: Checkboxes */}

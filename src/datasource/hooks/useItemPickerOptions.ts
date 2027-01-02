@@ -23,7 +23,7 @@ interface Options {
 
 const toOptions = (names: string[] = []): Array<ComboboxOption<string>> =>
   uniqBy(
-    names.map((name) => ({ value: name, label: name })),
+    names.map((name) => ({ value: name ?? '', label: name ?? '' })),
     (o) => o.value
   );
 
